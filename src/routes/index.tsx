@@ -149,13 +149,19 @@ function Index() {
             <Link to="/chapters">
               <Button size="lg" className="bg-gold-gradient text-gold-foreground hover:opacity-90 font-sans px-8 glow-gold">
                 <BookOpen className="h-4 w-4 mr-2" />
-                Read the latest chapter
+                Read latest chapter
               </Button>
             </Link>
             <Link to="/chat">
               <Button size="lg" variant="outline" className="font-sans px-8 border-primary/40 hover:bg-primary/10">
                 <MessagesSquare className="h-4 w-4 mr-2" />
                 Enter the halls
+              </Button>
+            </Link>
+            <Link to="/explore">
+              <Button size="lg" variant="outline" className="font-sans px-8 border-primary/60 bg-primary/10 hover:bg-primary/20 text-primary">
+                <Sparkles className="h-4 w-4 mr-2" />
+                Explore Sanctuaries
               </Button>
             </Link>
           </div>

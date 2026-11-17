@@ -10,10 +10,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Moon, BookOpen, MessagesSquare, Bookmark, ShieldCheck, LogOut, UserCircle2, Search, Pencil, Eye } from "lucide-react";
+import { Moon, BookOpen, MessagesSquare, Bookmark, ShieldCheck, LogOut, UserCircle2, Search, Pencil, Eye, Sparkles } from "lucide-react";
 import { SeekerAvatar } from "@/components/SeekerAvatar";
 
 const navItems = [
+  { to: "/explore", label: "Sanctuaries", icon: Sparkles },
   { to: "/chapters", label: "Chapters", icon: BookOpen },
   { to: "/chat", label: "Halls", icon: MessagesSquare },
   { to: "/watcher", label: "Talk to The Keeper", icon: Eye },
@@ -22,7 +23,7 @@ const navItems = [
 ];
 
 export function SiteHeader() {
-  const { user, isAdmin, signOut } = useAuth();
+  const { user, isAdmin, isSuperAdmin, signOut } = useAuth();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { data: profile } = useQuery({
     queryKey: ["header-profile", user?.id],
@@ -63,6 +64,19 @@ export function SiteHeader() {
               </Link>
             );
           })}
+          {isSuperAdmin && (
+            <Link
+              to="/super-admin"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-sans transition-all border border-primary/40 ${
+                pathname.startsWith("/super-admin")
+                  ? "text-gold-foreground bg-gold-gradient font-semibold shadow-sm"
+                  : "text-primary hover:bg-primary/10"
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Super Admin
+            </Link>
+          )}
           {isAdmin && (
             <>
             <Link
@@ -122,6 +136,14 @@ export function SiteHeader() {
                       Train Watcher
                     </Link>
                   </DropdownMenuItem>
+                  {isSuperAdmin && (
+                    <DropdownMenuItem asChild>
+                      <Link to="/super-admin" className="cursor-pointer font-medium text-primary">
+                        <ShieldCheck className="h-4 w-4" />
+                        Super Admin Hub
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
                   {isAdmin && (
                     <>
                       <DropdownMenuSeparator />
