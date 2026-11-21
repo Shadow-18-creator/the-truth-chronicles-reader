@@ -1,335 +1,269 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { fetchRooms, type Room } from "@/lib/rooms";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { useAuth } from "@/lib/auth-context";
-import { toast } from "sonner";
 import heroImg from "@/assets/hero-mystic.jpg";
-import { BookOpen, MessagesSquare, Sparkles, ArrowRight, ChevronDown, Pencil } from "lucide-react";
+import {
+  BookOpen,
+  MessagesSquare,
+  Sparkles,
+  ArrowRight,
+  ShieldCheck,
+  Search,
+  Eye,
+  Moon,
+  Layers,
+  Compass,
+  User,
+  Feather,
+} from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "The Boy Who Saw The Truth — A Mystical Serial Novel" },
-      { name: "description", content: "Read the latest chapters, mark passages that haunt you, and gather with fellow readers in the mystical halls." },
-      { property: "og:title", content: "The Boy Who Saw The Truth — A Mystical Serial Novel" },
-      { property: "og:description", content: "Read, bookmark, and discuss a serialized novel of veils and shadows." },
-      { property: "og:url", content: "https://the-truth-chronicles-reader.lovable.app/" },
-    ],
-    links: [
-      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
-      { rel: "canonical", href: "https://the-truth-chronicles-reader.lovable.app/" },
+      { title: "Truth Chronicles Reader App — Multi-Sanctuary Serial Platform" },
+      {
+        name: "description",
+        content:
+          "The central reader platform for independent author sanctuaries. Read serialized novels, consult dedicated Keeper companions, and explore mystical story universes.",
+      },
+      { property: "og:title", content: "Truth Chronicles Reader App" },
+      {
+        property: "og:description",
+        content: "Discover independent author sanctuaries, read serialized chapters, and talk with Keeper AI companions.",
+      },
     ],
   }),
-  component: Index,
+  component: TruthChroniclesAppHome,
 });
 
-function Index() {
-  const { isAdmin } = useAuth();
-  const queryClient = useQueryClient();
-  const { data: chapters } = useQuery({
-    queryKey: ["latest-chapters"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("chapters")
-        .select("id, number, slug, title, summary, published_at")
-        .not("published_at", "is", null)
-        .order("number", { ascending: false })
-        .limit(3);
-      if (error) throw error;
-      return data;
-    },
+function TruthChroniclesAppHome() {
+  const { isSuperAdmin } = useAuth();
+  const [searchTerm, setSearchTerm] = useState("");
+
+  const { data: rooms = [] } = useQuery({
+    queryKey: ["app-home-rooms", searchTerm],
+    queryFn: () => fetchRooms(searchTerm),
   });
-
-  const { data: meta } = useQuery({
-    queryKey: ["novel-meta"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("novel_meta")
-        .select("summary, tags")
-        .eq("id", true)
-        .maybeSingle();
-      if (error) throw error;
-      return data ?? { summary: "", tags: [] as string[] };
-    },
-  });
-
-  const [tagsOpen, setTagsOpen] = useState(false);
-  const [summaryOpen, setSummaryOpen] = useState(false);
-  const [tagsDraft, setTagsDraft] = useState("");
-  const [summaryDraft, setSummaryDraft] = useState("");
-
-  const openTagsEditor = () => {
-    setTagsDraft((meta?.tags ?? []).join(", "));
-    setTagsOpen(true);
-  };
-  const openSummaryEditor = () => {
-    setSummaryDraft(meta?.summary ?? "");
-    setSummaryOpen(true);
-  };
-
-  const saveTags = async () => {
-    const tags = tagsDraft
-      .split(",")
-      .map((t) => t.trim())
-      .filter(Boolean);
-    const { error } = await supabase.from("novel_meta").update({ tags }).eq("id", true);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-    toast.success("Tags updated");
-    setTagsOpen(false);
-    queryClient.invalidateQueries({ queryKey: ["novel-meta"] });
-  };
-
-  const saveSummary = async () => {
-    const { error } = await supabase
-      .from("novel_meta")
-      .update({ summary: summaryDraft })
-      .eq("id", true);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-    toast.success("Summary updated");
-    setSummaryOpen(false);
-    queryClient.invalidateQueries({ queryKey: ["novel-meta"] });
-  };
-
-  const tags = meta?.tags ?? [];
-  const summary = meta?.summary ?? "";
 
   return (
-    <div>
-      <section className="relative overflow-hidden">
+    <div className="min-h-screen bg-background">
+      {/* Grand Gateway Hero */}
+      <section className="relative overflow-hidden border-b border-border/40">
         <div className="absolute inset-0 -z-10">
           <img
             src={heroImg}
-            alt=""
+            alt="Mystic Gateway"
             width={1920}
             height={1080}
-            className="h-full w-full object-cover opacity-60"
+            className="h-full w-full object-cover opacity-50"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/60 to-background" />
+          <div className="absolute inset-0 bg-gradient-to-b from-background/50 via-background/80 to-background" />
         </div>
 
-        <div className="container mx-auto px-4 py-32 md:py-48 text-center">
-          <p className="font-sans text-xs uppercase tracking-[0.4em] text-primary mb-6 animate-shimmer">
-            <Sparkles className="inline h-3 w-3 mr-2" />
-            A serial of veils and shadows
-          </p>
-          <h1 className="font-display text-5xl md:text-7xl lg:text-8xl font-semibold text-glow leading-[1.05] mb-6">
-            The Boy Who Saw The Truth
-            <span className="block mt-4 text-2xl md:text-3xl font-body italic text-muted-foreground font-normal">
-              A Mystical Serial Novel
+        <div className="container mx-auto px-4 py-28 md:py-40 text-center max-w-4xl space-y-6">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-primary/40 bg-primary/10 text-primary text-xs uppercase tracking-[0.25em] font-sans">
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>The Author Multiverse Gateway</span>
+          </div>
+
+          <h1 className="font-display text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-bold text-glow leading-[1.08] tracking-tight">
+            Truth Chronicles
+            <span className="block mt-2 text-2xl sm:text-3xl md:text-4xl font-body italic text-muted-foreground font-normal">
+              Reader Platform & Lore Sanctuaries
             </span>
           </h1>
-          <p className="font-body text-xl md:text-2xl italic text-muted-foreground max-w-2xl mx-auto mb-10">
-            "Some doors only open at the hour the moon forgets her name."
+
+          <p className="font-body text-lg sm:text-xl md:text-2xl italic text-muted-foreground max-w-2xl mx-auto leading-relaxed">
+            "Step through the veils. Each sanctuary is a world unto itself—housing independent scrolls, secret lore, and its own Keeper companion."
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            <Link to="/chapters">
-              <Button size="lg" className="bg-gold-gradient text-gold-foreground hover:opacity-90 font-sans px-8 glow-gold">
-                <BookOpen className="h-4 w-4 mr-2" />
-                Read latest chapter
-              </Button>
-            </Link>
-            <Link to="/chat">
-              <Button size="lg" variant="outline" className="font-sans px-8 border-primary/40 hover:bg-primary/10">
+
+          {/* Quick Hub Navigation */}
+          <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
+            <Button asChild size="lg" className="bg-gold-gradient text-gold-foreground font-sans px-8 glow-gold shadow-lg">
+              <Link to="/explore">
+                <Compass className="h-4 w-4 mr-2" />
+                Explore All Sanctuaries
+              </Link>
+            </Button>
+
+            <Button asChild size="lg" variant="outline" className="font-sans px-8 border-primary/40 hover:bg-primary/10">
+              <Link to="/chat">
                 <MessagesSquare className="h-4 w-4 mr-2" />
-                Enter the halls
+                Gather in the Halls
+              </Link>
+            </Button>
+
+            {isSuperAdmin && (
+              <Button asChild size="lg" variant="outline" className="font-sans px-6 border-primary/60 bg-primary/10 text-primary">
+                <Link to="/super-admin">
+                  <ShieldCheck className="h-4 w-4 mr-2" />
+                  Super Admin Hub
+                </Link>
               </Button>
-            </Link>
-            <Link to="/explore">
-              <Button size="lg" variant="outline" className="font-sans px-8 border-primary/60 bg-primary/10 hover:bg-primary/20 text-primary">
-                <Sparkles className="h-4 w-4 mr-2" />
-                Explore Sanctuaries
-              </Button>
-            </Link>
+            )}
           </div>
         </div>
       </section>
 
-      {(tags.length > 0 || summary || isAdmin) && (
-        <section className="container mx-auto px-4 pt-16 pb-4 max-w-3xl">
-          {(tags.length > 0 || isAdmin) && (
-            <div className="flex flex-wrap items-center justify-center gap-2 mb-6">
-              {tags.map((t) => (
-                <Badge
-                  key={t}
-                  variant="outline"
-                  className="font-sans text-xs tracking-wider uppercase border-primary/40 text-primary/90 bg-primary/5 px-3 py-1"
-                >
-                  {t}
-                </Badge>
-              ))}
-              {isAdmin && (
-                <Dialog open={tagsOpen} onOpenChange={setTagsOpen}>
-                  <DialogTrigger asChild>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={openTagsEditor}
-                      className="h-7 text-xs text-muted-foreground hover:text-primary"
-                    >
-                      <Pencil className="h-3 w-3 mr-1" />
-                      {tags.length ? "Edit tags" : "Add tags"}
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>Edit tags</DialogTitle>
-                    </DialogHeader>
-                    <p className="text-sm text-muted-foreground">Comma-separated, e.g. Psychological, Action, Supernatural, Mythology meets Cyberpunk</p>
-                    <Input
-                      value={tagsDraft}
-                      onChange={(e) => setTagsDraft(e.target.value)}
-                      placeholder="Psychological, Action, Supernatural"
-                    />
-                    <DialogFooter>
-                      <Button variant="outline" onClick={() => setTagsOpen(false)}>Cancel</Button>
-                      <Button onClick={saveTags}>Save</Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
-              )}
-            </div>
-          )}
+      {/* Available Sanctuaries Side-by-Side Showcase */}
+      <section className="container mx-auto px-4 py-20 max-w-6xl">
+        <div className="text-center max-w-2xl mx-auto mb-12 space-y-2">
+          <Badge variant="outline" className="text-xs uppercase tracking-widest border-primary/40 text-primary py-0.5 px-3">
+            ✦ Available Author Chambers
+          </Badge>
+          <h2 className="font-display text-3xl sm:text-4xl font-bold text-glow">
+            Enter an Author Sanctuary
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Each room operates as an independent serial novel universe with its own Scriptorium, chapter sequence, and Keeper AI.
+          </p>
 
-          {(summary || isAdmin) && (
-            <Collapsible>
-              <div className="flex items-center justify-center gap-2">
-                <CollapsibleTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className="font-sans text-sm border-primary/30 hover:bg-primary/10 group"
-                  >
-                    About the story
-                    <ChevronDown className="h-4 w-4 ml-2 transition-transform group-data-[state=open]:rotate-180" />
-                  </Button>
-                </CollapsibleTrigger>
-                {isAdmin && (
-                  <Dialog open={summaryOpen} onOpenChange={setSummaryOpen}>
-                    <DialogTrigger asChild>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={openSummaryEditor}
-                        className="h-8 text-xs text-muted-foreground hover:text-primary"
-                      >
-                        <Pencil className="h-3 w-3 mr-1" />
-                        {summary ? "Edit" : "Add"}
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle>About the story</DialogTitle>
-                      </DialogHeader>
-                      <Textarea
-                        value={summaryDraft}
-                        onChange={(e) => setSummaryDraft(e.target.value)}
-                        rows={10}
-                        placeholder="Write a summary of the novel..."
-                      />
-                      <DialogFooter>
-                        <Button variant="outline" onClick={() => setSummaryOpen(false)}>Cancel</Button>
-                        <Button onClick={saveSummary}>Save</Button>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
-                )}
-              </div>
-              <CollapsibleContent className="mt-6">
-                <div className="rounded-xl border border-border/40 bg-card/40 backdrop-blur p-6 md:p-8">
-                  {summary ? (
-                    <p className="font-body text-base md:text-lg text-muted-foreground whitespace-pre-wrap leading-relaxed">
-                      {summary}
-                    </p>
-                  ) : (
-                    <p className="font-body italic text-muted-foreground text-center">
-                      No summary yet.
+          {/* Search Bar */}
+          <div className="relative max-w-md mx-auto pt-4">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search by author or novel title..."
+              className="pl-10 pr-4 py-5 rounded-full bg-card/60 border-border/80 text-sm backdrop-blur-sm"
+            />
+          </div>
+        </div>
+
+        {/* Room Cards Showcase */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          {rooms.map((room) => {
+            const isOriginal = room.slug === "the-boy-who-saw-the-truth";
+
+            return (
+              <div
+                key={room.slug}
+                className="group relative rounded-2xl border border-border/60 bg-gradient-to-b from-card/90 to-card/50 backdrop-blur-md p-8 hover:border-primary/60 transition-all hover:shadow-2xl hover:shadow-primary/5 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-xs border-primary/40 text-primary">
+                          {room.genre || "Mystic"}
+                        </Badge>
+                        {isOriginal ? (
+                          <Badge className="bg-gold-gradient text-gold-foreground text-xs font-semibold">
+                            Primary Universe
+                          </Badge>
+                        ) : (
+                          <Badge className="bg-primary/20 text-primary text-xs border border-primary/30">
+                            Astral Sanctuary
+                          </Badge>
+                        )}
+                      </div>
+                      <h3 className="font-display text-2xl sm:text-3xl font-bold group-hover:text-primary transition-colors pt-2">
+                        {room.title}
+                      </h3>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 mt-3 text-sm text-muted-foreground">
+                    <Feather className="h-4 w-4 text-primary" />
+                    <span>Author: <strong className="text-foreground">{room.author_name}</strong></span>
+                  </div>
+
+                  {room.description && (
+                    <p className="mt-4 font-body text-base text-muted-foreground italic leading-relaxed">
+                      "{room.description}"
                     </p>
                   )}
+
+                  {/* Room Tags */}
+                  {room.tags && room.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-5">
+                      {room.tags.map((tag) => (
+                        <span key={tag} className="text-xs px-2.5 py-0.5 rounded-md bg-muted/50 text-muted-foreground border border-border/40">
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </CollapsibleContent>
-            </Collapsible>
-          )}
-        </section>
-      )}
 
-      <section className="container mx-auto px-4 py-20">
-        <div className="flex items-end justify-between mb-12">
-          <div>
-            <p className="text-primary text-xs font-sans tracking-[0.3em] uppercase mb-2">Recent</p>
-            <h2 className="font-display text-4xl md:text-5xl">Latest Chapters</h2>
-          </div>
-          <Link to="/chapters" className="hidden md:flex items-center gap-2 text-sm font-sans text-muted-foreground hover:text-primary transition-colors">
-            All chapters <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
+                {/* Room Action Grid */}
+                <div className="mt-8 pt-6 border-t border-border/40 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Eye className="h-4 w-4 text-primary" />
+                      <span>Keeper AI: <strong className="text-emerald-400">Ready</strong></span>
+                    </div>
 
-        {chapters && chapters.length === 0 && (
-          <div className="rounded-lg border border-border/40 bg-card/40 p-12 text-center">
-            <p className="text-muted-foreground italic">The first chapter is being scribed. Return soon.</p>
-          </div>
-        )}
+                    <Button asChild size="sm" className="bg-gold-gradient text-gold-foreground font-semibold px-5">
+                      <Link to="/sanctuary/$roomSlug" params={{ roomSlug: room.slug }}>
+                        Enter Sanctuary <ArrowRight className="h-4 w-4 ml-1.5" />
+                      </Link>
+                    </Button>
+                  </div>
 
-        <div className="grid md:grid-cols-3 gap-6">
-          {chapters?.map((c) => (
-            <Link
-              key={c.id}
-              to="/chapters/$slug"
-              params={{ slug: c.slug }}
-              className="group relative rounded-xl border border-border/40 bg-card/60 backdrop-blur p-8 hover:border-primary/50 transition-all hover:shadow-arcane hover:-translate-y-1"
-            >
-              <p className="font-sans text-xs tracking-[0.3em] uppercase text-primary mb-3">
-                Chapter {c.number}
-              </p>
-              <h3 className="font-display text-2xl mb-3 group-hover:text-glow transition-all">
-                {c.title}
-              </h3>
-              {c.summary && (
-                <p className="font-body text-muted-foreground italic line-clamp-3">{c.summary}</p>
-              )}
-              <ArrowRight className="absolute top-8 right-8 h-4 w-4 text-primary opacity-0 group-hover:opacity-100 transition-opacity" />
-            </Link>
-          ))}
+                  <div className="grid grid-cols-3 gap-2 pt-1 text-center text-xs">
+                    <Button asChild variant="outline" size="sm" className="w-full text-[11px] py-1 h-8">
+                      <Link to="/sanctuary/$roomSlug/chapters" params={{ roomSlug: room.slug }}>
+                        <BookOpen className="h-3 w-3 mr-1" /> Chapters
+                      </Link>
+                    </Button>
+
+                    <Button asChild variant="outline" size="sm" className="w-full text-[11px] py-1 h-8">
+                      <Link to="/sanctuary/$roomSlug/keeper" params={{ roomSlug: room.slug }}>
+                        <Eye className="h-3 w-3 mr-1 text-primary" /> The Keeper
+                      </Link>
+                    </Button>
+
+                    <Button asChild variant="outline" size="sm" className="w-full text-[11px] py-1 h-8">
+                      <Link to="/sanctuary/$roomSlug/admin" params={{ roomSlug: room.slug }}>
+                        <ShieldCheck className="h-3 w-3 mr-1 text-primary" /> Scriptorium
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </section>
 
+      {/* Platform Pillars */}
       <section className="container mx-auto px-4 py-20 border-t border-border/40">
-        <div className="grid md:grid-cols-3 gap-12 text-center">
-          {[
-            { icon: BookOpen, title: "Read at your pace", desc: "Bookmark chapters and even individual passages. Return whenever the moon rises." },
-            { icon: Sparkles, title: "Mark the moments", desc: "Save the lines that struck you. Add a private note. The veil remembers." },
-            { icon: MessagesSquare, title: "Gather in the halls", desc: "Discuss in the lounge, ask the author directly, or theorize in chapter rooms." },
-          ].map((p) => (
-            <div key={p.title}>
-              <div className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-primary/30 bg-primary/5 text-primary mb-4 glow-gold">
-                <p.icon className="h-6 w-6" />
-              </div>
-              <h3 className="font-display text-xl mb-2">{p.title}</h3>
-              <p className="font-body text-muted-foreground">{p.desc}</p>
+        <div className="grid md:grid-cols-3 gap-10 text-center max-w-5xl mx-auto">
+          <div className="space-y-3">
+            <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/40 bg-primary/5 text-primary glow-gold">
+              <Layers className="h-7 w-7" />
             </div>
-          ))}
+            <h3 className="font-display text-xl font-bold">Independent Author Rooms</h3>
+            <p className="font-body text-sm text-muted-foreground leading-relaxed">
+              Every author governs their own chamber with their personal Scriptorium, chapter sequence, and custom lore rules.
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/40 bg-primary/5 text-primary glow-gold">
+              <Eye className="h-7 w-7" />
+            </div>
+            <h3 className="font-display text-xl font-bold">Dedicated Keeper AI</h3>
+            <p className="font-body text-sm text-muted-foreground leading-relaxed">
+              Each sanctuary houses its own Keeper companion, trained exclusively on that author's published story universe.
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/40 bg-primary/5 text-primary glow-gold">
+              <Compass className="h-7 w-7" />
+            </div>
+            <h3 className="font-display text-xl font-bold">Unified Reader Ledger</h3>
+            <p className="font-body text-sm text-muted-foreground leading-relaxed">
+              Seekers browse, bookmark, review, and converse across multiple novel universes under a single reader identity.
+            </p>
+          </div>
         </div>
       </section>
     </div>

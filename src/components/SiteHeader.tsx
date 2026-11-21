@@ -15,9 +15,9 @@ import { SeekerAvatar } from "@/components/SeekerAvatar";
 
 const navItems = [
   { to: "/explore", label: "Sanctuaries", icon: Sparkles },
-  { to: "/chapters", label: "Chapters", icon: BookOpen },
+  { to: "/sanctuary/the-boy-who-saw-the-truth", label: "The Boy Who Saw The Truth", icon: BookOpen },
+  { to: "/sanctuary/chronicles-of-the-astral-veil", label: "Astral Veil", icon: Moon },
   { to: "/chat", label: "Halls", icon: MessagesSquare },
-  { to: "/watcher", label: "Talk to The Keeper", icon: Eye },
   { to: "/bookmarks", label: "Bookmarks", icon: Bookmark },
   { to: "/users", label: "Seekers", icon: Search },
 ];
@@ -38,11 +38,16 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border/40 backdrop-blur-xl bg-background/70">
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
-        <Link to="/" className="flex items-center gap-2 group">
+        <Link to="/" className="flex items-center gap-2.5 group">
           <Moon className="h-5 w-5 text-primary group-hover:rotate-12 transition-transform" />
-          <span className="font-display text-lg md:text-xl tracking-[0.15em] uppercase text-glow leading-tight">
-            The Boy Who Saw The Truth
-          </span>
+          <div className="flex flex-col">
+            <span className="font-display text-base md:text-lg tracking-[0.12em] uppercase text-glow leading-tight font-bold">
+              Truth Chronicles Reader App
+            </span>
+            <span className="text-[10px] tracking-widest text-muted-foreground uppercase font-sans">
+              Author Sanctuary Platform
+            </span>
+          </div>
         </Link>
 
         <nav className="hidden md:flex items-center gap-1">
