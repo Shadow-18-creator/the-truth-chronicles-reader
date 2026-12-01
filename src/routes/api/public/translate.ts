@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { TRANSLATION_LANGUAGES } from "@/lib/translation-catalog";
+import { canGenerateSharedTranslation, TRANSLATION_LANGUAGES } from "@/lib/translation-catalog";
 import { checkRateLimit } from "@/lib/rate-limit.server";
 
 type TranslationBody = {
@@ -28,6 +28,19 @@ async function hashContent(content: string) {
 
 function jsonError(message: string, status: number) {
   return Response.json({ error: message }, { status });
+}
+
+async function getAuthenticatedUserId(request: Request, supabaseUrl: string, publishableKey: string) {
+  const authorization = request.headers.get("authorization");
+  const token = authorization?.startsWith("Bearer ") ? authorization.slice("Bearer ".length).trim() : "";
+  if (!token) return null;
+
+  const authClient = createClient<Database>(supabaseUrl, publishableKey, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await authClient.auth.getUser(token);
+  return error ? null : data.user?.id ?? null;
 }
 
 export const Route = createFileRoute("/api/public/translate")({
@@ -94,13 +107,19 @@ export const Route = createFileRoute("/api/public/translate")({
             });
           }
 
-          const rate = await checkRateLimit(
-            request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown",
-            "chapter_translation",
-            8,
-            1,
-          );
-          if (!rate.allowed) return jsonError("Translations are briefly rate limited. Try again in a moment.", 429);
+          const userId = await getAuthenticatedUserId(request, supabaseUrl, publishableKey);
+          if (!canGenerateSharedTranslation(Boolean(userId), false) || !userId) {
+            return jsonError("Sign in to create a new translation. Saved translations remain available to everyone.", 401);
+          }
+
+          const userRate = await checkRateLimit(userId, "chapter_translation_user", 8, 1);
+          const networkAddress = request.headers.get("cf-connecting-ip")?.trim()
+            || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+            || "unknown";
+          const networkRate = await checkRateLimit(networkAddress, "chapter_translation", 8, 1);
+          if (!userRate.allowed || !networkRate.allowed) {
+            return jsonError("Translations are briefly rate limited. Try again in a moment.", 429);
+          }
 
           const lovableApiKey = process.env["LOVABLE_API_KEY"];
           if (!lovableApiKey) return jsonError("Translation service is not configured.", 503);

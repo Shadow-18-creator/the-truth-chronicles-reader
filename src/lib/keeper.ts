@@ -5,6 +5,11 @@ export const KEEPER_ANONYMOUS_BURST_LIMIT = 8;
 export const KEEPER_IP_BURST_LIMIT = 40;
 export const KEEPER_IP_DAILY_LIMIT = 300;
 
+/** Anonymous readers may use their own voice key; the site's key requires sign-in. */
+export function canUseSharedKeeperVoice(isAuthenticated: boolean, hasPersonalKey: boolean): boolean {
+  return isAuthenticated || hasPersonalKey;
+}
+
 export function isKeeperVisitorId(value: string | null): value is string {
   return value !== null && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }

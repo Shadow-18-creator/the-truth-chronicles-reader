@@ -128,7 +128,7 @@ export const Route = createFileRoute("/api/watcher/chat")({
             retrieved,
             chapterSummaryCorpus,
             trainingImageCount: trainingImages.length,
-            draft: body.draft,
+            hasDraft: Boolean(body.draft?.trim()),
             mode: body.mode,
             webResearch,
           });
@@ -142,7 +142,7 @@ export const Route = createFileRoute("/api/watcher/chat")({
 
           // Request history is supplied by the browser and is therefore untrusted.
           // Preserve its text for context, but never pass caller-selected roles to a model.
-          const recentMessages = toUntrustedModelMessages(messages);
+          const recentMessages = toUntrustedModelMessages(messages, body.draft);
 
           // --- Use the reader's own key if provided, otherwise the site key ---
           let reply = "";

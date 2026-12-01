@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cn } from "@/lib/utils";
-import { getTranslationLanguage, TRANSLATION_LANGUAGES } from "@/lib/translation-catalog";
-import { isKeeperVisitorId, getKeeperIpRateLimitKey } from "@/lib/keeper";
+import { canGenerateSharedTranslation, getTranslationLanguage, TRANSLATION_LANGUAGES } from "@/lib/translation-catalog";
+import { canUseSharedKeeperVoice, isKeeperVisitorId, getKeeperIpRateLimitKey } from "@/lib/keeper";
 
 describe("shared helper behavior", () => {
   it("merges utility classes and resolves conflicting Tailwind classes", () => {
@@ -14,6 +14,18 @@ describe("shared helper behavior", () => {
     expect(getTranslationLanguage("ur")?.dir).toBe("rtl");
     expect(getTranslationLanguage("unknown")).toBeUndefined();
     expect(TRANSLATION_LANGUAGES.length).toBeGreaterThan(0);
+  });
+
+  it("keeps cached translations public but requires sign-in for shared-cost generation", () => {
+    expect(canGenerateSharedTranslation(false, true)).toBe(true);
+    expect(canGenerateSharedTranslation(false, false)).toBe(false);
+    expect(canGenerateSharedTranslation(true, false)).toBe(true);
+  });
+
+  it("requires sign-in for the site's Keeper voice key but allows a personal key", () => {
+    expect(canUseSharedKeeperVoice(false, false)).toBe(false);
+    expect(canUseSharedKeeperVoice(false, true)).toBe(true);
+    expect(canUseSharedKeeperVoice(true, false)).toBe(true);
   });
 
   it("validates Keeper visitor IDs and hashes network identifiers", async () => {

@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import type { Database } from "@/integrations/supabase/types";
 import { checkRateLimit } from "@/lib/rate-limit.server";
 import {
+  canUseSharedKeeperVoice,
   getKeeperIpRateLimitKey,
   isKeeperVisitorId,
   KEEPER_DAILY_LIMIT,
@@ -17,6 +20,21 @@ const voiceRequestSchema = z.object({
   elevenLabsKey: z.string().max(512).optional(),
 }).strict();
 
+async function getAuthenticatedUserId(request: Request) {
+  const authorization = request.headers.get("authorization");
+  const token = authorization?.startsWith("Bearer ") ? authorization.slice("Bearer ".length).trim() : "";
+  const supabaseUrl = process.env["SUPABASE_URL"];
+  const publishableKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
+  if (!token || !supabaseUrl || !publishableKey) return null;
+
+  const authClient = createClient<Database>(supabaseUrl, publishableKey, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await authClient.auth.getUser(token);
+  return error ? null : data.user?.id ?? null;
+}
+
 export const Route = createFileRoute("/api/keeper/tts")({
   server: {
     handlers: {
@@ -31,6 +49,7 @@ export const Route = createFileRoute("/api/keeper/tts")({
           const parsed = voiceRequestSchema.safeParse(body);
           if (!parsed.success) return new Response("A valid text and voice are required.", { status: 400 });
           const { text, voiceId, elevenLabsKey } = parsed.data;
+          const personalKey = elevenLabsKey?.trim() || null;
 
           const ipKey = await getKeeperIpRateLimitKey(request.headers.get("cf-connecting-ip"));
           if (ipKey) {
@@ -49,7 +68,18 @@ export const Route = createFileRoute("/api/keeper/tts")({
           const burst = await checkRateLimit(visitorKey, "keeper_voice_burst", 10, 1);
           if (!burst.allowed) return new Response("The Keeper's voice needs a breath — try again in a minute.", { status: 429 });
 
-          const key = elevenLabsKey || process.env.ELEVENLABS_API_KEY;
+          const userId = personalKey ? null : await getAuthenticatedUserId(request);
+          if (!canUseSharedKeeperVoice(Boolean(userId), Boolean(personalKey))) {
+            return new Response("Sign in to use the site's voice, or add your own ElevenLabs key.", { status: 401 });
+          }
+          if (userId) {
+            const userDaily = await checkRateLimit(userId, "keeper_voice_user_daily", KEEPER_DAILY_LIMIT, 1440);
+            if (!userDaily.allowed) {
+              return new Response("You've used all 50 spoken replies for today. The Keeper returns tomorrow.", { status: 429 });
+            }
+          }
+
+          const key = personalKey ?? process.env["ELEVENLABS_API_KEY"];
           if (!key) return new Response("ElevenLabs is not connected.", { status: 503 });
 
           const response = await fetch(

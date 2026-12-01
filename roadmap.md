@@ -19,3 +19,8 @@
 # Watcher URL import security
 - [x] Restrict URL imports to public HTTP(S) destinations and validate each redirect.
 - [x] Add regression tests for private hosts, IP ranges, and unsafe redirects.
+
+# Selected security findings
+- [x] Require sign-in before spending shared translation and Keeper voice credits; keep cached translations and personal-key voice public.
+- [x] Treat Keeper conversation roles and author drafts as untrusted model input.
+- [x] Add focused regression tests for access rules, role normalization, and draft isolation.

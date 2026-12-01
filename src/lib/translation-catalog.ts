@@ -33,3 +33,8 @@ export const TRANSLATION_LANGUAGES: TranslationLanguage[] = [
 
 export const getTranslationLanguage = (code: string) =>
   TRANSLATION_LANGUAGES.find((language) => language.code === code);
+
+/** Shared AI may generate translations for signed-in readers; cached results remain public. */
+export function canGenerateSharedTranslation(isAuthenticated: boolean, hasUsableCachedTranslation: boolean): boolean {
+  return isAuthenticated || hasUsableCachedTranslation;
+}
