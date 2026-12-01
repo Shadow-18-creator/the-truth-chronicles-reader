@@ -22,6 +22,7 @@ export type Database = {
           reason: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           blocked_by: string
           created_at?: string
@@ -38,30 +39,6 @@ export type Database = {
         }
         Relationships: []
       }
-      reader_progress: {
-        Row: {
-          user_id: string
-          highest_unlocked_chapter: number
-          last_read_chapter_id: string | null
-          created_at: string
-          updated_at: string
-        }
-        Insert: {
-          user_id: string
-          highest_unlocked_chapter?: number
-          last_read_chapter_id?: string | null
-          created_at?: string
-          updated_at?: string
-        }
-        Update: {
-          user_id?: string
-          highest_unlocked_chapter?: number
-          last_read_chapter_id?: string | null
-          created_at?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
       chapter_bookmarks: {
         Row: {
           chapter_id: string
@@ -69,6 +46,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           chapter_id: string
           created_at?: string
@@ -100,6 +78,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           chapter_id: string
           created_at?: string
@@ -144,11 +123,12 @@ export type Database = {
           reviewed: boolean
           source_content_hash: string
           status: string
-          translated_paragraphs: Json
+          translated_paragraphs: NonNullable<Json>
           translated_summary: string | null
           translated_title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           chapter_id: string
           created_at?: string
@@ -159,7 +139,7 @@ export type Database = {
           reviewed?: boolean
           source_content_hash: string
           status?: string
-          translated_paragraphs?: Json
+          translated_paragraphs?: NonNullable<Json>
           translated_summary?: string | null
           translated_title: string
           updated_at?: string
@@ -174,7 +154,7 @@ export type Database = {
           reviewed?: boolean
           source_content_hash?: string
           status?: string
-          translated_paragraphs?: Json
+          translated_paragraphs?: NonNullable<Json>
           translated_summary?: string | null
           translated_title?: string
           updated_at?: string
@@ -201,6 +181,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -233,6 +214,7 @@ export type Database = {
           room_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -275,6 +257,7 @@ export type Database = {
           name: string
           slug: string
         }
+        ComputedFields: never
         Insert: {
           author_only_post?: boolean
           chapter_id?: string | null
@@ -315,6 +298,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           chapter_id: string
@@ -359,6 +343,7 @@ export type Database = {
           paragraph_index: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           chapter_id: string
           created_at?: string
@@ -393,6 +378,7 @@ export type Database = {
           message_id: string
           recipient_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -438,6 +424,7 @@ export type Database = {
           tags: string[]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: boolean
           summary?: string
@@ -463,6 +450,7 @@ export type Database = {
           updated_at: string
           username: string
         }
+        ComputedFields: never
         Insert: {
           avatar_style?: string
           avatar_url?: string | null
@@ -495,6 +483,7 @@ export type Database = {
           key: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           bucket: string
@@ -522,6 +511,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -545,6 +535,7 @@ export type Database = {
           id: string
           source_id: string
         }
+        ComputedFields: never
         Insert: {
           chunk_index: number
           content: string
@@ -584,6 +575,7 @@ export type Database = {
           updated_at: string
           voice_id: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           id?: boolean
@@ -624,6 +616,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           chunk_count?: number
           created_at?: string
@@ -665,9 +658,10 @@ export type Database = {
           note: string | null
           system_prompt: string
           tagline: string
-          training_images: Json
+          training_images: NonNullable<Json>
           voice_id: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           chapter_count?: number
@@ -680,7 +674,7 @@ export type Database = {
           note?: string | null
           system_prompt?: string
           tagline?: string
-          training_images?: Json
+          training_images?: NonNullable<Json>
           voice_id?: string
         }
         Update: {
@@ -695,7 +689,7 @@ export type Database = {
           note?: string | null
           system_prompt?: string
           tagline?: string
-          training_images?: Json
+          training_images?: NonNullable<Json>
           voice_id?: string
         }
         Relationships: []
@@ -713,7 +707,7 @@ export type Database = {
         }[]
       }
       get_chapter_rating_stats: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           avg_rating: number
           chapter_id: string
