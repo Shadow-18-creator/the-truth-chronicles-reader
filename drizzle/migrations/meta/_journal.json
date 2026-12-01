@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796141849153,
+      "tag": "0000_add_reader_progress_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796141888195,
+      "tag": "0001_index_reader_progress_last_read_chapter",
+      "breakpoints": true
+    }
+  ]
+}
