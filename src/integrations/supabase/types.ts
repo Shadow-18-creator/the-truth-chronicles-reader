@@ -504,6 +504,39 @@ export type Database = {
         }
         Relationships: []
       }
+      reader_progress: {
+        Row: {
+          created_at: string
+          highest_unlocked_chapter: number
+          last_read_chapter_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          highest_unlocked_chapter?: number
+          last_read_chapter_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          highest_unlocked_chapter?: number
+          last_read_chapter_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reader_progress_last_read_chapter_id_fkey"
+            columns: ["last_read_chapter_id"]
+            isOneToOne: false
+            referencedRelation: "chapters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string

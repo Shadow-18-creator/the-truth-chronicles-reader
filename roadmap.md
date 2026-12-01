@@ -9,7 +9,7 @@
 - [x] Add focused unit and UI workflow tests for shared helpers and Watcher behavior.
 - [x] Extract testable Watcher prompt and request-validation logic.
 - [x] Document the testing command and architecture in README.
-- [ ] Run tests and validate typecheck/build; commit the finished change.
+- [x] Run focused tests and validate typecheck/build; commit the finished change.
 
 # Profile image persistence
 - [ ] Trace upload, profile database update, and read/display flow for uploaded and generated avatars.
@@ -24,3 +24,7 @@
 - [x] Require sign-in before spending shared translation and Keeper voice credits; keep cached translations and personal-key voice public.
 - [x] Treat Keeper conversation roles and author drafts as untrusted model input.
 - [x] Add focused regression tests for access rules, role normalization, and draft isolation.
+
+# Reader progress typecheck
+- [x] Add the owner-scoped reader progress table, grants, policies, and foreign-key index.
+- [x] Regenerate database types and verify the preview build succeeds.
