@@ -175,6 +175,20 @@ function WatcherPage() {
     if (!activeVoice) { toast.error("The Keeper has no voice yet."); return; }
     if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
     setSpeakingId(idx);
+
+    // Pre-create and prime Audio element synchronously on tap for mobile browser autoplay policies
+    const audio = new Audio();
+    audio.setAttribute("playsinline", "true");
+    audio.preload = "auto";
+    audio.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+    try {
+      await audio.play();
+      audio.pause();
+    } catch {
+      // Ignore if priming fails
+    }
+    audioRef.current = audio;
+
     try {
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (session?.access_token) {
@@ -189,12 +203,24 @@ function WatcherPage() {
           ...(elevenKey.trim() ? { elevenLabsKey: elevenKey.trim() } : {}),
         }),
       });
-      if (!res.ok) { toast.error(await res.text() || "Voice failed."); return; }
+      if (!res.ok) {
+        toast.error((await res.text()) || "Voice failed.");
+        setSpeakingId(null);
+        return;
+      }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audioRef.current = audio;
-      audio.onended = () => { setSpeakingId(null); URL.revokeObjectURL(url); };
+      audio.onended = () => {
+        setSpeakingId(null);
+        URL.revokeObjectURL(url);
+      };
+      audio.onerror = () => {
+        setSpeakingId(null);
+        URL.revokeObjectURL(url);
+        toast.error("Voice playback failed on this device.");
+      };
+      audio.src = url;
+      audio.currentTime = 0;
       await audio.play();
     } catch {
       toast.error("Voice failed.");
@@ -251,15 +277,15 @@ function WatcherPage() {
               <Eye className="h-12 w-12 text-primary" />
             </div>
           )}
-          <h1 className="font-display text-5xl text-glow">{name}</h1>
+          <h1 className="font-display text-3xl sm:text-5xl text-glow">{name}</h1>
           <p className="text-muted-foreground italic font-body">Guardian of the published pages.</p>
           <p className="text-xs text-muted-foreground font-sans">{remaining ?? KEEPER_DAILY_LIMIT} of {KEEPER_DAILY_LIMIT} messages left today</p>
-          <div className="flex flex-col items-center gap-1 mt-2">
+          <div className="flex flex-col items-center gap-1 mt-2 w-full">
             <label htmlFor="watcher-voice" className="text-xs font-sans tracking-[0.2em] uppercase text-muted-foreground">
               Choose The Keeper's voice
             </label>
             <Select value={activeVoice} onValueChange={chooseVoice}>
-              <SelectTrigger id="watcher-voice" className="w-[260px] bg-input/40 border-border/40 font-body">
+              <SelectTrigger id="watcher-voice" className="w-full max-w-[260px] bg-input/40 border-border/40 font-body">
                 <SelectValue placeholder="Default voice" />
               </SelectTrigger>
               <SelectContent>
@@ -316,8 +342,8 @@ function WatcherPage() {
         </div>
       </header>
 
-      <div className="rounded-xl border border-border/40 bg-card/50 min-h-[50vh] flex flex-col">
-        <div className="flex-1 p-6 space-y-4 overflow-y-auto max-h-[60vh]">
+      <div className="rounded-xl border border-border/40 bg-card/50 min-h-[50dvh] flex flex-col">
+        <div className="flex-1 p-3 sm:p-6 space-y-4 overflow-y-auto max-h-[60dvh]">
           {messages.length === 0 && (
             <p className="text-center text-muted-foreground italic py-16">Ask The Keeper a question about the tale…</p>
           )}

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Send, Heart, Trash2, Ban, ChevronUp } from "lucide-react";
+import { Send, Heart, Trash2, Ban, ChevronUp, ArrowLeft } from "lucide-react";
 import { format } from "date-fns";
 import { useServerFn } from "@tanstack/react-start";
 import { sendChatMessage, toggleMessageLike, deleteChatMessage, toggleUserBlock } from "@/lib/chat.functions";
@@ -167,13 +167,16 @@ function ChatRoom() {
   if (!room) return <div className="p-8 text-muted-foreground">Loading room…</div>;
 
   return (
-    <div className="flex flex-col h-[70vh]">
-      <header className="px-6 py-4 border-b border-border/40">
-        <h2 className="font-display text-2xl">{room.name}</h2>
-        {room.description && <p className="text-sm text-muted-foreground font-body italic">{room.description}</p>}
+    <div className="flex flex-col h-[74dvh] min-h-[420px] sm:h-[70dvh]">
+      <header className="px-4 sm:px-6 py-3 sm:py-4 border-b border-border/40">
+        <Link to="/chat" className="inline-flex md:hidden items-center gap-1.5 text-xs text-primary font-sans mb-1.5">
+          <ArrowLeft className="h-3.5 w-3.5" /> All Halls
+        </Link>
+        <h2 className="font-display text-xl sm:text-2xl">{room.name}</h2>
+        {room.description && <p className="text-xs sm:text-sm text-muted-foreground font-body italic">{room.description}</p>}
       </header>
 
-      <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
+      <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-3">
         {hasMore && (
           <div className="flex justify-center">
             <button
@@ -219,8 +222,8 @@ function ChatRoom() {
             <div className="flex items-center gap-1 shrink-0">
               <button
                 onClick={() => toggleLike(m)}
-                className={`flex items-center gap-1 text-xs font-sans px-2 py-1 rounded-md transition-colors ${
-                  likedByMe.has(m.id) ? "text-primary" : "text-muted-foreground/60 hover:text-primary opacity-0 group-hover:opacity-100"
+                className={`flex items-center gap-1 text-xs font-sans px-2 py-1.5 rounded-md transition-colors ${
+                  likedByMe.has(m.id) ? "text-primary" : "text-muted-foreground/75 hover:text-primary opacity-80 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100"
                 } ${(likeCounts.get(m.id) ?? 0) > 0 ? "!opacity-100" : ""}`}
                 aria-label="Like message"
               >
@@ -230,7 +233,7 @@ function ChatRoom() {
               {isAdmin && user && user.id !== m.user_id && (
                 <button
                   onClick={() => toggleBlock(m.user_id)}
-                  className="opacity-0 group-hover:opacity-100 transition-opacity text-xs px-1.5 py-1 rounded-md text-muted-foreground/60 hover:text-destructive"
+                  className="opacity-80 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-xs px-1.5 py-1.5 rounded-md text-muted-foreground/75 hover:text-destructive"
                   aria-label={isBlocked ? "Unblock user" : "Block user"}
                   title={isBlocked ? "Unblock user" : "Block user"}
                 >
@@ -240,7 +243,7 @@ function ChatRoom() {
               {canDelete && (
                 <button
                   onClick={() => deleteMessage(m.id)}
-                  className="opacity-0 group-hover:opacity-100 transition-opacity text-xs px-1.5 py-1 rounded-md text-muted-foreground/60 hover:text-destructive"
+                  className="opacity-80 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-xs px-1.5 py-1.5 rounded-md text-muted-foreground/75 hover:text-destructive"
                   aria-label="Delete message"
                   title="Delete message"
                 >
@@ -257,9 +260,9 @@ function ChatRoom() {
       </div>
 
       {room.author_only_post && !isAdmin ? (
-        <p className="px-6 py-4 border-t border-border/40 text-sm text-muted-foreground italic">Only the author may speak here.</p>
+        <p className="px-3 sm:px-6 py-3 sm:py-4 border-t border-border/40 text-sm text-muted-foreground italic">Only the author may speak here.</p>
       ) : (
-        <form onSubmit={send} className="flex gap-2 px-6 py-4 border-t border-border/40">
+        <form onSubmit={send} className="flex gap-2 px-3 sm:px-6 py-3 sm:py-4 border-t border-border/40">
           <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={user ? "Speak into the dark…" : "Sign in to chat"} disabled={!user} aria-label="Chat message" className="bg-input/40 border-border/40 font-body" />
           <Button type="submit" disabled={!user || !text.trim()} aria-label="Send message" className="bg-gold-gradient text-gold-foreground"><Send className="h-4 w-4" /><span className="sr-only">Send</span></Button>
         </form>

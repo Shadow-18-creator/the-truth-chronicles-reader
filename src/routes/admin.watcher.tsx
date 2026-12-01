@@ -297,11 +297,11 @@ function AdminWatcher() {
         </div>
       </section>
 
-      <section className="rounded-xl border border-border/40 bg-card/60 p-6 mb-8 flex items-center gap-6">
+      <section className="rounded-xl border border-border/40 bg-card/60 p-5 sm:p-6 mb-8 flex flex-col sm:flex-row items-center gap-4 sm:gap-6 text-center sm:text-left">
         {cfg?.avatar_url ? (
-          <img src={cfg.avatar_url} alt="Watcher" className="h-24 w-24 rounded-full object-cover border-2 border-primary/40" />
+          <img src={cfg.avatar_url} alt="Watcher" className="h-24 w-24 rounded-full object-cover border-2 border-primary/40 shrink-0" />
         ) : (
-          <div className="h-24 w-24 rounded-full border-2 border-primary/40 bg-card flex items-center justify-center">
+          <div className="h-24 w-24 rounded-full border-2 border-primary/40 bg-card flex items-center justify-center shrink-0">
             <Eye className="h-10 w-10 text-primary" />
           </div>
         )}
@@ -313,7 +313,7 @@ function AdminWatcher() {
             {uploading ? "Uploading…" : "Upload / change Watcher avatar"}
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/*"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];
@@ -325,18 +325,18 @@ function AdminWatcher() {
         </div>
       </section>
 
-      <section className="rounded-xl border border-border/40 bg-card/60 p-6 mb-8">
-        <div className="flex items-center justify-between mb-3">
+      <section className="rounded-xl border border-border/40 bg-card/60 p-5 sm:p-6 mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
           <div>
             <h2 className="font-display text-xl">Training images</h2>
             <p className="text-xs text-muted-foreground italic font-body">Stored image references: character portraits, maps, sigils, scenes.</p>
           </div>
-          <label className="inline-flex items-center gap-2 text-sm cursor-pointer px-3 py-2 rounded-md bg-gold-gradient text-gold-foreground">
+          <label className="inline-flex items-center justify-center gap-2 text-sm cursor-pointer px-3 py-2 rounded-md bg-gold-gradient text-gold-foreground shrink-0">
             <ImagePlus className="h-4 w-4" />
             {uploadingTraining ? "Uploading…" : "Add image"}
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/*"
               className="hidden"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadTrainingImage(f); e.currentTarget.value = ""; }}
             />
@@ -353,7 +353,7 @@ function AdminWatcher() {
                   type="button"
                   onClick={() => removeTrainingImage(url)}
                   aria-label="Remove training image"
-                  className="absolute top-1 right-1 h-6 w-6 rounded-full bg-background/80 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive hover:text-destructive-foreground"
+                  className="absolute top-1 right-1 h-7 w-7 rounded-full bg-background/85 flex items-center justify-center opacity-90 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-destructive hover:text-destructive-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>

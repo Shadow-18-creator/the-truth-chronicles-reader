@@ -35,10 +35,10 @@ function ChatLayout() {
   const iconFor = (kind: string) => kind === "author" ? Crown : kind === "chapter" ? BookOpen : MessagesSquare;
 
   return (
-    <div className="container mx-auto px-4 py-12 max-w-6xl">
-      <header className="text-center mb-10">
+    <div className="container mx-auto px-3 sm:px-4 py-8 sm:py-12 max-w-6xl">
+      <header className={`text-center ${isRoom ? "mb-6 hidden md:block" : "mb-8 sm:mb-10"}`}>
         <p className="text-primary text-xs font-sans tracking-[0.3em] uppercase mb-3">Gathering Place</p>
-        <h1 className="font-display text-5xl text-glow">The Halls</h1>
+        <h1 className="font-display text-4xl sm:text-5xl text-glow">The Halls</h1>
       </header>
       {!loading && !user && (
         <div className="rounded-lg border border-border/40 bg-card/40 p-8 text-center">
@@ -47,7 +47,7 @@ function ChatLayout() {
         </div>
       )}
       {user && <div className="grid md:grid-cols-[260px_1fr] gap-6">
-        <aside className="rounded-lg border border-border/40 bg-card/40 p-3 h-fit">
+        <aside className={`rounded-lg border border-border/40 bg-card/40 p-3 h-fit ${isRoom ? "hidden md:block" : "block"}`}>
           <p className="font-sans text-xs uppercase tracking-widest text-muted-foreground px-3 py-2">Rooms</p>
           <nav className="space-y-1">
             {rooms?.map((r) => {
@@ -55,7 +55,7 @@ function ChatLayout() {
               const active = pathname === `/chat/${r.slug}`;
               return (
                 <Link key={r.id} to="/chat/$slug" params={{ slug: r.slug }}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-sans transition-colors ${active ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground hover:bg-muted/40"}`}>
+                  className={`flex items-center gap-2 px-3 py-2.5 rounded-md text-sm font-sans transition-colors ${active ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground hover:bg-muted/40"}`}>
                   <Icon className="h-4 w-4 shrink-0" />
                   <span className="truncate">{r.name}</span>
                 </Link>
@@ -63,7 +63,7 @@ function ChatLayout() {
             })}
           </nav>
         </aside>
-        <section className="rounded-lg border border-border/40 bg-card/40 min-h-[60vh]">
+        <section className={`rounded-lg border border-border/40 bg-card/40 min-h-[60dvh] ${!isRoom ? "hidden md:block" : "block"}`}>
           {isRoom ? <Outlet /> : (
             <div className="h-full flex items-center justify-center p-12 text-center">
               <p className="font-body italic text-muted-foreground">Choose a hall to enter.</p>

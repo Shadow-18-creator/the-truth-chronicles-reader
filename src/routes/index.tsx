@@ -131,12 +131,12 @@ function Index() {
           <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/60 to-background" />
         </div>
 
-        <div className="container mx-auto px-4 py-32 md:py-48 text-center">
-          <p className="font-sans text-xs uppercase tracking-[0.4em] text-primary mb-6 animate-shimmer">
+        <div className="container mx-auto px-4 py-20 sm:py-32 md:py-48 text-center">
+          <p className="font-sans text-xs uppercase tracking-[0.3em] sm:tracking-[0.4em] text-primary mb-6 animate-shimmer">
             <Sparkles className="inline h-3 w-3 mr-2" />
             A serial of veils and shadows
           </p>
-          <h1 className="font-display text-5xl md:text-7xl lg:text-8xl font-semibold text-glow leading-[1.05] mb-6">
+          <h1 className="font-display text-4xl sm:text-5xl md:text-7xl lg:text-8xl font-semibold text-glow leading-[1.08] mb-6">
             The Boy Who Saw The Truth
             <span className="block mt-4 text-2xl md:text-3xl font-body italic text-muted-foreground font-normal">
               A Mystical Serial Novel

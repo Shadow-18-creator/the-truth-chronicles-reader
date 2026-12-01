@@ -73,7 +73,7 @@ function BookmarksPage() {
 
       <section>
         <h2 className="font-display text-2xl mb-4">Passages</h2>
-        {lines && lines.length === 0 && <p className="text-muted-foreground italic">No passages marked yet. Hover any paragraph while reading to bookmark it.</p>}
+        {lines && lines.length === 0 && <p className="text-muted-foreground italic">No passages marked yet. Tap the bookmark icon beside any paragraph while reading to save it.</p>}
         <div className="space-y-2">
           {lines?.map((b: any) => b.chapters && (
             <Link key={b.id} to="/chapters/$slug" params={{ slug: b.chapters.slug }}

@@ -228,7 +228,7 @@ function ProfilePage() {
           <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-input bg-background px-3 text-xs font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground">
             <Camera className="h-4 w-4" />
             Upload photo
-            <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" className="hidden" onChange={uploadAvatar} disabled={uploading || generatingAvatar} />
+            <input type="file" accept="image/*" className="hidden" onChange={uploadAvatar} disabled={uploading || generatingAvatar} />
           </label>
           <Button type="button" variant="outline" size="sm" onClick={() => setAiOpen(true)} disabled={uploading || generatingAvatar}>
             <WandSparkles className="h-4 w-4" />

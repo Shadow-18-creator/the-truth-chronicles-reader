@@ -189,16 +189,16 @@ export function CharacterChatWidget({ defaultCharacterId }: { defaultCharacterId
   };
 
   return (
-    <div className="flex flex-col h-[700px] max-h-[82vh] rounded-2xl border border-primary/30 bg-card/70 backdrop-blur-xl shadow-2xl overflow-hidden">
+    <div className="flex flex-col h-[72dvh] min-h-[420px] sm:h-[700px] sm:max-h-[82dvh] rounded-2xl border border-primary/30 bg-card/70 backdrop-blur-xl shadow-2xl overflow-hidden">
       {/* Top Header & Character Selector */}
-      <div className="p-4 sm:p-5 border-b border-border/40 bg-card/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-full border border-primary/40 bg-primary/10 flex items-center justify-center text-primary shadow-glow">
+      <div className="p-3.5 sm:p-5 border-b border-border/40 bg-card/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="h-10 w-10 rounded-full border border-primary/40 bg-primary/10 flex items-center justify-center text-primary shadow-glow shrink-0">
             <Bot className="h-5 w-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="font-display text-lg text-glow">{activeCharName}</h2>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <h2 className="font-display text-base sm:text-lg text-glow truncate">{activeCharName}</h2>
               <Badge variant="outline" className="border-primary/40 text-primary text-[10px] font-sans">
                 ✦ In-Character
               </Badge>
@@ -216,13 +216,13 @@ export function CharacterChatWidget({ defaultCharacterId }: { defaultCharacterId
                 </Badge>
               )}
             </div>
-            <p className="text-xs text-muted-foreground font-body italic">
+            <p className="text-xs text-muted-foreground font-body italic truncate">
               {activeCharRecord?.event_context ? activeCharRecord.event_context.slice(0, 80) + "…" : "Powered by live n8n persona agent"}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
           {/* Character Switcher */}
           {!isCustomMode ? (
             <Select
@@ -235,7 +235,7 @@ export function CharacterChatWidget({ defaultCharacterId }: { defaultCharacterId
                 }
               }}
             >
-              <SelectTrigger className="w-[200px] h-9 text-xs bg-input/40 border-border/40">
+              <SelectTrigger className="flex-1 sm:w-[200px] h-9 text-xs bg-input/40 border-border/40">
                 <SelectValue placeholder="Choose a character…" />
               </SelectTrigger>
               <SelectContent>

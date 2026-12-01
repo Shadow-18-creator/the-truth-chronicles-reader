@@ -366,7 +366,7 @@ function ChapterPage() {
 
       <header className="text-center mb-12 pb-12 border-b border-border/40">
         <p className="font-sans text-xs tracking-[0.4em] uppercase text-primary mb-4">Chapter {chapter.number}</p>
-        <h1 className="font-display text-4xl md:text-6xl text-glow mb-6">{displayTitle}</h1>
+        <h1 className="font-display text-3xl sm:text-4xl md:text-6xl text-glow mb-6">{displayTitle}</h1>
         {displaySummary && <p className="font-body italic text-muted-foreground text-lg max-w-xl mx-auto">{displaySummary}</p>}
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
           {user ? (
@@ -485,7 +485,7 @@ function ChapterPage() {
         <div className="mt-6 flex items-center justify-center gap-1">
           {[1, 2, 3, 4, 5].map((s) => (
             <button key={s} onClick={() => rateChapter(s)} aria-label={`Rate ${s} stars`}
-              className="text-primary/70 hover:text-primary transition-colors">
+              className="p-1.5 text-primary/70 hover:text-primary transition-colors">
               <Star className={`h-5 w-5 ${(myRating?.rating ?? 0) >= s ? "fill-current text-primary" : ""}`} />
             </button>
           ))}
@@ -503,11 +503,13 @@ function ChapterPage() {
         {paragraphs.map((p, i) => {
           const marked = bookmarkedSet.has(i);
           return (
-            <div key={i} className="group relative">
-              <p className={marked ? "border-l-2 border-primary pl-4" : "pl-4 border-l-2 border-transparent"}>{p}</p>
+            <div key={i} className="group relative flex items-start gap-2 md:block">
+              <p className={`flex-1 ${marked ? "border-l-2 border-primary pl-3 sm:pl-4" : "pl-3 sm:pl-4 border-l-2 border-transparent"}`}>{p}</p>
               <button
                 onClick={() => toggleLineBookmark(i)}
-                className="absolute -left-8 top-1 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-primary"
+                className={`shrink-0 p-1.5 mt-0.5 md:p-0 md:mt-0 md:absolute md:-left-8 md:top-1 transition-opacity text-muted-foreground hover:text-primary focus-visible:opacity-100 ${
+                  marked ? "opacity-100 text-primary" : "opacity-60 md:opacity-0 md:group-hover:opacity-100"
+                }`}
                 aria-label="Bookmark this passage"
               >
                 {marked ? <BookmarkCheck className="h-4 w-4 text-primary" /> : <Bookmark className="h-4 w-4" />}
@@ -550,7 +552,7 @@ function ChapterPage() {
               {(user && (user.id === c.user_id || isAdmin)) && (
                 <button
                   onClick={() => deleteComment(c.id)}
-                  className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive shrink-0"
+                  className="p-1.5 opacity-80 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-muted-foreground hover:text-destructive shrink-0"
                   aria-label="Delete comment"
                   title={isAdmin && user.id !== c.user_id ? "Delete (admin)" : "Delete"}
                 >

@@ -52,14 +52,16 @@ export function prepareAvatarDataUrl(file: File, maxDim = 512): Promise<string> 
         ctx.imageSmoothingQuality = "high";
         ctx.drawImage(img, 0, 0, width, height);
 
-        // Export as JPEG with 0.88 quality (crystal clear yet very compact)
-        const format = file.type === "image/png" ? "image/png" : "image/jpeg";
-        resolve(canvas.toDataURL(format, 0.88));
+        // Export as compact JPEG (or PNG if small & originally PNG) so mobile screenshots stay well under limits
+        let output = canvas.toDataURL(file.type === "image/png" ? "image/png" : "image/jpeg", 0.85);
+        if (output.length > 400_000) {
+          output = canvas.toDataURL("image/jpeg", 0.82);
+        }
+        resolve(output);
       };
 
       img.onerror = () => {
-        // Fallback to raw data url if canvas decode fails
-        resolve(src);
+        reject(new Error("Could not decode that image format. Try saving or selecting a JPG or PNG photo."));
       };
 
       img.src = src;
@@ -85,19 +87,19 @@ export async function uploadAvatarImage({
   token?: string | null;
   userId?: string | null;
 }): Promise<string> {
-  // Validate file type
-  const validExtensions = ["jpg", "jpeg", "png", "webp", "gif"];
+  // Validate file type (include mobile camera formats like HEIC/HEIF which iOS Safari decodes on canvas)
+  const validExtensions = ["jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "avif"];
   const nameExt = file.name.split(".").pop()?.toLowerCase() || "";
   const isValidType =
     file.type.startsWith("image/") ||
     validExtensions.includes(nameExt);
 
   if (!isValidType) {
-    throw new Error("Please select a JPG, PNG, WebP, or GIF image.");
+    throw new Error("Please select a valid image photo (JPG, PNG, WebP, GIF, or HEIC).");
   }
 
-  if (file.size > 10 * 1024 * 1024) {
-    throw new Error("Portraits must be under 10 MB.");
+  if (file.size > 25 * 1024 * 1024) {
+    throw new Error("Portraits must be under 25 MB.");
   }
 
   // 1. Process and optimize image to data URL

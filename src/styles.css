@@ -112,12 +112,32 @@
     border-color: var(--color-border);
   }
 
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
   body {
     background: var(--gradient-void);
-    background-attachment: fixed;
     color: var(--color-foreground);
     font-family: var(--font-body);
     font-feature-settings: "liga", "kern";
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (min-width: 768px) {
+    body {
+      background-attachment: fixed;
+    }
+  }
+
+  /* Prevent iOS Safari auto-zoom when focusing inputs/textareas/selects under 16px */
+  @media (max-width: 767px) {
+    input,
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
   }
 
   h1, h2, h3, h4 {
