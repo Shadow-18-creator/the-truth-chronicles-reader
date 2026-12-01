@@ -13,6 +13,7 @@ import { getTranslationLanguage, TRANSLATION_LANGUAGES } from "@/lib/translation
 import type { Database } from "@/integrations/supabase/types";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { ChapterReactions } from "@/components/ChapterReactions";
 
 type Chapter = Database["public"]["Tables"]["chapters"]["Row"];
 
@@ -519,7 +520,15 @@ function ChapterPage() {
         })}
       </div>
 
-      <section className="mt-20 pt-12 border-t border-border/40">
+      <ChapterReactions
+        chapterId={chapter.id}
+        chapterNumber={chapter.number}
+        myRating={myRating?.rating ?? null}
+        ratingStats={ratingStats}
+        onRate={rateChapter}
+      />
+
+      <section className="mt-16 pt-12 border-t border-border/40">
         <h2 className="font-display text-3xl mb-6 flex items-center gap-3">
           <MessageCircle className="h-6 w-6 text-primary" /> Whispers
         </h2>

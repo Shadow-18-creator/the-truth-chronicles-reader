@@ -13,6 +13,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/lib/auth-context";
 import { SiteHeader } from "@/components/SiteHeader";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
@@ -152,7 +153,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <div className="min-h-screen flex flex-col">
+        <div className="min-h-screen flex flex-col pb-16 md:pb-0">
           <SiteHeader />
           <main className="flex-1">
             <Outlet />
@@ -162,6 +163,7 @@ function RootComponent() {
             <p className="mt-2">Tread softly — the veil is thin.</p>
           </footer>
         </div>
+        <MobileBottomNav />
         <Toaster />
       </AuthProvider>
     </QueryClientProvider>
