@@ -34,6 +34,6 @@
 - [x] Regenerate database types and verify the preview build succeeds.
 
 # n8n persona workflow
-- [ ] Inspect the uploaded persona workflow's trigger and expected request/response fields.
-- [ ] Connect persona saves to the appropriate n8n workflow and surface delivery failures.
-- [ ] Verify the app-to-workflow request without exposing webhook details.
+- [x] Inspect the uploaded workflow's trigger, request fields, and persona response fields.
+- [ ] Implement the persona delivery path the user chooses; n8n account access is unavailable.
+- [ ] Verify persona compilation and persistence after the chosen path is implemented.
