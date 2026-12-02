@@ -32,3 +32,8 @@
 # Reader progress typecheck
 - [x] Add the owner-scoped reader progress table, grants, policies, and foreign-key index.
 - [x] Regenerate database types and verify the preview build succeeds.
+
+# n8n persona workflow
+- [ ] Inspect the uploaded persona workflow's trigger and expected request/response fields.
+- [ ] Connect persona saves to the appropriate n8n workflow and surface delivery failures.
+- [ ] Verify the app-to-workflow request without exposing webhook details.
