@@ -43,7 +43,7 @@ export function prepareAvatarDataUrl(file: File, maxDim = 512): Promise<string> 
         const ctx = canvas.getContext("2d");
 
         if (!ctx) {
-          resolve(src);
+          reject(new Error("Could not prepare that image for a safe upload."));
           return;
         }
 
@@ -107,8 +107,9 @@ export async function uploadAvatarImage({
 
   // 2. Try uploading through dedicated server route
   if (token) {
+    let response: Response | null = null;
     try {
-      const response = await fetch("/api/avatar/upload", {
+      response = await fetch("/api/avatar/upload", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -121,31 +122,39 @@ export async function uploadAvatarImage({
         }),
       });
 
-      if (response.ok) {
-        const json = await response.json();
-        if (json?.avatar_url) {
-          return json.avatar_url as string;
-        }
-      } else {
-        const errText = await response.text();
-        console.warn("Server avatar upload returned error, trying client fallback:", errText);
-      }
     } catch (err) {
-      console.warn("Server avatar upload network failed, trying client fallback:", err);
+      console.warn("Server avatar upload network failed; trying the allowed image fallback.", err);
+    }
+
+    if (response?.ok) {
+      const json = await response.json();
+      if (json?.avatar_url) return json.avatar_url as string;
+      throw new Error("The portrait upload did not return a saved image.");
+    }
+    if (response) {
+      const errorText = await response.text();
+      if (response.status < 500) {
+        throw new Error(errorText || "The portrait upload was rejected.");
+      }
+      console.warn("Server avatar upload failed; trying the allowed image fallback.");
     }
   }
 
-  // 3. Fallback: Client-side storage upload or direct database update
+  // 3. Fallback: store only the raster image produced by the browser canvas
   const timestamp = Date.now();
-  const ext = nameExt || (file.type.includes("png") ? "png" : "jpg");
+  const optimizedImage = await (await fetch(dataUrl)).blob();
+  const contentType = optimizedImage.type;
+  const ext = contentType === "image/png" ? "png" : contentType === "image/jpeg" ? "jpg" : null;
+  if (!ext) throw new Error("The portrait could not be converted to a supported image.");
+  const optimizedFile = new File([optimizedImage], `avatar-${timestamp}.${ext}`, { type: contentType });
   const path = target === "watcher"
     ? `watcher/avatar-${timestamp}.${ext}`
     : `${userId || "user"}/avatar-${timestamp}.${ext}`;
 
   try {
-    const { error: upErr } = await supabase.storage.from("avatars").upload(path, file, {
+    const { error: upErr } = await supabase.storage.from("avatars").upload(path, optimizedFile, {
       upsert: true,
-      contentType: file.type || "image/jpeg",
+      contentType,
     });
 
     if (!upErr) {

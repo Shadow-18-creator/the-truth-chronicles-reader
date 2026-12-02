@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
+import { getAvatarImageExtension } from "@/lib/avatar-upload-validation";
 
 const uploadSchema = z.object({
   target: z.enum(["profile", "watcher"]),
@@ -52,7 +53,7 @@ export const Route = createFileRoute("/api/avatar/upload")({
             return new Response("Invalid image data provided.", { status: 400 });
           }
 
-          const { target, dataUrl, fileName } = parsed.data;
+          const { target, dataUrl } = parsed.data;
 
           // Admin check if modifying watcher avatar
           if (target === "watcher") {
@@ -76,25 +77,24 @@ export const Route = createFileRoute("/api/avatar/upload")({
           }
 
           // Parse mime type and extract base64 data
-          const mimeMatch = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
-          if (!mimeMatch) {
-            return new Response("Invalid image format. Expected a valid base64 data URL.", { status: 400 });
+          const mimeMatch = dataUrl.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/]+={0,2})$/);
+          if (!mimeMatch?.[1] || !mimeMatch[2]) {
+            return new Response("Upload a valid JPEG, PNG, WebP, or GIF image.", { status: 400 });
           }
 
           const mimeType = mimeMatch[1];
           const base64Data = mimeMatch[2];
           const buffer = Buffer.from(base64Data, "base64");
-
-          let ext = "jpg";
-          if (mimeType.includes("png")) ext = "png";
-          else if (mimeType.includes("webp")) ext = "webp";
-          else if (mimeType.includes("gif")) ext = "gif";
-          else if (fileName) {
-            const fileExt = fileName.split(".").pop()?.toLowerCase();
-            if (fileExt && ["jpg", "jpeg", "png", "webp", "gif"].includes(fileExt)) {
-              ext = fileExt === "jpeg" ? "jpg" : fileExt;
-            }
+          const canonicalBase64 = buffer.toString("base64").replace(/=+$/, "");
+          if (
+            buffer.length === 0 ||
+            buffer.length > 5 * 1024 * 1024 ||
+            canonicalBase64 !== base64Data.replace(/=+$/, "")
+          ) {
+            return new Response("The image data is invalid or too large.", { status: 400 });
           }
+          const ext = getAvatarImageExtension(mimeType, buffer);
+          if (!ext) return new Response("The uploaded file is not a supported image.", { status: 400 });
 
           // Storage client: Prefer serviceRoleKey to bypass storage RLS friction if configured,
           // otherwise use authClient

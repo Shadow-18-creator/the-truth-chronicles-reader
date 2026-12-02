@@ -23,23 +23,46 @@ export const getChapterRatingStats = createServerFn({ method: "GET" })
   });
 
 export const getChapterReactions = createServerFn({ method: "GET" })
-  .inputValidator((input: { chapterId: string; actorId?: string }) => {
+  .inputValidator((input: { chapterId: string; actorToken: string }) => {
     if (!input?.chapterId) throw new Error("Chapter ID is required");
+    if (!input?.actorToken?.trim() || input.actorToken.length > 160) throw new Error("Invalid reaction identity");
     return input;
   })
   .handler(async ({ data }) => {
+    const secret = process.env["CHAPTER_REACTION_TOKEN_SECRET"];
+    if (!secret) throw new Error("Reaction identity service is unavailable.");
+    const { verifyChapterReactionIdentity } = await import("./chapter-reaction-identity.server");
+    const actorId = await verifyChapterReactionIdentity(secret, data.actorToken);
+    if (!actorId) throw new Error("Invalid reaction identity");
     const { fetchChapterReactionSummary } = await import("./chapter-reactions.server");
-    return fetchChapterReactionSummary(data.chapterId, data.actorId);
+    return fetchChapterReactionSummary(data.chapterId, actorId);
+  });
+
+export const getChapterReactionIdentity = createServerFn({ method: "GET" })
+  .inputValidator((input: { token?: string }) => {
+    if (input?.token && input.token.length > 160) throw new Error("Invalid reaction identity");
+    return input;
+  })
+  .handler(async ({ data }) => {
+    const secret = process.env["CHAPTER_REACTION_TOKEN_SECRET"];
+    if (!secret) throw new Error("Reaction identity service is unavailable.");
+    const { createChapterReactionIdentity } = await import("./chapter-reaction-identity.server");
+    return createChapterReactionIdentity(secret, data.token);
   });
 
 export const toggleChapterReaction = createServerFn({ method: "POST" })
-  .inputValidator((input: { chapterId: string; reaction: ReactionKey; actorId: string }) => {
+  .inputValidator((input: { chapterId: string; reaction: ReactionKey; actorToken: string }) => {
     if (!input?.chapterId) throw new Error("Chapter ID is required");
     if (!REACTION_KEYS.has(input?.reaction)) throw new Error("Invalid reaction");
-    if (!input?.actorId?.trim() || input.actorId.length > 128) throw new Error("Invalid reader ID");
+    if (!input?.actorToken?.trim() || input.actorToken.length > 160) throw new Error("Invalid reaction identity");
     return input;
   })
   .handler(async ({ data }) => {
+    const secret = process.env["CHAPTER_REACTION_TOKEN_SECRET"];
+    if (!secret) throw new Error("Reaction identity service is unavailable.");
+    const { verifyChapterReactionIdentity } = await import("./chapter-reaction-identity.server");
+    const actorId = await verifyChapterReactionIdentity(secret, data.actorToken);
+    if (!actorId) throw new Error("Invalid reaction identity");
     const { toggleChapterReactionRecord } = await import("./chapter-reactions.server");
-    return toggleChapterReactionRecord(data.chapterId, data.reaction, data.actorId.trim());
+    return toggleChapterReactionRecord(data.chapterId, data.reaction, actorId);
   });

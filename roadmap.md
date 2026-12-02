@@ -21,6 +21,10 @@
 - [x] Add regression tests for private hosts, IP ranges, and unsafe redirects.
 
 # Selected security findings
+- [x] Audit every application entry point that can change reactions, personas, or avatar files for the selected findings.
+- [x] Sign guest reaction identities and verify them before reading or changing reactions.
+- [x] Require verified author-role checks in both persona-saving entry points.
+- [x] Validate raster signatures and restrict the shared avatar bucket to image MIME types.
 - [x] Require sign-in before spending shared translation and Keeper voice credits; keep cached translations and personal-key voice public.
 - [x] Treat Keeper conversation roles and author drafts as untrusted model input.
 - [x] Add focused regression tests for access rules, role normalization, and draft isolation.

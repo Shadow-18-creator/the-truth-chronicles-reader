@@ -1,4 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireCharacterAdministrator } from "@/lib/character-authorization";
 import {
   getCompiledCharacters,
   getCompiledCharacter,
@@ -162,6 +164,7 @@ export async function postToN8n(primaryUrl: string, payload: unknown): Promise<{
  * Task 1: Server Handler to compile and save character persona via n8n webhook or direct Gemini fallback.
  */
 export const saveCharacterPersona = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((input: SavePersonaInput) => {
     if (!input.character_id?.trim()) throw new Error("Character ID is required.");
     if (!input.character_name?.trim()) throw new Error("Character Name is required.");
@@ -169,7 +172,15 @@ export const saveCharacterPersona = createServerFn({ method: "POST" })
     if (!input.event_context?.trim()) throw new Error("Event Context is required.");
     return input;
   })
-  .handler(async ({ data }): Promise<SavePersonaResult> => {
+  .handler(async ({ data, context }): Promise<SavePersonaResult> => {
+    await requireCharacterAdministrator(context.userId, async (userId) => {
+      const { data: isAdmin, error } = await context.supabase.rpc("has_role", {
+        _user_id: userId,
+        _role: "admin",
+      });
+      return !error && isAdmin === true;
+    });
+
     const webhookUrl = process.env.N8N_SAVE_PERSONA_URL;
     const geminiApiKey =
       data.gemini_api_key?.trim() || process.env.GEMINI_API_KEY || "";

@@ -3,29 +3,19 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Star } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth } from "@/lib/auth-context";
 import {
   CHAPTER_REACTIONS,
   createEmptyReactionCounts,
   type ChapterReactionSummary,
   type ReactionKey,
 } from "@/lib/chapter-reactions";
-import { getChapterReactions, toggleChapterReaction } from "@/lib/chapter.functions";
+import {
+  getChapterReactionIdentity,
+  getChapterReactions,
+  toggleChapterReaction,
+} from "@/lib/chapter.functions";
 
-const VISITOR_STORAGE_KEY = "ttc_reader_reaction_id";
-
-function getOrCreateReactionActorId(userId?: string): string {
-  if (userId) return `user:${userId}`;
-  try {
-    const existing = localStorage.getItem(VISITOR_STORAGE_KEY);
-    if (existing && existing.length >= 8) return existing;
-    const generated = `guest:${crypto.randomUUID()}`;
-    localStorage.setItem(VISITOR_STORAGE_KEY, generated);
-    return generated;
-  } catch {
-    return "guest:anonymous";
-  }
-}
+const VISITOR_STORAGE_KEY = "ttc_reader_reaction_token";
 
 interface ChapterReactionsProps {
   chapterId: string;
@@ -46,32 +36,59 @@ export function ChapterReactions({
   ratingStats,
   onRate,
 }: ChapterReactionsProps) {
-  const { user } = useAuth();
   const qc = useQueryClient();
+  const createIdentity = useServerFn(getChapterReactionIdentity);
   const fetchReactions = useServerFn(getChapterReactions);
   const toggleReaction = useServerFn(toggleChapterReaction);
 
-  const [actorId, setActorId] = useState<string>("");
+  const [identity, setIdentity] = useState<{ actorId: string; token: string } | null>(null);
   const [pendingKey, setPendingKey] = useState<ReactionKey | null>(null);
 
   useEffect(() => {
-    setActorId(getOrCreateReactionActorId(user?.id));
-  }, [user?.id]);
+    let active = true;
+    let storedToken: string | undefined;
+    try {
+      storedToken = localStorage.getItem(VISITOR_STORAGE_KEY) ?? undefined;
+    } catch {
+      storedToken = undefined;
+    }
+
+    void createIdentity({ data: storedToken ? { token: storedToken } : {} })
+      .then((nextIdentity) => {
+        if (!active) return;
+        try {
+          localStorage.setItem(VISITOR_STORAGE_KEY, nextIdentity.token);
+        } catch {
+          // The signed identity remains usable for this page session.
+        }
+        setIdentity(nextIdentity);
+      })
+      .catch(() => {
+        if (active) toast.error("Could not prepare your chapter reaction.");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [createIdentity]);
+
+  const actorId = identity?.actorId ?? "";
+  const actorToken = identity?.token ?? "";
 
   const queryKey = ["chapter-reactions", chapterId, actorId];
 
   const { data } = useQuery({
     queryKey,
-    enabled: Boolean(chapterId && actorId),
+    enabled: Boolean(chapterId && actorToken),
     refetchInterval: 30_000,
-    queryFn: () => fetchReactions({ data: { chapterId, actorId } }),
+    queryFn: () => fetchReactions({ data: { chapterId, actorToken } }),
   });
 
   const counts = data?.counts ?? createEmptyReactionCounts();
   const userReactions = new Set<ReactionKey>(data?.userReactions ?? []);
 
   const handleToggle = async (key: ReactionKey) => {
-    if (!actorId || pendingKey === key) return;
+    if (!actorToken || pendingKey === key) return;
 
     const previous = qc.getQueryData<ChapterReactionSummary>(queryKey) ?? {
       counts: { ...counts },
@@ -96,7 +113,7 @@ export function ChapterReactions({
 
     try {
       const updated = await toggleReaction({
-        data: { chapterId, reaction: key, actorId },
+        data: { chapterId, reaction: key, actorToken },
       });
       qc.setQueryData(queryKey, updated);
     } catch (err) {

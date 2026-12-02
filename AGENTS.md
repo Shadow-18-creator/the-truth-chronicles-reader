@@ -6,3 +6,6 @@
 - Keep deterministic automated tests under `src/__tests__`, with Vitest as the runner and React Testing Library for UI workflows; mock external services and auth so tests never depend on live credentials or production data. Why: makes app behavior reproducible in local and automated checks.
 - Keep Watcher URL imports behind a server-only public-destination validator and revalidate each redirect before fetching; this prevents author-submitted URLs from reaching private or internal hosts.
 - Store Keeper reading progress in an owner-scoped table; only each signed-in reader's progress may shape that reader's spoiler context.
+- Bind chapter reaction reads and changes to server-signed visitor identities, never caller-chosen actor IDs. Why: guest reactions remain possible without cross-reader impersonation.
+- Require authenticated, server-verified administrator roles on every shared character-persona save endpoint. Why: interface-only gates do not protect the shared character store.
+- Restrict the public avatars bucket to approved raster image types and verify image signatures before server uploads. Why: arbitrary files must not be served from public avatar storage.
