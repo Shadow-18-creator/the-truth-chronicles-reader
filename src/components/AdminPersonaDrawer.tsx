@@ -251,7 +251,7 @@ export function AdminPersonaDrawer({ trigger, onPersonaCompiled }: AdminPersonaD
             </div>
             <Input
               type="password"
-              placeholder="Leave blank to use server GEMINI_API_KEY from .env"
+              placeholder="Leave blank to use Lovable Cloud AI automatically"
               value={geminiApiKey}
               onChange={(e) => setGeminiApiKey(e.target.value)}
               className="bg-input/30 border-border/30 text-xs font-mono"

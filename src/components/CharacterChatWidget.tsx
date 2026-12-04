@@ -217,7 +217,7 @@ export function CharacterChatWidget({ defaultCharacterId }: { defaultCharacterId
               )}
             </div>
             <p className="text-xs text-muted-foreground font-body italic truncate">
-              {activeCharRecord?.event_context ? activeCharRecord.event_context.slice(0, 80) + "…" : "Powered by live n8n persona agent"}
+              {activeCharRecord?.event_context ? activeCharRecord.event_context.slice(0, 80) + "…" : "Powered by Lovable Cloud & n8n persona agent"}
             </p>
           </div>
         </div>

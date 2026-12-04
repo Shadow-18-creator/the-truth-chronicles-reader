@@ -2,9 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireCharacterAdministrator } from "@/lib/character-authorization";
 import {
-  getCompiledCharacters,
-  getCompiledCharacter,
-  saveCompiledCharacter,
+  getCompiledCharactersAsync,
+  getCompiledCharacterAsync,
+  saveCompiledCharacterAsync,
   type CompiledCharacter,
 } from "@/lib/character-store.server";
 
@@ -41,59 +41,69 @@ export interface ChatCharacterResult {
   error?: string;
 }
 
+const PERSONA_COMPILER_SYSTEM_PROMPT =
+  'You are a master narrative architect. Summarize the provided character notes and event context into a strict, second-person system prompt of under 250 words that starts with "You are...". It must define the character\'s personality traits, speech tone, world rules, and boundaries. Output only the system prompt text.';
+
+const LOVABLE_GATEWAY_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
+const LOVABLE_MODEL = "google/gemini-3.6-flash";
+
 /**
- * Direct Gemini Native Compiler (matches the exact prompt & model from the n8n workflow)
+ * Calls Lovable Cloud AI Gateway (powered by LOVABLE_API_KEY).
  */
-export async function compilePersonaWithGemini(
-  apiKey: string,
-  raw_personality: string,
-  event_context: string
+async function callLovableCloudGateway(
+  systemPrompt: string,
+  userPrompt: string
 ): Promise<string> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
+  const apiKey = process.env.LOVABLE_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error("LOVABLE_API_KEY is not configured in this environment.");
+  }
+
+  const res = await fetch(LOVABLE_GATEWAY_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
     body: JSON.stringify({
-      systemInstruction: {
-        parts: [
-          {
-            text: 'You are a master narrative architect. Summarize the provided character notes and event context into a strict, second-person system prompt of under 250 words that starts with "You are...". It must define the character\'s personality traits, speech tone, world rules, and boundaries. Output only the system prompt text.',
-          },
-        ],
-      },
-      contents: [
-        {
-          role: "user",
-          parts: [
-            {
-              text: `Raw personality notes:\n${raw_personality}\n\nEvent context:\n${event_context}`,
-            },
-          ],
-        },
+      model: LOVABLE_MODEL,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
       ],
     }),
   });
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Gemini direct compilation failed (${res.status}): ${errText}`);
+    if (res.status === 429) {
+      throw new Error("Lovable Cloud AI rate limit reached — please try again in a moment.");
+    }
+    if (res.status === 402) {
+      throw new Error("Lovable Cloud AI credits exhausted. Please top up credits in Lovable.");
+    }
+    throw new Error(`Lovable Cloud AI error (${res.status}): ${errText || "Service unavailable"}`);
   }
 
-  const json: any = await res.json();
-  const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error("No output text received from Gemini.");
-  return text.trim();
+  const json = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const content = json?.choices?.[0]?.message?.content?.trim();
+  if (!content) {
+    throw new Error("No output received from Lovable Cloud AI.");
+  }
+  return content;
 }
 
 /**
- * Direct Gemini Native Chat (matches the exact prompt & model from the n8n workflow)
+ * Direct Gemini BYOK helper (used only when a personal Gemini API key is supplied and Lovable Cloud is unavailable).
  */
-export async function chatWithCharacterGemini(
+async function callDirectGemini(
   apiKey: string,
   systemPrompt: string,
-  userQuery: string
+  userPrompt: string
 ): Promise<string> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -104,7 +114,7 @@ export async function chatWithCharacterGemini(
       contents: [
         {
           role: "user",
-          parts: [{ text: userQuery }],
+          parts: [{ text: userPrompt }],
         },
       ],
     }),
@@ -112,16 +122,21 @@ export async function chatWithCharacterGemini(
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Gemini direct chat failed (${res.status}): ${errText}`);
+    throw new Error(`Gemini API returned status ${res.status}: ${errText}`);
   }
 
-  const json: any = await res.json();
-  const reply = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!reply) throw new Error("No reply text received from Gemini.");
-  return reply.trim();
+  const json = (await res.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  };
+  const text = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+  if (!text) throw new Error("No output received from Gemini.");
+  return text;
 }
 
-export async function postToN8n(primaryUrl: string, payload: unknown): Promise<{ response: Response; text: string }> {
+export async function postToN8n(
+  primaryUrl: string,
+  payload: unknown
+): Promise<{ response: Response; text: string }> {
   let response = await fetch(primaryUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -147,7 +162,10 @@ export async function postToN8n(primaryUrl: string, payload: unknown): Promise<{
           body: JSON.stringify(payload),
         });
         const altText = await altResponse.text();
-        if (altResponse.ok || (!altText.includes("The requested webhook") && altResponse.status !== 404)) {
+        if (
+          altResponse.ok ||
+          (!altText.includes("The requested webhook") && altResponse.status !== 404)
+        ) {
           response = altResponse;
           text = altText;
         }
@@ -161,7 +179,205 @@ export async function postToN8n(primaryUrl: string, payload: unknown): Promise<{
 }
 
 /**
- * Task 1: Server Handler to compile and save character persona via n8n webhook or direct Gemini fallback.
+ * Shared server-side implementation for compiling & deploying a character persona.
+ * Tries n8n webhook when configured, then executes via Lovable Cloud AI Gateway (with optional BYOK Gemini fallback).
+ */
+export async function saveCharacterPersonaCore(
+  data: SavePersonaInput
+): Promise<SavePersonaResult> {
+  const webhookUrl = process.env.N8N_SAVE_PERSONA_URL?.trim();
+  const byokGeminiKey = data.gemini_api_key?.trim() || "";
+  const envGeminiKey = process.env.GEMINI_API_KEY?.trim() || "";
+  const geminiApiKey = byokGeminiKey || envGeminiKey;
+  const hasLovableCloud = Boolean(process.env.LOVABLE_API_KEY?.trim());
+
+  const payload = {
+    gemini_api_key: geminiApiKey,
+    character_id: data.character_id.trim().toLowerCase(),
+    character_name: data.character_name.trim(),
+    raw_personality: data.raw_personality.trim(),
+    event_context: data.event_context.trim(),
+  };
+
+  let compiledPrompt = "";
+  let status = "deployed";
+
+  // 1. Try n8n webhook if configured and a Gemini key is available for its workflow node
+  if (webhookUrl && geminiApiKey) {
+    try {
+      const { response, text: rawText } = await postToN8n(webhookUrl, payload);
+      if (response.ok) {
+        let resData: any;
+        try {
+          resData = JSON.parse(rawText);
+        } catch {
+          resData = { compiled_system_prompt: rawText };
+        }
+
+        const parsedItem = Array.isArray(resData) ? resData[0] : resData;
+        compiledPrompt =
+          parsedItem?.compiled_system_prompt ||
+          parsedItem?.prompt ||
+          parsedItem?.system_prompt ||
+          parsedItem?.output ||
+          (typeof parsedItem === "string" ? parsedItem : rawText);
+
+        status = parsedItem?.status || parsedItem?.deployment_status || "deployed";
+      } else {
+        console.warn(
+          `n8n webhook returned status ${response.status}. Switching to Lovable Cloud AI.`
+        );
+      }
+    } catch (n8nErr) {
+      console.warn("n8n webhook unreachable, switching to Lovable Cloud AI:", n8nErr);
+    }
+  }
+
+  // 2. Primary cloud engine: Lovable Cloud AI Gateway
+  if (!compiledPrompt) {
+    const userPrompt = `Raw personality notes:\n${payload.raw_personality}\n\nEvent context:\n${payload.event_context}`;
+
+    if (hasLovableCloud) {
+      compiledPrompt = await callLovableCloudGateway(
+        PERSONA_COMPILER_SYSTEM_PROMPT,
+        userPrompt
+      );
+      status = "deployed (lovable cloud)";
+    } else if (geminiApiKey) {
+      compiledPrompt = await callDirectGemini(
+        geminiApiKey,
+        PERSONA_COMPILER_SYSTEM_PROMPT,
+        userPrompt
+      );
+      status = "deployed";
+    } else {
+      throw new Error(
+        "Lovable Cloud AI (LOVABLE_API_KEY) is not configured in this environment. Publish/run on Lovable Cloud or enter a personal Gemini API key."
+      );
+    }
+  }
+
+  // Persist character in Lovable Cloud (Supabase) + local store
+  await saveCompiledCharacterAsync({
+    character_id: payload.character_id,
+    character_name: payload.character_name,
+    raw_personality: payload.raw_personality,
+    event_context: payload.event_context,
+    compiled_system_prompt: compiledPrompt,
+    deployment_status: status,
+    updated_at: new Date().toISOString(),
+  });
+
+  return {
+    success: true,
+    character_id: payload.character_id,
+    character_name: payload.character_name,
+    compiled_system_prompt: compiledPrompt,
+    deployment_status: status,
+  };
+}
+
+/**
+ * Shared server-side implementation for chatting with a compiled character.
+ * Tries n8n webhook when configured, then executes via Lovable Cloud AI Gateway (with optional BYOK Gemini fallback).
+ */
+export async function chatWithCharacterCore(
+  data: ChatCharacterInput
+): Promise<ChatCharacterResult> {
+  const webhookUrl = process.env.N8N_CHAT_CHARACTER_URL?.trim();
+  const byokGeminiKey = data.gemini_api_key?.trim() || "";
+  const envGeminiKey = process.env.GEMINI_API_KEY?.trim() || "";
+  const geminiApiKey = byokGeminiKey || envGeminiKey;
+  const hasLovableCloud = Boolean(process.env.LOVABLE_API_KEY?.trim());
+
+  const payload = {
+    gemini_api_key: geminiApiKey,
+    character_id: data.character_id.trim().toLowerCase(),
+    user_query: data.user_query.trim(),
+  };
+
+  let reply = "";
+  let isNotFound = false;
+
+  // 1. Try n8n webhook if configured and a Gemini key is available
+  if (webhookUrl && geminiApiKey) {
+    try {
+      const { response, text: rawText } = await postToN8n(webhookUrl, payload);
+
+      if (response.status === 404) {
+        if (!rawText.includes("not registered")) {
+          isNotFound = true;
+        }
+      } else if (response.ok) {
+        let resData: any;
+        try {
+          resData = JSON.parse(rawText);
+        } catch {
+          resData = { reply: rawText };
+        }
+
+        const parsedItem = Array.isArray(resData) ? resData[0] : resData;
+        reply =
+          parsedItem?.reply ||
+          parsedItem?.output ||
+          parsedItem?.response ||
+          parsedItem?.text ||
+          parsedItem?.message ||
+          (typeof parsedItem === "string" ? parsedItem : rawText);
+      }
+    } catch (n8nErr) {
+      console.warn("n8n chat webhook unreachable, switching to Lovable Cloud AI:", n8nErr);
+    }
+  }
+
+  if (isNotFound) {
+    return {
+      success: false,
+      notFound: true,
+      character_id: payload.character_id,
+      reply: `Character "${payload.character_id}" has not been compiled into this sanctuary yet. The author must first compile their persona in the Scriptorium.`,
+    };
+  }
+
+  // 2. Primary cloud engine: Lovable Cloud AI Gateway
+  if (!reply) {
+    const character = await getCompiledCharacterAsync(payload.character_id);
+    if (!character || !character.compiled_system_prompt) {
+      return {
+        success: false,
+        notFound: true,
+        character_id: payload.character_id,
+        reply: `Character "${payload.character_id}" has not been compiled yet. Please compile this persona in the Scriptorium first.`,
+      };
+    }
+
+    if (hasLovableCloud) {
+      reply = await callLovableCloudGateway(
+        character.compiled_system_prompt,
+        payload.user_query
+      );
+    } else if (geminiApiKey) {
+      reply = await callDirectGemini(
+        geminiApiKey,
+        character.compiled_system_prompt,
+        payload.user_query
+      );
+    } else {
+      throw new Error(
+        "Lovable Cloud AI (LOVABLE_API_KEY) is not configured in this environment. Publish/run on Lovable Cloud or enter a personal Gemini API key."
+      );
+    }
+  }
+
+  return {
+    success: true,
+    character_id: payload.character_id,
+    reply: reply || "…",
+  };
+}
+
+/**
+ * Task 1: Server Function to compile and save character persona.
  */
 export const saveCharacterPersona = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -181,96 +397,11 @@ export const saveCharacterPersona = createServerFn({ method: "POST" })
       return !error && isAdmin === true;
     });
 
-    const webhookUrl = process.env.N8N_SAVE_PERSONA_URL;
-    const geminiApiKey =
-      data.gemini_api_key?.trim() || process.env.GEMINI_API_KEY || "";
-
-    if (!geminiApiKey) {
-      throw new Error(
-        "A Google Gemini API key is required to compile personas. Please paste your key into the 'Optional Gemini API Key (BYOK Override)' field below, or set GEMINI_API_KEY in your .env file."
-      );
-    }
-
-    const payload = {
-      gemini_api_key: geminiApiKey,
-      character_id: data.character_id.trim().toLowerCase(),
-      character_name: data.character_name.trim(),
-      raw_personality: data.raw_personality.trim(),
-      event_context: data.event_context.trim(),
-    };
-
-    let compiledPrompt = "";
-    let status = "deployed";
-
-    // 1. Try n8n webhook first if configured
-    if (webhookUrl) {
-      try {
-        const { response, text: rawText } = await postToN8n(webhookUrl, payload);
-        if (response.ok) {
-          let resData: any;
-          try {
-            resData = JSON.parse(rawText);
-          } catch {
-            resData = { compiled_system_prompt: rawText };
-          }
-
-          const parsedItem = Array.isArray(resData) ? resData[0] : resData;
-          compiledPrompt =
-            parsedItem?.compiled_system_prompt ||
-            parsedItem?.prompt ||
-            parsedItem?.system_prompt ||
-            parsedItem?.output ||
-            (typeof parsedItem === "string" ? parsedItem : rawText);
-
-          status =
-            parsedItem?.status ||
-            parsedItem?.deployment_status ||
-            "deployed";
-        } else {
-          console.warn(`n8n webhook returned status ${response.status}. Attempting direct Gemini compilation.`);
-        }
-      } catch (n8nErr) {
-        console.warn("n8n webhook failed, falling back to direct Gemini compilation:", n8nErr);
-      }
-    }
-
-    // 2. Direct Gemini fallback (if n8n is offline, expired, or not configured)
-    if (!compiledPrompt) {
-      if (!geminiApiKey) {
-        throw new Error(
-          "n8n webhook is offline and no Gemini API Key was provided. Please configure GEMINI_API_KEY or enter your key in the BYOK field."
-        );
-      }
-      compiledPrompt = await compilePersonaWithGemini(
-        geminiApiKey,
-        payload.raw_personality,
-        payload.event_context
-      );
-      status = "deployed";
-    }
-
-    // Persist character in our server character store
-    saveCompiledCharacter({
-      character_id: payload.character_id,
-      character_name: payload.character_name,
-      raw_personality: payload.raw_personality,
-      event_context: payload.event_context,
-      compiled_system_prompt: compiledPrompt,
-      deployment_status: status,
-      updated_at: new Date().toISOString(),
-    });
-
-    return {
-      success: true,
-      character_id: payload.character_id,
-      character_name: payload.character_name,
-      compiled_system_prompt: compiledPrompt,
-      deployment_status: status,
-    };
+    return saveCharacterPersonaCore(data);
   });
 
 /**
- * Task 2: Server Handler to chat with an in-character AI agent via n8n webhook or direct Gemini fallback.
+ * Task 2: Server Function to chat with an in-character AI agent.
  */
 export const chatWithCharacter = createServerFn({ method: "POST" })
   .validator((input: ChatCharacterInput) => {
@@ -279,109 +410,14 @@ export const chatWithCharacter = createServerFn({ method: "POST" })
     return input;
   })
   .handler(async ({ data }): Promise<ChatCharacterResult> => {
-    const webhookUrl = process.env.N8N_CHAT_CHARACTER_URL;
-    const geminiApiKey =
-      data.gemini_api_key?.trim() || process.env.GEMINI_API_KEY || "";
-
-    if (!geminiApiKey) {
-      throw new Error(
-        "A Google Gemini API key is required to commune with this character. Please enter your key in the API key override field or set GEMINI_API_KEY in .env."
-      );
-    }
-
-    const payload = {
-      gemini_api_key: geminiApiKey,
-      character_id: data.character_id.trim().toLowerCase(),
-      user_query: data.user_query.trim(),
-    };
-
-    let reply = "";
-    let isNotFound = false;
-
-    try {
-      // 1. Try n8n webhook if configured
-      if (webhookUrl) {
-        try {
-          const { response, text: rawText } = await postToN8n(webhookUrl, payload);
-
-          if (response.status === 404) {
-            if (!rawText.includes("not registered")) {
-              isNotFound = true;
-            }
-          } else if (response.ok) {
-            let resData: any;
-            try {
-              resData = JSON.parse(rawText);
-            } catch {
-              resData = { reply: rawText };
-            }
-
-            const parsedItem = Array.isArray(resData) ? resData[0] : resData;
-            reply =
-              parsedItem?.reply ||
-              parsedItem?.output ||
-              parsedItem?.response ||
-              parsedItem?.text ||
-              parsedItem?.message ||
-              (typeof parsedItem === "string" ? parsedItem : rawText);
-          }
-        } catch (n8nErr) {
-          console.warn("n8n chat webhook failed, falling back to direct Gemini engine:", n8nErr);
-        }
-      }
-
-      if (isNotFound) {
-        return {
-          success: false,
-          notFound: true,
-          character_id: payload.character_id,
-          reply: `Character "${payload.character_id}" has not been compiled into this sanctuary yet. The author must first compile their persona in the Scriptorium.`,
-        };
-      }
-
-      // 2. Direct Gemini chat fallback (if n8n is offline, expired, or not configured)
-      if (!reply) {
-        const character = getCompiledCharacter(payload.character_id);
-        if (!character || !character.compiled_system_prompt) {
-          return {
-            success: false,
-            notFound: true,
-            character_id: payload.character_id,
-            reply: `Character "${payload.character_id}" has not been compiled yet. Please compile this persona in the Scriptorium first.`,
-          };
-        }
-
-        if (!geminiApiKey) {
-          throw new Error(
-            "Gemini API key is required to commune with the character directly. Please add GEMINI_API_KEY to your environment or BYOK field."
-          );
-        }
-
-        reply = await chatWithCharacterGemini(
-          geminiApiKey,
-          character.compiled_system_prompt,
-          payload.user_query
-        );
-      }
-
-      return {
-        success: true,
-        character_id: payload.character_id,
-        reply: reply || "…",
-      };
-    } catch (err) {
-      console.error("chatWithCharacter error:", err);
-      throw new Error(
-        err instanceof Error ? err.message : "The character could not be reached through the veil."
-      );
-    }
+    return chatWithCharacterCore(data);
   });
 
 /**
- * Helper to fetch all available compiled characters from server store.
+ * Helper to fetch all available compiled characters from Lovable Cloud / server store.
  */
 export const getAvailableCharacters = createServerFn({ method: "GET" }).handler(
   async (): Promise<CompiledCharacter[]> => {
-    return getCompiledCharacters();
+    return getCompiledCharactersAsync();
   }
 );
