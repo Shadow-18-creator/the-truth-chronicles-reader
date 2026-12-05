@@ -1,12 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireCharacterAdministrator } from "@/lib/character-authorization";
-import {
-  getCompiledCharactersAsync,
-  getCompiledCharacterAsync,
-  saveCompiledCharacterAsync,
-  type CompiledCharacter,
-} from "@/lib/character-store.server";
+import type { CompiledCharacter } from "@/lib/character-store.server";
 
 export type { CompiledCharacter } from "@/lib/character-store.server";
 
@@ -38,7 +33,94 @@ export interface ChatCharacterResult {
   reply: string;
   character_id: string;
   notFound?: boolean;
+  rateLimited?: boolean;
+  remaining?: number;
   error?: string;
+}
+
+const CHARACTER_CHAT_DAILY_LIMIT = 5;
+const CHARACTER_CHAT_BURST_LIMIT = 5;
+
+async function getCharacterRateLimitActor(
+  request?: Request
+): Promise<{ key: string; isAdmin: boolean }> {
+  if (!request) return { key: "char_anon", isAdmin: false };
+
+  const authHeader = request.headers.get("authorization");
+  if (authHeader?.startsWith("Bearer ")) {
+    const token = authHeader.slice("Bearer ".length).trim();
+    const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+    const publishableKey =
+      process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+    if (token && url && publishableKey) {
+      try {
+        const { createClient } = await import("@supabase/supabase-js");
+        const authClient = createClient(url, publishableKey, {
+          global: { headers: { Authorization: `Bearer ${token}` } },
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const { data: userData } = await authClient.auth.getUser(token);
+        const userId = userData?.user?.id;
+        if (userId) {
+          const { data: isAdmin } = await authClient.rpc("has_role", {
+            _user_id: userId,
+            _role: "admin",
+          });
+          return { key: `char_user_${userId}`, isAdmin: isAdmin === true };
+        }
+      } catch {
+        // Fallback to IP-based key
+      }
+    }
+  }
+
+  const rawIp =
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "";
+  if (rawIp) {
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(rawIp)
+    );
+    const hex = Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    return { key: `char_ip_${hex.slice(0, 32)}`, isAdmin: false };
+  }
+
+  return { key: "char_anon", isAdmin: false };
+}
+
+async function enforceCharacterChatRateLimit(
+  request?: Request
+): Promise<{ allowed: boolean; remaining: number; error?: string }> {
+  const { key, isAdmin } = await getCharacterRateLimitActor(request);
+  if (isAdmin) {
+    return { allowed: true, remaining: 999 };
+  }
+
+  const { checkRateLimit } = await import("@/lib/rate-limit.server");
+  const burst = await checkRateLimit(key, "character_chat_burst", CHARACTER_CHAT_BURST_LIMIT, 1);
+  if (!burst.allowed) {
+    return {
+      allowed: false,
+      remaining: CHARACTER_CHAT_DAILY_LIMIT,
+      error: "Too many messages too quickly — pause a moment before speaking again.",
+    };
+  }
+
+  const daily = await checkRateLimit(key, "character_chat_daily", CHARACTER_CHAT_DAILY_LIMIT, 1440);
+  if (!daily.allowed) {
+    return {
+      allowed: false,
+      remaining: 0,
+      error: "Daily limit reached (5/5). Your communion energy replenishes tomorrow.",
+    };
+  }
+
+  return { allowed: true, remaining: daily.remaining };
 }
 
 const PERSONA_COMPILER_SYSTEM_PROMPT =
@@ -257,7 +339,8 @@ export async function saveCharacterPersonaCore(
     }
   }
 
-  // Persist character in Lovable Cloud (Supabase) + local store
+  // Persist character permanently in Lovable Cloud (Supabase) + local store
+  const { saveCompiledCharacterAsync } = await import("@/lib/character-store.server");
   await saveCompiledCharacterAsync({
     character_id: payload.character_id,
     character_name: payload.character_name,
@@ -282,8 +365,21 @@ export async function saveCharacterPersonaCore(
  * Tries n8n webhook when configured, then executes via Lovable Cloud AI Gateway (with optional BYOK Gemini fallback).
  */
 export async function chatWithCharacterCore(
-  data: ChatCharacterInput
+  data: ChatCharacterInput,
+  request?: Request
 ): Promise<ChatCharacterResult> {
+  const rateCheck = await enforceCharacterChatRateLimit(request);
+  if (!rateCheck.allowed) {
+    return {
+      success: false,
+      rateLimited: true,
+      remaining: rateCheck.remaining,
+      character_id: data.character_id.trim().toLowerCase(),
+      reply: rateCheck.error || "Daily limit reached (5/5). Your communion energy replenishes tomorrow.",
+      error: rateCheck.error,
+    };
+  }
+
   const webhookUrl = process.env.N8N_CHAT_CHARACTER_URL?.trim();
   const byokGeminiKey = data.gemini_api_key?.trim() || "";
   const envGeminiKey = process.env.GEMINI_API_KEY?.trim() || "";
@@ -341,6 +437,7 @@ export async function chatWithCharacterCore(
 
   // 2. Primary cloud engine: Lovable Cloud AI Gateway
   if (!reply) {
+    const { getCompiledCharacterAsync } = await import("@/lib/character-store.server");
     const character = await getCompiledCharacterAsync(payload.character_id);
     if (!character || !character.compiled_system_prompt) {
       return {
@@ -373,6 +470,7 @@ export async function chatWithCharacterCore(
     success: true,
     character_id: payload.character_id,
     reply: reply || "…",
+    remaining: rateCheck.remaining,
   };
 }
 
@@ -410,7 +508,14 @@ export const chatWithCharacter = createServerFn({ method: "POST" })
     return input;
   })
   .handler(async ({ data }): Promise<ChatCharacterResult> => {
-    return chatWithCharacterCore(data);
+    const { getRequest } = await import("@tanstack/react-start/server");
+    let request: Request | undefined;
+    try {
+      request = getRequest();
+    } catch {
+      request = undefined;
+    }
+    return chatWithCharacterCore(data, request);
   });
 
 /**
@@ -418,6 +523,7 @@ export const chatWithCharacter = createServerFn({ method: "POST" })
  */
 export const getAvailableCharacters = createServerFn({ method: "GET" }).handler(
   async (): Promise<CompiledCharacter[]> => {
+    const { getCompiledCharactersAsync } = await import("@/lib/character-store.server");
     return getCompiledCharactersAsync();
   }
 );

@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { saveCharacterPersona, type SavePersonaResult } from "@/lib/character.functions";
 import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 interface AdminPersonaDrawerProps {
@@ -68,6 +69,7 @@ export function AdminPersonaDrawer({ trigger, onPersonaCompiled }: AdminPersonaD
   const [isCompiling, setIsCompiling] = useState(false);
   const [result, setResult] = useState<SavePersonaResult | null>(null);
 
+  const qc = useQueryClient();
   const savePersonaFn = useServerFn(saveCharacterPersona);
 
   const applyTemplate = (tpl: typeof PRESET_TEMPLATES[0]) => {
@@ -112,6 +114,7 @@ export function AdminPersonaDrawer({ trigger, onPersonaCompiled }: AdminPersonaD
       });
 
       setResult(res);
+      void qc.invalidateQueries({ queryKey: ["available-characters"] });
       toast.success(`✦ Persona for "${res.character_name}" compiled & deployed!`, {
         description: `Status: ${res.deployment_status}`,
       });

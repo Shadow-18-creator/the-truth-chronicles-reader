@@ -137,7 +137,18 @@ export function CharacterChatWidget({ defaultCharacterId }: { defaultCharacterId
 
       const replyTimestamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-      if (res.notFound) {
+      if (res.rateLimited) {
+        toast.error(res.error || "Daily limit reached (5/5). Your communion energy replenishes tomorrow.");
+        if (!isAdmin) {
+          setDailyUsage(DAILY_LIMIT);
+          try {
+            localStorage.setItem("ttc_communion_count", String(DAILY_LIMIT));
+          } catch {
+            // ignore
+          }
+        }
+        setMessages(messages);
+      } else if (res.notFound) {
         setMessages([
           ...nextList,
           {
@@ -158,7 +169,10 @@ export function CharacterChatWidget({ defaultCharacterId }: { defaultCharacterId
           },
         ]);
         if (!isAdmin) {
-          const nextCount = dailyUsage + 1;
+          const nextCount =
+            typeof res.remaining === "number"
+              ? Math.max(dailyUsage + 1, DAILY_LIMIT - res.remaining)
+              : dailyUsage + 1;
           setDailyUsage(nextCount);
           try {
             localStorage.setItem("ttc_communion_count", nextCount.toString());

@@ -49,6 +49,8 @@ const DEFAULT_CHARACTERS: CompiledCharacter[] = [
   },
 ];
 
+const PERSONA_SOURCE_KIND = "character_persona";
+
 let memoryCharacters: CompiledCharacter[] = [...DEFAULT_CHARACTERS];
 
 function getStoreFilePath(): string {
@@ -117,30 +119,77 @@ export function saveCompiledCharacter(character: CompiledCharacter): CompiledCha
   return list;
 }
 
+function parsePersonaFromWatcherRow(row: {
+  title?: string;
+  source_url?: string | null;
+  raw_text?: string;
+  updated_at?: string;
+}): CompiledCharacter | null {
+  try {
+    if (!row.raw_text) return null;
+    const parsed = JSON.parse(row.raw_text) as Partial<CompiledCharacter>;
+    if (!parsed.character_id || !parsed.character_name) return null;
+    return {
+      character_id: parsed.character_id.trim().toLowerCase(),
+      character_name: parsed.character_name,
+      raw_personality: parsed.raw_personality ?? "",
+      event_context: parsed.event_context ?? "",
+      compiled_system_prompt: parsed.compiled_system_prompt ?? "",
+      deployment_status: parsed.deployment_status ?? "deployed",
+      updated_at: parsed.updated_at ?? row.updated_at ?? new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Lovable Cloud (Supabase) aware list lookup with local/default fallback.
+ * Loads compiled characters permanently from Supabase (checking dedicated `character_personas`
+ * table first, and falling back to the live `watcher_sources` table with kind='character_persona'),
+ * merged with built-in defaults.
  */
 export async function getCompiledCharactersAsync(): Promise<CompiledCharacter[]> {
-  const localList = getCompiledCharacters();
+  const merged = new Map<string, CompiledCharacter>();
+  for (const c of getCompiledCharacters()) {
+    merged.set(c.character_id.toLowerCase(), c);
+  }
+
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await (supabaseAdmin as any)
+
+    // 1. Try dedicated character_personas table if migrated
+    const { data: dedicatedRows, error: dedicatedErr } = await (supabaseAdmin as any)
       .from("character_personas")
       .select("*")
       .order("updated_at", { ascending: false });
 
-    if (!error && Array.isArray(data) && data.length > 0) {
-      const merged = new Map<string, CompiledCharacter>();
-      for (const c of localList) merged.set(c.character_id.toLowerCase(), c);
-      for (const row of data as CompiledCharacter[]) {
+    if (!dedicatedErr && Array.isArray(dedicatedRows)) {
+      for (const row of dedicatedRows as CompiledCharacter[]) {
         merged.set(row.character_id.toLowerCase(), row);
       }
       return Array.from(merged.values());
     }
-  } catch {
-    // Fall back to local/memory store if Supabase table not migrated yet
+
+    // 2. Fallback to existing live watcher_sources table (guaranteed present in Supabase)
+    const { data: sourceRows, error: sourceErr } = await supabaseAdmin
+      .from("watcher_sources")
+      .select("title, source_url, raw_text, updated_at")
+      .eq("kind", PERSONA_SOURCE_KIND)
+      .order("updated_at", { ascending: false });
+
+    if (!sourceErr && Array.isArray(sourceRows)) {
+      for (const row of sourceRows) {
+        const persona = parsePersonaFromWatcherRow(row);
+        if (persona) {
+          merged.set(persona.character_id.toLowerCase(), persona);
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("Failed to load character personas from Supabase:", err);
   }
-  return localList;
+
+  return Array.from(merged.values());
 }
 
 export async function getCompiledCharacterAsync(
@@ -149,41 +198,114 @@ export async function getCompiledCharacterAsync(
   const normalized = characterId.trim().toLowerCase();
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await (supabaseAdmin as any)
+
+    const { data: dedicatedRow, error: dedicatedErr } = await (supabaseAdmin as any)
       .from("character_personas")
       .select("*")
       .eq("character_id", normalized)
       .maybeSingle();
 
-    if (!error && data) {
-      return data as CompiledCharacter;
+    if (!dedicatedErr && dedicatedRow) {
+      return dedicatedRow as CompiledCharacter;
     }
-  } catch {
-    // Fall back to local/memory store
+
+    const { data: sourceRow, error: sourceErr } = await supabaseAdmin
+      .from("watcher_sources")
+      .select("title, source_url, raw_text, updated_at")
+      .eq("kind", PERSONA_SOURCE_KIND)
+      .eq("source_url", normalized)
+      .maybeSingle();
+
+    if (!sourceErr && sourceRow) {
+      const parsed = parsePersonaFromWatcherRow(sourceRow);
+      if (parsed) return parsed;
+    }
+  } catch (err) {
+    console.warn("Failed to fetch character persona from Supabase:", err);
   }
   return getCompiledCharacter(normalized);
 }
 
+/**
+ * Permanently saves a compiled character persona to Supabase (trying `character_personas`
+ * first, and storing in `watcher_sources` with kind='character_persona' if `character_personas`
+ * hasn't been migrated yet).
+ */
 export async function saveCompiledCharacterAsync(
   character: CompiledCharacter
 ): Promise<CompiledCharacter[]> {
-  const list = saveCompiledCharacter(character);
+  const normalizedId = character.character_id.trim().toLowerCase();
+  const entry: CompiledCharacter = {
+    ...character,
+    character_id: normalizedId,
+    updated_at: new Date().toISOString(),
+  };
+
+  const list = saveCompiledCharacter(entry);
+
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await (supabaseAdmin as any).from("character_personas").upsert(
-      {
-        character_id: character.character_id.trim().toLowerCase(),
-        character_name: character.character_name,
-        raw_personality: character.raw_personality,
-        event_context: character.event_context,
-        compiled_system_prompt: character.compiled_system_prompt ?? "",
-        deployment_status: character.deployment_status ?? "deployed",
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "character_id" }
-    );
-  } catch {
-    // Local/memory store already updated
+
+    // 1. Try dedicated character_personas table
+    const { error: dedicatedErr } = await (supabaseAdmin as any)
+      .from("character_personas")
+      .upsert(
+        {
+          character_id: normalizedId,
+          character_name: entry.character_name,
+          raw_personality: entry.raw_personality,
+          event_context: entry.event_context,
+          compiled_system_prompt: entry.compiled_system_prompt ?? "",
+          deployment_status: entry.deployment_status ?? "deployed",
+          updated_at: entry.updated_at,
+        },
+        { onConflict: "character_id" }
+      );
+
+    if (!dedicatedErr) {
+      return list;
+    }
+
+    // 2. Fallback: persist permanently in existing watcher_sources table
+    const { data: existingRow, error: findErr } = await supabaseAdmin
+      .from("watcher_sources")
+      .select("id")
+      .eq("kind", PERSONA_SOURCE_KIND)
+      .eq("source_url", normalizedId)
+      .maybeSingle();
+
+    if (findErr) {
+      console.error("Failed checking existing persona in watcher_sources:", findErr);
+      return list;
+    }
+
+    const serialized = JSON.stringify(entry);
+    if (existingRow?.id) {
+      const { error: updateErr } = await supabaseAdmin
+        .from("watcher_sources")
+        .update({
+          title: entry.character_name,
+          raw_text: serialized,
+          status: "ready",
+          updated_at: entry.updated_at,
+        })
+        .eq("id", existingRow.id);
+      if (updateErr) console.error("Failed updating character persona in Supabase:", updateErr);
+    } else {
+      const { error: insertErr } = await supabaseAdmin.from("watcher_sources").insert({
+        title: entry.character_name,
+        kind: PERSONA_SOURCE_KIND,
+        source_url: normalizedId,
+        raw_text: serialized,
+        status: "ready",
+        chunk_count: 0,
+        updated_at: entry.updated_at,
+      });
+      if (insertErr) console.error("Failed inserting character persona in Supabase:", insertErr);
+    }
+  } catch (err) {
+    console.error("Unexpected error persisting character persona to Supabase:", err);
   }
+
   return list;
 }

@@ -28,6 +28,7 @@ export const listWatcherSources = createServerFn({ method: "GET" })
     const { data, error } = await (context as never as { supabase: any }).supabase
       .from("watcher_sources")
       .select("id,title,kind,source_url,status,error_message,chunk_count,created_at,raw_text")
+      .neq("kind", "character_persona")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     return (data ?? []) as WatcherSource[];

@@ -25,9 +25,10 @@ export const Route = createFileRoute("/api/character/chat")({
             return new Response("Character ID and query are required.", { status: 400 });
           }
 
-          const result = await chatWithCharacterCore(parsed.data);
+          const result = await chatWithCharacterCore(parsed.data, request);
+          const status = result.rateLimited ? 429 : result.notFound ? 404 : 200;
           return new Response(JSON.stringify(result), {
-            status: result.notFound ? 404 : 200,
+            status,
             headers: { "Content-Type": "application/json" },
           });
         } catch (error) {
