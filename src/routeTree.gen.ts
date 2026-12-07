@@ -37,6 +37,7 @@ import { Route as ApiAvatarUploadRouteImport } from './routes/api/avatar.upload'
 import { Route as ApiCharacterChatRouteImport } from './routes/api/character.chat'
 import { Route as ApiCharacterListRouteImport } from './routes/api/character.list'
 import { Route as ApiCharacterPersonaRouteImport } from './routes/api/character.persona'
+import { Route as ApiCharacterTtsRouteImport } from './routes/api/character.tts'
 import { Route as ApiKeeperChatRouteImport } from './routes/api/keeper.chat'
 import { Route as ApiKeeperTtsRouteImport } from './routes/api/keeper.tts'
 import { Route as ApiProfileAvatarRouteImport } from './routes/api/profile/avatar'
@@ -187,6 +188,11 @@ const ApiCharacterPersonaRoute = ApiCharacterPersonaRouteImport.update({
   path: '/api/character/persona',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCharacterTtsRoute = ApiCharacterTtsRouteImport.update({
+  id: '/api/character/tts',
+  path: '/api/character/tts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiKeeperChatRoute = ApiKeeperChatRouteImport.update({
   id: '/api/keeper/chat',
   path: '/api/keeper/chat',
@@ -247,6 +253,7 @@ export interface FileRoutesByFullPath {
   '/api/character/chat': typeof ApiCharacterChatRoute
   '/api/character/list': typeof ApiCharacterListRoute
   '/api/character/persona': typeof ApiCharacterPersonaRoute
+  '/api/character/tts': typeof ApiCharacterTtsRoute
   '/api/keeper/chat': typeof ApiKeeperChatRoute
   '/api/keeper/tts': typeof ApiKeeperTtsRoute
   '/api/profile/avatar': typeof ApiProfileAvatarRoute
@@ -281,6 +288,7 @@ export interface FileRoutesByTo {
   '/api/character/chat': typeof ApiCharacterChatRoute
   '/api/character/list': typeof ApiCharacterListRoute
   '/api/character/persona': typeof ApiCharacterPersonaRoute
+  '/api/character/tts': typeof ApiCharacterTtsRoute
   '/api/keeper/chat': typeof ApiKeeperChatRoute
   '/api/keeper/tts': typeof ApiKeeperTtsRoute
   '/api/profile/avatar': typeof ApiProfileAvatarRoute
@@ -318,6 +326,7 @@ export interface FileRoutesById {
   '/api/character/chat': typeof ApiCharacterChatRoute
   '/api/character/list': typeof ApiCharacterListRoute
   '/api/character/persona': typeof ApiCharacterPersonaRoute
+  '/api/character/tts': typeof ApiCharacterTtsRoute
   '/api/keeper/chat': typeof ApiKeeperChatRoute
   '/api/keeper/tts': typeof ApiKeeperTtsRoute
   '/api/profile/avatar': typeof ApiProfileAvatarRoute
@@ -356,6 +365,7 @@ export interface FileRouteTypes {
     | '/api/character/chat'
     | '/api/character/list'
     | '/api/character/persona'
+    | '/api/character/tts'
     | '/api/keeper/chat'
     | '/api/keeper/tts'
     | '/api/profile/avatar'
@@ -390,6 +400,7 @@ export interface FileRouteTypes {
     | '/api/character/chat'
     | '/api/character/list'
     | '/api/character/persona'
+    | '/api/character/tts'
     | '/api/keeper/chat'
     | '/api/keeper/tts'
     | '/api/profile/avatar'
@@ -426,6 +437,7 @@ export interface FileRouteTypes {
     | '/api/character/chat'
     | '/api/character/list'
     | '/api/character/persona'
+    | '/api/character/tts'
     | '/api/keeper/chat'
     | '/api/keeper/tts'
     | '/api/profile/avatar'
@@ -456,6 +468,7 @@ export interface RootRouteChildren {
   ApiCharacterChatRoute: typeof ApiCharacterChatRoute
   ApiCharacterListRoute: typeof ApiCharacterListRoute
   ApiCharacterPersonaRoute: typeof ApiCharacterPersonaRoute
+  ApiCharacterTtsRoute: typeof ApiCharacterTtsRoute
   ApiKeeperChatRoute: typeof ApiKeeperChatRoute
   ApiKeeperTtsRoute: typeof ApiKeeperTtsRoute
   ApiProfileAvatarRoute: typeof ApiProfileAvatarRoute
@@ -662,6 +675,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCharacterPersonaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/character/tts': {
+      id: '/api/character/tts'
+      path: '/api/character/tts'
+      fullPath: '/api/character/tts'
+      preLoaderRoute: typeof ApiCharacterTtsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/keeper/chat': {
       id: '/api/keeper/chat'
       path: '/api/keeper/chat'
@@ -770,6 +790,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCharacterChatRoute: ApiCharacterChatRoute,
   ApiCharacterListRoute: ApiCharacterListRoute,
   ApiCharacterPersonaRoute: ApiCharacterPersonaRoute,
+  ApiCharacterTtsRoute: ApiCharacterTtsRoute,
   ApiKeeperChatRoute: ApiKeeperChatRoute,
   ApiKeeperTtsRoute: ApiKeeperTtsRoute,
   ApiProfileAvatarRoute: ApiProfileAvatarRoute,

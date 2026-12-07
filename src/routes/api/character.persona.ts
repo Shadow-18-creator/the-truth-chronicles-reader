@@ -10,6 +10,7 @@ const personaSchema = z.object({
   character_name: z.string().min(1),
   raw_personality: z.string().min(1),
   event_context: z.string().min(1),
+  voice_id: z.string().max(128).optional(),
   gemini_api_key: z.string().optional(),
 }).strict();
 

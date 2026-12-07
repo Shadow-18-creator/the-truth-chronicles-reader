@@ -10,6 +10,7 @@ export interface SavePersonaInput {
   character_name: string;
   raw_personality: string;
   event_context: string;
+  voice_id?: string;
   gemini_api_key?: string;
 }
 
@@ -25,6 +26,7 @@ export interface SavePersonaResult {
   character_name: string;
   compiled_system_prompt: string;
   deployment_status: string;
+  voice_id?: string;
   error?: string;
 }
 
@@ -340,7 +342,11 @@ export async function saveCharacterPersonaCore(
   }
 
   // Persist character permanently in Lovable Cloud (Supabase) + local store
-  const { saveCompiledCharacterAsync } = await import("@/lib/character-store.server");
+  const { DEFAULT_CHARACTER_VOICE_ID, saveCompiledCharacterAsync } = await import(
+    "@/lib/character-store.server"
+  );
+  const voiceId = data.voice_id?.trim() || DEFAULT_CHARACTER_VOICE_ID;
+
   await saveCompiledCharacterAsync({
     character_id: payload.character_id,
     character_name: payload.character_name,
@@ -348,6 +354,7 @@ export async function saveCharacterPersonaCore(
     event_context: payload.event_context,
     compiled_system_prompt: compiledPrompt,
     deployment_status: status,
+    voice_id: voiceId,
     updated_at: new Date().toISOString(),
   });
 
@@ -357,6 +364,7 @@ export async function saveCharacterPersonaCore(
     character_name: payload.character_name,
     compiled_system_prompt: compiledPrompt,
     deployment_status: status,
+    voice_id: voiceId,
   };
 }
 
@@ -494,6 +502,12 @@ export const saveCharacterPersona = createServerFn({ method: "POST" })
       });
       return !error && isAdmin === true;
     });
+
+    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    const compileRate = await checkRateLimit(context.userId, "character_persona_compile", 15, 1);
+    if (!compileRate.allowed) {
+      throw new Error("Compiling too rapidly — please wait a minute before saving another persona.");
+    }
 
     return saveCharacterPersonaCore(data);
   });

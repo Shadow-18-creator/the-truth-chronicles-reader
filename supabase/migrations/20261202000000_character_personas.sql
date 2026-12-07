@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS public.character_personas (
   event_context TEXT NOT NULL,
   compiled_system_prompt TEXT NOT NULL,
   deployment_status TEXT NOT NULL DEFAULT 'deployed',
+  voice_id TEXT NOT NULL DEFAULT 'onwK4e9ZLuTAKqWW03F9',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

@@ -24,7 +24,16 @@ import {
   BookOpen,
   ArrowRight,
   Scroll,
+  Volume2,
 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { VOICES } from "@/lib/watcher-voices";
 import { saveCharacterPersona, type SavePersonaResult } from "@/lib/character.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
@@ -40,6 +49,7 @@ const PRESET_TEMPLATES = [
     label: "Darius (Protagonist)",
     id: "darius",
     name: "Darius — The Silent Seeker",
+    voiceId: "TX3LPaxmHKxFdv7VOQHJ",
     personality: "Introspective, observant, speaks softly with heavy melancholy. Sees beyond physical veils. Unflinchingly loyal to truth, cautious with words.",
     context: "Stands inside the ruined archive of mirrors after discovering that his childhood journal contains glyphs he does not remember carving.",
   },
@@ -47,6 +57,7 @@ const PRESET_TEMPLATES = [
     label: "Lucian (Sanctuary Guardian)",
     id: "lucian",
     name: "Lucian — Guardian of the First Veil",
+    voiceId: "onwK4e9ZLuTAKqWW03F9",
     personality: "Ancient, austere, demanding. Speaks in resonant archaic prose. Values solemn vows, measures seekers by their resolve rather than their eloquence.",
     context: "Guarding the sealed corridor leading to the Scriptorium where unwritten prophecy scrolls rest.",
   },
@@ -54,6 +65,7 @@ const PRESET_TEMPLATES = [
     label: "Elena (Rune Seer)",
     id: "elena",
     name: "Elena — The Weaver of Glyphs",
+    voiceId: "XrExE9yKIg1WjnnlVkGX",
     personality: "Curious, agile-minded, warm yet enigmatic. Speaks with quick excitement when discussing arcane ciphers or astrological alignments.",
     context: "Deciphering margin annotations left by the previous archivist in the First Century chronicle.",
   },
@@ -65,6 +77,7 @@ export function AdminPersonaDrawer({ trigger, onPersonaCompiled }: AdminPersonaD
   const [characterName, setCharacterName] = useState("");
   const [rawPersonality, setRawPersonality] = useState("");
   const [eventContext, setEventContext] = useState("");
+  const [voiceId, setVoiceId] = useState(VOICES[0]?.id ?? "onwK4e9ZLuTAKqWW03F9");
   const [geminiApiKey, setGeminiApiKey] = useState("");
   const [isCompiling, setIsCompiling] = useState(false);
   const [result, setResult] = useState<SavePersonaResult | null>(null);
@@ -77,6 +90,7 @@ export function AdminPersonaDrawer({ trigger, onPersonaCompiled }: AdminPersonaD
     setCharacterName(tpl.name);
     setRawPersonality(tpl.personality);
     setEventContext(tpl.context);
+    setVoiceId(tpl.voiceId);
     toast.info(`Pre-filled template: ${tpl.label}`);
   };
 
@@ -109,6 +123,7 @@ export function AdminPersonaDrawer({ trigger, onPersonaCompiled }: AdminPersonaD
           character_name: characterName.trim(),
           raw_personality: rawPersonality.trim(),
           event_context: eventContext.trim(),
+          voice_id: voiceId.trim() || undefined,
           gemini_api_key: geminiApiKey.trim() || undefined,
         },
       });
@@ -245,6 +260,46 @@ export function AdminPersonaDrawer({ trigger, onPersonaCompiled }: AdminPersonaD
               className="bg-input/40 border-border/40 font-body text-sm"
               required
             />
+          </div>
+
+          <div className="space-y-2 p-3 rounded-md border border-primary/25 bg-primary/5">
+            <div className="flex items-center gap-1.5 text-xs font-sans uppercase tracking-widest text-primary">
+              <Volume2 className="h-3.5 w-3.5" />
+              <Label htmlFor="char-voice-select" className="text-xs font-sans uppercase tracking-widest">
+                Character Voice (ElevenLabs · Admin Controlled)
+              </Label>
+            </div>
+            <Select
+              value={VOICES.some((v) => v.id === voiceId) ? voiceId : "__custom__"}
+              onValueChange={(val) => {
+                if (val !== "__custom__") setVoiceId(val);
+              }}
+            >
+              <SelectTrigger id="char-voice-select" className="bg-input/40 border-border/40 text-xs">
+                <SelectValue placeholder="Choose ElevenLabs voice…" />
+              </SelectTrigger>
+              <SelectContent>
+                {VOICES.map((v) => (
+                  <SelectItem key={v.id} value={v.id} className="text-xs">
+                    {v.name}
+                  </SelectItem>
+                ))}
+                {!VOICES.some((v) => v.id === voiceId) && (
+                  <SelectItem value="__custom__" className="text-xs italic">
+                    Custom Voice ID
+                  </SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+            <Input
+              placeholder="Or paste custom ElevenLabs Voice ID…"
+              value={voiceId}
+              onChange={(e) => setVoiceId(e.target.value)}
+              className="bg-input/30 border-border/30 text-xs font-mono"
+            />
+            <p className="text-[11px] text-muted-foreground font-sans">
+              Locked to this character for all readers (readers cannot override it).
+            </p>
           </div>
 
           <div className="space-y-1.5 p-3 rounded-md border border-border/40 bg-muted/20">

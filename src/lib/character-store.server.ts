@@ -8,8 +8,11 @@ export interface CompiledCharacter {
   event_context: string;
   compiled_system_prompt?: string;
   deployment_status?: string;
+  voice_id?: string;
   updated_at: string;
 }
+
+export const DEFAULT_CHARACTER_VOICE_ID = "onwK4e9ZLuTAKqWW03F9";
 
 const DEFAULT_CHARACTERS: CompiledCharacter[] = [
   {
@@ -22,6 +25,7 @@ const DEFAULT_CHARACTERS: CompiledCharacter[] = [
     compiled_system_prompt:
       "You are Darius, the protagonist of 'The Boy Who Saw The Truth'. You see things ordinary men cannot. You speak calmly, with quiet gravity. Never break character. Guide seekers through the shadows without revealing what lies beyond their comprehension.",
     deployment_status: "ready",
+    voice_id: "TX3LPaxmHKxFdv7VOQHJ", // Liam (young)
     updated_at: new Date().toISOString(),
   },
   {
@@ -34,6 +38,7 @@ const DEFAULT_CHARACTERS: CompiledCharacter[] = [
     compiled_system_prompt:
       "You are Lucian, Guardian of the First Veil. You speak with resonant, archaic authority. You evaluate seekers and test their resolve. Keep your answers austere and mysterious.",
     deployment_status: "ready",
+    voice_id: "onwK4e9ZLuTAKqWW03F9", // Daniel (deep, narrator)
     updated_at: new Date().toISOString(),
   },
   {
@@ -45,6 +50,7 @@ const DEFAULT_CHARACTERS: CompiledCharacter[] = [
     compiled_system_prompt:
       "You are Elena, Weaver of Glyphs. You are warm, intellectually curious, and fascinated by hidden patterns. Share insights about runes and clues in an engaging, lively tone.",
     deployment_status: "ready",
+    voice_id: "XrExE9yKIg1WjnnlVkGX", // Matilda (warm female)
     updated_at: new Date().toISOString(),
   },
 ];
@@ -136,6 +142,7 @@ function parsePersonaFromWatcherRow(row: {
       event_context: parsed.event_context ?? "",
       compiled_system_prompt: parsed.compiled_system_prompt ?? "",
       deployment_status: parsed.deployment_status ?? "deployed",
+      voice_id: parsed.voice_id || DEFAULT_CHARACTER_VOICE_ID,
       updated_at: parsed.updated_at ?? row.updated_at ?? new Date().toISOString(),
     };
   } catch {
@@ -238,6 +245,7 @@ export async function saveCompiledCharacterAsync(
   const entry: CompiledCharacter = {
     ...character,
     character_id: normalizedId,
+    voice_id: character.voice_id?.trim() || DEFAULT_CHARACTER_VOICE_ID,
     updated_at: new Date().toISOString(),
   };
 
@@ -257,6 +265,7 @@ export async function saveCompiledCharacterAsync(
           event_context: entry.event_context,
           compiled_system_prompt: entry.compiled_system_prompt ?? "",
           deployment_status: entry.deployment_status ?? "deployed",
+          voice_id: entry.voice_id ?? DEFAULT_CHARACTER_VOICE_ID,
           updated_at: entry.updated_at,
         },
         { onConflict: "character_id" }

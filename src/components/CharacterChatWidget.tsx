@@ -22,7 +22,9 @@ import {
   User,
   MessagesSquare,
   HelpCircle,
+  Volume2,
 } from "lucide-react";
+import { VOICES } from "@/lib/watcher-voices";
 import {
   chatWithCharacter,
   getAvailableCharacters,
@@ -40,7 +42,7 @@ interface Msg {
 }
 
 export function CharacterChatWidget({ defaultCharacterId }: { defaultCharacterId?: string }) {
-  const { user, isAdmin } = useAuth();
+  const { user, session, isAdmin } = useAuth();
   const getCharsFn = useServerFn(getAvailableCharacters);
   const chatFn = useServerFn(chatWithCharacter);
 
@@ -81,9 +83,12 @@ export function CharacterChatWidget({ defaultCharacterId }: { defaultCharacterId
   const [inputQuery, setInputQuery] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [geminiApiKey, setGeminiApiKey] = useState("");
+  const [elevenLabsKey, setElevenLabsKey] = useState("");
   const [showKeyOverride, setShowKeyOverride] = useState(false);
+  const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // Sync default character once characters are loaded
   useEffect(() => {
@@ -198,8 +203,81 @@ export function CharacterChatWidget({ defaultCharacterId }: { defaultCharacterId
   };
 
   const handleResetChat = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    setSpeakingIdx(null);
     setMessages([]);
     toast.info("Conversation cleared.");
+  };
+
+  const activeVoiceName = activeCharRecord?.voice_id
+    ? VOICES.find((v) => v.id === activeCharRecord.voice_id)?.name ?? "Custom Voice"
+    : "Daniel (deep, narrator)";
+
+  const speakReply = async (idx: number, text: string) => {
+    const charId = isCustomMode
+      ? customCharId.trim().toLowerCase()
+      : selectedCharId.trim().toLowerCase();
+    if (!charId || !text.trim()) return;
+
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    setSpeakingIdx(idx);
+
+    // Pre-create and prime Audio element synchronously on tap for mobile browser autoplay policies
+    const audio = new Audio();
+    audio.setAttribute("playsinline", "true");
+    audio.preload = "auto";
+    audio.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+    try {
+      await audio.play();
+      audio.pause();
+    } catch {
+      // Ignore silent prime errors
+    }
+    audioRef.current = audio;
+
+    try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (session?.access_token) {
+        headers["Authorization"] = `Bearer ${session.access_token}`;
+      }
+      const res = await fetch("/api/character/tts", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          character_id: charId,
+          text: text.slice(0, 2500),
+          ...(elevenLabsKey.trim() ? { elevenLabsKey: elevenLabsKey.trim() } : {}),
+        }),
+      });
+      if (!res.ok) {
+        toast.error((await res.text()) || "Character voice failed.");
+        setSpeakingIdx(null);
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      audio.onended = () => {
+        setSpeakingIdx(null);
+        URL.revokeObjectURL(url);
+      };
+      audio.onerror = () => {
+        setSpeakingIdx(null);
+        URL.revokeObjectURL(url);
+        toast.error("Voice playback failed on this device.");
+      };
+      audio.src = url;
+      audio.currentTime = 0;
+      await audio.play();
+    } catch {
+      toast.error("Character voice failed.");
+      setSpeakingIdx(null);
+    }
   };
 
   return (
@@ -215,6 +293,14 @@ export function CharacterChatWidget({ defaultCharacterId }: { defaultCharacterId
               <h2 className="font-display text-base sm:text-lg text-glow truncate">{activeCharName}</h2>
               <Badge variant="outline" className="border-primary/40 text-primary text-[10px] font-sans">
                 ✦ In-Character
+              </Badge>
+              <Badge
+                variant="outline"
+                className="border-border/60 text-muted-foreground text-[10px] font-sans gap-1"
+                title="Voice assigned by the author"
+              >
+                <Volume2 className="h-3 w-3 text-primary" />
+                {activeVoiceName.split(" (")[0]}
               </Badge>
               {isAdmin ? (
                 <Badge variant="outline" className="border-amber-500/40 text-amber-400 text-[10px] font-sans">
@@ -356,7 +442,23 @@ export function CharacterChatWidget({ defaultCharacterId }: { defaultCharacterId
                       : "bg-muted/60 border border-border/50 text-foreground font-body rounded-tl-none whitespace-pre-wrap"
                   }`}
                 >
-                  {m.content}
+                  <div>{m.content}</div>
+                  {!isUser && (
+                    <button
+                      type="button"
+                      onClick={() => void speakReply(idx, m.content)}
+                      disabled={speakingIdx === idx}
+                      className="mt-2 inline-flex items-center gap-1.5 text-xs font-sans text-primary/80 hover:text-primary disabled:opacity-60"
+                      aria-label={`Hear ${activeCharName}`}
+                    >
+                      {speakingIdx === idx ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Volume2 className="h-3.5 w-3.5" />
+                      )}
+                      <span>{speakingIdx === idx ? "Speaking…" : "Hear"}</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -373,23 +475,35 @@ export function CharacterChatWidget({ defaultCharacterId }: { defaultCharacterId
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Optional Gemini BYOK Key Bar */}
+      {/* Optional BYOK Keys Bar */}
       {showKeyOverride && (
-        <div className="px-4 py-2 border-t border-border/40 bg-muted/40 flex items-center gap-2 text-xs">
-          <KeyRound className="h-3.5 w-3.5 text-primary shrink-0" />
-          <Input
-            type="password"
-            placeholder="Personal Gemini API key override (optional)..."
-            value={geminiApiKey}
-            onChange={(e) => setGeminiApiKey(e.target.value)}
-            className="h-7 text-xs bg-input/40 border-border/40 font-mono"
-          />
+        <div className="px-4 py-2 border-t border-border/40 bg-muted/40 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 text-xs">
+          <div className="flex items-center gap-2 flex-1">
+            <KeyRound className="h-3.5 w-3.5 text-primary shrink-0" />
+            <Input
+              type="password"
+              placeholder="Personal Gemini API key (optional)..."
+              value={geminiApiKey}
+              onChange={(e) => setGeminiApiKey(e.target.value)}
+              className="h-7 text-xs bg-input/40 border-border/40 font-mono"
+            />
+          </div>
+          <div className="flex items-center gap-2 flex-1">
+            <Volume2 className="h-3.5 w-3.5 text-primary shrink-0" />
+            <Input
+              type="password"
+              placeholder="Personal ElevenLabs key (optional)..."
+              value={elevenLabsKey}
+              onChange={(e) => setElevenLabsKey(e.target.value)}
+              className="h-7 text-xs bg-input/40 border-border/40 font-mono"
+            />
+          </div>
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={() => setShowKeyOverride(false)}
-            className="h-7 px-2 text-[11px]"
+            className="h-7 px-2 text-[11px] self-end sm:self-auto"
           >
             Hide
           </Button>
