@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchRoomBySlug, type Room } from "@/lib/rooms";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { BookOpen, Eye, ShieldCheck, Settings, ArrowLeft, Sparkles, Moon } from "lucide-react";
+import { BookOpen, Eye, ShieldCheck, Settings, ArrowLeft, Sparkles, Moon, Bot } from "lucide-react";
 
 export const Route = createFileRoute("/sanctuary/$roomSlug")({
   component: SanctuaryLayout,
@@ -94,6 +94,15 @@ function SanctuaryLayout() {
               className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
             >
               <Eye className="h-3.5 w-3.5" /> The Keeper
+            </Link>
+
+            <Link
+              to="/sanctuary/$roomSlug/characters"
+              params={{ roomSlug }}
+              activeProps={{ className: "text-primary bg-primary/10 font-medium" }}
+              className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
+            >
+              <Bot className="h-3.5 w-3.5" /> Characters
             </Link>
 
             <Link

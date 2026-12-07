@@ -49,6 +49,7 @@ import { Route as ApiWatcherChatRouteImport } from './routes/api/watcher.chat'
 import { Route as ApiWatcherTtsRouteImport } from './routes/api/watcher.tts'
 import { Route as SanctuaryRoomSlugIndexRouteImport } from './routes/sanctuary.$roomSlug.index'
 import { Route as SanctuaryRoomSlugAdminRouteImport } from './routes/sanctuary.$roomSlug.admin'
+import { Route as SanctuaryRoomSlugCharactersRouteImport } from './routes/sanctuary.$roomSlug.characters'
 import { Route as SanctuaryRoomSlugKeeperRouteImport } from './routes/sanctuary.$roomSlug.keeper'
 import { Route as SanctuaryRoomSlugSettingsRouteImport } from './routes/sanctuary.$roomSlug.settings'
 import { Route as SanctuaryRoomSlugChaptersIndexRouteImport } from './routes/sanctuary.$roomSlug.chapters.index'
@@ -257,6 +258,12 @@ const SanctuaryRoomSlugAdminRoute = SanctuaryRoomSlugAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => SanctuaryRoomSlugRoute,
 } as any)
+const SanctuaryRoomSlugCharactersRoute =
+  SanctuaryRoomSlugCharactersRouteImport.update({
+    id: '/characters',
+    path: '/characters',
+    getParentRoute: () => SanctuaryRoomSlugRoute,
+  } as any)
 const SanctuaryRoomSlugKeeperRoute = SanctuaryRoomSlugKeeperRouteImport.update({
   id: '/keeper',
   path: '/keeper',
@@ -321,6 +328,7 @@ export interface FileRoutesByFullPath {
   '/api/watcher/chat': typeof ApiWatcherChatRoute
   '/api/watcher/tts': typeof ApiWatcherTtsRoute
   '/sanctuary/$roomSlug/admin': typeof SanctuaryRoomSlugAdminRoute
+  '/sanctuary/$roomSlug/characters': typeof SanctuaryRoomSlugCharactersRoute
   '/sanctuary/$roomSlug/keeper': typeof SanctuaryRoomSlugKeeperRoute
   '/sanctuary/$roomSlug/settings': typeof SanctuaryRoomSlugSettingsRoute
   '/sanctuary/$roomSlug/': typeof SanctuaryRoomSlugIndexRoute
@@ -364,6 +372,7 @@ export interface FileRoutesByTo {
   '/api/watcher/chat': typeof ApiWatcherChatRoute
   '/api/watcher/tts': typeof ApiWatcherTtsRoute
   '/sanctuary/$roomSlug/admin': typeof SanctuaryRoomSlugAdminRoute
+  '/sanctuary/$roomSlug/characters': typeof SanctuaryRoomSlugCharactersRoute
   '/sanctuary/$roomSlug/keeper': typeof SanctuaryRoomSlugKeeperRoute
   '/sanctuary/$roomSlug/settings': typeof SanctuaryRoomSlugSettingsRoute
   '/sanctuary/$roomSlug': typeof SanctuaryRoomSlugIndexRoute
@@ -411,6 +420,7 @@ export interface FileRoutesById {
   '/api/watcher/chat': typeof ApiWatcherChatRoute
   '/api/watcher/tts': typeof ApiWatcherTtsRoute
   '/sanctuary/$roomSlug/admin': typeof SanctuaryRoomSlugAdminRoute
+  '/sanctuary/$roomSlug/characters': typeof SanctuaryRoomSlugCharactersRoute
   '/sanctuary/$roomSlug/keeper': typeof SanctuaryRoomSlugKeeperRoute
   '/sanctuary/$roomSlug/settings': typeof SanctuaryRoomSlugSettingsRoute
   '/sanctuary/$roomSlug/': typeof SanctuaryRoomSlugIndexRoute
@@ -459,6 +469,7 @@ export interface FileRouteTypes {
     | '/api/watcher/chat'
     | '/api/watcher/tts'
     | '/sanctuary/$roomSlug/admin'
+    | '/sanctuary/$roomSlug/characters'
     | '/sanctuary/$roomSlug/keeper'
     | '/sanctuary/$roomSlug/settings'
     | '/sanctuary/$roomSlug/'
@@ -502,6 +513,7 @@ export interface FileRouteTypes {
     | '/api/watcher/chat'
     | '/api/watcher/tts'
     | '/sanctuary/$roomSlug/admin'
+    | '/sanctuary/$roomSlug/characters'
     | '/sanctuary/$roomSlug/keeper'
     | '/sanctuary/$roomSlug/settings'
     | '/sanctuary/$roomSlug'
@@ -548,6 +560,7 @@ export interface FileRouteTypes {
     | '/api/watcher/chat'
     | '/api/watcher/tts'
     | '/sanctuary/$roomSlug/admin'
+    | '/sanctuary/$roomSlug/characters'
     | '/sanctuary/$roomSlug/keeper'
     | '/sanctuary/$roomSlug/settings'
     | '/sanctuary/$roomSlug/'
@@ -871,6 +884,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SanctuaryRoomSlugAdminRouteImport
       parentRoute: typeof SanctuaryRoomSlugRoute
     }
+    '/sanctuary/$roomSlug/characters': {
+      id: '/sanctuary/$roomSlug/characters'
+      path: '/characters'
+      fullPath: '/sanctuary/$roomSlug/characters'
+      preLoaderRoute: typeof SanctuaryRoomSlugCharactersRouteImport
+      parentRoute: typeof SanctuaryRoomSlugRoute
+    }
     '/sanctuary/$roomSlug/keeper': {
       id: '/sanctuary/$roomSlug/keeper'
       path: '/keeper'
@@ -944,6 +964,7 @@ const ChatRouteWithChildren = ChatRoute._addFileChildren(ChatRouteChildren)
 
 interface SanctuaryRoomSlugRouteChildren {
   SanctuaryRoomSlugAdminRoute: typeof SanctuaryRoomSlugAdminRoute
+  SanctuaryRoomSlugCharactersRoute: typeof SanctuaryRoomSlugCharactersRoute
   SanctuaryRoomSlugKeeperRoute: typeof SanctuaryRoomSlugKeeperRoute
   SanctuaryRoomSlugSettingsRoute: typeof SanctuaryRoomSlugSettingsRoute
   SanctuaryRoomSlugIndexRoute: typeof SanctuaryRoomSlugIndexRoute
@@ -953,6 +974,7 @@ interface SanctuaryRoomSlugRouteChildren {
 
 const SanctuaryRoomSlugRouteChildren: SanctuaryRoomSlugRouteChildren = {
   SanctuaryRoomSlugAdminRoute: SanctuaryRoomSlugAdminRoute,
+  SanctuaryRoomSlugCharactersRoute: SanctuaryRoomSlugCharactersRoute,
   SanctuaryRoomSlugKeeperRoute: SanctuaryRoomSlugKeeperRoute,
   SanctuaryRoomSlugSettingsRoute: SanctuaryRoomSlugSettingsRoute,
   SanctuaryRoomSlugIndexRoute: SanctuaryRoomSlugIndexRoute,

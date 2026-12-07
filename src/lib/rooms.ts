@@ -202,6 +202,32 @@ export async function fetchRoomBySlug(slug: string): Promise<Room | null> {
 
 // Chapter retrieval scoped strictly to the room
 export async function fetchRoomChapters(roomSlug: string): Promise<RoomChapter[]> {
+  // Primary sanctuary pulls directly from the live Supabase `chapters` table
+  if (roomSlug === "the-boy-who-saw-the-truth") {
+    try {
+      const { data, error } = await supabase
+        .from("chapters")
+        .select("id, number, slug, title, summary, content, published_at")
+        .not("published_at", "is", null)
+        .order("number", { ascending: true });
+
+      if (!error && data && data.length > 0) {
+        return data.map((row) => ({
+          id: row.id,
+          room_slug: roomSlug,
+          number: row.number,
+          slug: row.slug,
+          title: row.title,
+          summary: row.summary ?? "",
+          content: row.content,
+          published_at: row.published_at ?? new Date().toISOString(),
+        }));
+      }
+    } catch {
+      // fall through to localStorage / defaults
+    }
+  }
+
   // Check local room chapters storage first
   const storageKey = `sanctuary_chapters_${roomSlug}`;
   try {
@@ -225,6 +251,32 @@ export async function fetchRoomChapterBySlug(
   roomSlug: string,
   chapterSlug: string
 ): Promise<RoomChapter | null> {
+  if (roomSlug === "the-boy-who-saw-the-truth") {
+    try {
+      const { data, error } = await supabase
+        .from("chapters")
+        .select("id, number, slug, title, summary, content, published_at")
+        .eq("slug", chapterSlug)
+        .not("published_at", "is", null)
+        .maybeSingle();
+
+      if (!error && data) {
+        return {
+          id: data.id,
+          room_slug: roomSlug,
+          number: data.number,
+          slug: data.slug,
+          title: data.title,
+          summary: data.summary ?? "",
+          content: data.content,
+          published_at: data.published_at ?? new Date().toISOString(),
+        };
+      }
+    } catch {
+      // fall through
+    }
+  }
+
   const chapters = await fetchRoomChapters(roomSlug);
   return chapters.find((c) => c.slug === chapterSlug) ?? chapters[0] ?? null;
 }
