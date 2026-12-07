@@ -20,21 +20,26 @@ import {
 } from "@/components/ui/sheet";
 import { Moon, BookOpen, MessagesSquare, Bookmark, ShieldCheck, LogOut, UserCircle2, Search, Pencil, Eye, Bot, Menu, Sparkles } from "lucide-react";
 import { SeekerAvatar } from "@/components/SeekerAvatar";
+import { getActiveSanctuarySlug } from "@/lib/rooms";
 
-const navItems = [
-  { to: "/explore", label: "Sanctuaries", icon: Sparkles },
-  { to: "/chapters", label: "Chapters", icon: BookOpen },
-  { to: "/characters/chat", label: "Characters", icon: Bot },
-  { to: "/chat", label: "Halls", icon: MessagesSquare },
-  { to: "/watcher", label: "The Keeper", icon: Eye },
-  { to: "/bookmarks", label: "Bookmarks", icon: Bookmark },
-  { to: "/users", label: "Seekers", icon: Search },
-];
+function buildNavItems(activeSlug: string) {
+  return [
+    { to: "/explore" as const, params: undefined, label: "Sanctuaries", icon: Sparkles, match: "/explore" },
+    { to: "/sanctuary/$roomSlug/chapters" as const, params: { roomSlug: activeSlug }, label: "Chapters", icon: BookOpen, match: "/chapters" },
+    { to: "/sanctuary/$roomSlug/characters" as const, params: { roomSlug: activeSlug }, label: "Characters", icon: Bot, match: "/characters" },
+    { to: "/chat" as const, params: undefined, label: "Halls", icon: MessagesSquare, match: "/chat" },
+    { to: "/sanctuary/$roomSlug/keeper" as const, params: { roomSlug: activeSlug }, label: "The Keeper", icon: Eye, match: "/keeper" },
+    { to: "/bookmarks" as const, params: undefined, label: "Bookmarks", icon: Bookmark, match: "/bookmarks" },
+    { to: "/users" as const, params: undefined, label: "Seekers", icon: Search, match: "/users" },
+  ];
+}
 
 export function SiteHeader() {
   const { user, isAdmin, isSuperAdmin, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const activeSlug = getActiveSanctuarySlug(pathname);
+  const navItems = buildNavItems(activeSlug);
   const { data: profile } = useQuery({
     queryKey: ["header-profile", user?.id],
     enabled: !!user,
@@ -71,11 +76,12 @@ export function SiteHeader() {
               <nav className="flex flex-col gap-1 flex-1 overflow-y-auto">
                 {navItems.map((item) => {
                   const Icon = item.icon;
-                  const active = pathname.startsWith(item.to);
+                  const active = pathname.includes(item.match);
                   return (
                     <Link
-                      key={item.to}
+                      key={item.label}
                       to={item.to}
+                      params={item.params as never}
                       onClick={() => setMobileOpen(false)}
                       className={`flex items-center gap-3 px-3 py-3 rounded-md text-sm font-sans transition-colors ${
                         active
@@ -109,10 +115,11 @@ export function SiteHeader() {
                     <div className="my-2 border-t border-border/40" />
                     <p className="px-3 py-1 text-[10px] font-sans uppercase tracking-[0.25em] text-muted-foreground">Author</p>
                     <Link
-                      to="/admin"
+                      to="/sanctuary/$roomSlug/admin"
+                      params={{ roomSlug: activeSlug }}
                       onClick={() => setMobileOpen(false)}
                       className={`flex items-center gap-3 px-3 py-3 rounded-md text-sm font-sans transition-colors ${
-                        pathname.startsWith("/admin") && pathname !== "/admin/train-watcher"
+                        pathname.includes("/admin") && pathname !== "/admin/train-watcher"
                           ? "text-primary bg-primary/15 font-medium"
                           : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
                       }`}
@@ -186,11 +193,12 @@ export function SiteHeader() {
         <nav className="hidden md:flex items-center gap-1">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active = pathname.startsWith(item.to);
+            const active = pathname.includes(item.match);
             return (
               <Link
-                key={item.to}
+                key={item.label}
                 to={item.to}
+                params={item.params as never}
                 className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-sans transition-colors ${
                   active
                     ? "text-primary bg-primary/10"
@@ -218,9 +226,10 @@ export function SiteHeader() {
           {isAdmin && (
             <>
             <Link
-              to="/admin"
+              to="/sanctuary/$roomSlug/admin"
+              params={{ roomSlug: activeSlug }}
               className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-sans transition-colors ${
-                pathname.startsWith("/admin")
+                pathname.includes("/admin") && pathname !== "/admin/train-watcher"
                   ? "text-primary bg-primary/10"
                   : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
               }`}

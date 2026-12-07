@@ -61,18 +61,23 @@ function SanctuaryKeeperPage() {
     }
   }, []);
 
-  // Default welcome message when entering this room's Keeper
+  // Reset conversation and greet when entering or switching sanctuaries
   useEffect(() => {
-    if (room && messages.length === 0) {
-      const keeperName = room.slug === "chronicles-of-the-astral-veil" ? "The Astral Keeper" : "The Keeper";
-      const greeting =
-        room.slug === "chronicles-of-the-astral-veil"
-          ? `Greetings, Seeker of the Astral Vault. I am ${keeperName}, watcher of the celestial threads for "${room.title}". What star-written questions do you bring to the observatory?`
-          : `Greetings, Seeker. I am ${keeperName}, quiet guardian of the archives for "${room.title}". The veil has torn and the pages are open. What mysteries do you wish to remember?`;
+    if (!room) return;
+    const keeperName = room.slug === "chronicles-of-the-astral-veil" ? "The Astral Keeper" : "The Keeper";
+    const greeting =
+      room.slug === "chronicles-of-the-astral-veil"
+        ? `Greetings, Seeker of the Astral Vault. I am ${keeperName}, watcher of the celestial threads for "${room.title}". What star-written questions do you bring to the observatory?`
+        : `Greetings, Seeker. I am ${keeperName}, quiet guardian of the archives for "${room.title}". The veil has torn and the pages are open. What mysteries do you wish to remember?`;
 
-      setMessages([{ role: "assistant", content: greeting }]);
+    setMessages([{ role: "assistant", content: greeting }]);
+    setInput("");
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+      setSpeakingIdx(null);
     }
-  }, [room, messages.length]);
+  }, [room?.slug, room?.title]);
 
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -180,6 +185,13 @@ function SanctuaryKeeperPage() {
         },
         body: JSON.stringify({
           messages: next.slice(-16),
+          roomSlug,
+          roomTitle: room.title,
+          roomChapters: chapters.map((c) => ({
+            number: c.number,
+            title: c.title,
+            summary: c.summary ?? "",
+          })),
         }),
       });
 

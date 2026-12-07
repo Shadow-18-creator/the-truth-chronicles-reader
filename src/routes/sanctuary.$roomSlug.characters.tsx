@@ -43,7 +43,7 @@ function SanctuaryCharactersPage() {
         )}
       </div>
 
-      <CharacterChatWidget />
+      <CharacterChatWidget key={roomSlug} />
     </div>
   );
 }

@@ -1,9 +1,17 @@
-import { createFileRoute, Outlet, Link, useParams } from "@tanstack/react-router";
+import { createFileRoute, Outlet, Link, useParams, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { fetchRoomBySlug, type Room } from "@/lib/rooms";
+import { useEffect } from "react";
+import { fetchRoomBySlug, fetchRooms } from "@/lib/rooms";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { BookOpen, Eye, ShieldCheck, Settings, ArrowLeft, Sparkles, Moon, Bot } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { BookOpen, Eye, ShieldCheck, Settings, ArrowLeft, Moon, Bot, ArrowLeftRight } from "lucide-react";
 
 export const Route = createFileRoute("/sanctuary/$roomSlug")({
   component: SanctuaryLayout,
@@ -11,11 +19,43 @@ export const Route = createFileRoute("/sanctuary/$roomSlug")({
 
 function SanctuaryLayout() {
   const { roomSlug } = useParams({ from: "/sanctuary/$roomSlug" });
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("ttc_active_sanctuary", roomSlug);
+    } catch {
+      // ignore storage errors
+    }
+  }, [roomSlug]);
 
   const { data: room, isLoading } = useQuery({
     queryKey: ["sanctuary-room", roomSlug],
     queryFn: () => fetchRoomBySlug(roomSlug),
   });
+
+  const { data: allRooms = [] } = useQuery({
+    queryKey: ["all-sanctuaries"],
+    queryFn: () => fetchRooms(),
+  });
+
+  const handleSwitchSanctuary = (nextSlug: string) => {
+    if (!nextSlug || nextSlug === roomSlug) return;
+    if (pathname.includes("/keeper")) {
+      navigate({ to: "/sanctuary/$roomSlug/keeper", params: { roomSlug: nextSlug } });
+    } else if (pathname.includes("/characters")) {
+      navigate({ to: "/sanctuary/$roomSlug/characters", params: { roomSlug: nextSlug } });
+    } else if (pathname.includes("/admin")) {
+      navigate({ to: "/sanctuary/$roomSlug/admin", params: { roomSlug: nextSlug } });
+    } else if (pathname.includes("/settings")) {
+      navigate({ to: "/sanctuary/$roomSlug/settings", params: { roomSlug: nextSlug } });
+    } else if (pathname.includes("/chapters")) {
+      navigate({ to: "/sanctuary/$roomSlug/chapters", params: { roomSlug: nextSlug } });
+    } else {
+      navigate({ to: "/sanctuary/$roomSlug", params: { roomSlug: nextSlug } });
+    }
+  };
 
   if (isLoading) {
     return (
@@ -55,10 +95,29 @@ function SanctuaryLayout() {
 
             <span className="text-border">|</span>
 
-            <div className="flex items-center gap-2">
-              <span className="font-display font-bold text-sm md:text-base text-glow">
-                {room.title}
-              </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              {allRooms.length > 1 ? (
+                <Select value={roomSlug} onValueChange={handleSwitchSanctuary}>
+                  <SelectTrigger
+                    aria-label="Switch Sanctuary"
+                    className="h-8 w-auto min-w-[190px] max-w-[280px] border-primary/40 bg-background/60 text-xs font-display font-bold text-glow"
+                  >
+                    <ArrowLeftRight className="h-3.5 w-3.5 text-primary mr-1.5 shrink-0" />
+                    <SelectValue placeholder={room.title} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {allRooms.map((r) => (
+                      <SelectItem key={r.slug} value={r.slug}>
+                        {r.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <span className="font-display font-bold text-sm md:text-base text-glow">
+                  {room.title}
+                </span>
+              )}
               <Badge variant="outline" className="text-[10px] py-0 px-2 border-primary/40 text-primary">
                 {room.genre || "Sanctuary"}
               </Badge>

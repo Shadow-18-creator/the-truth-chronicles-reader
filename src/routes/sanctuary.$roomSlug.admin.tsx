@@ -264,7 +264,7 @@ function SanctuaryScriptorium() {
         </form>
 
         {/* Live Watcher Assistant (Polish, Lore Check, Summarize) */}
-        <ScriptoriumWatcher draft={content} onUseText={setContent} />
+        <ScriptoriumWatcher key={roomSlug} draft={content} onUseText={setContent} />
       </div>
 
       {/* Chapter Ledger Table */}

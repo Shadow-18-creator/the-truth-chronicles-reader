@@ -165,19 +165,24 @@ export async function fetchRooms(searchQuery?: string): Promise<Room[]> {
     }
 
     const { data, error } = await query;
-    if (error || !data || data.length === 0) {
-      if (searchQuery && searchQuery.trim()) {
-        const lower = searchQuery.toLowerCase();
-        return FALLBACK_ROOMS.filter(
-          (r) =>
-            r.title.toLowerCase().includes(lower) ||
-            r.author_name.toLowerCase().includes(lower) ||
-            r.description?.toLowerCase().includes(lower)
-        );
-      }
-      return FALLBACK_ROOMS;
-    }
-    return data as Room[];
+    const dbRooms = !error && Array.isArray(data) ? (data as Room[]) : [];
+
+    // Always merge in built-in fallback sanctuaries not already present in Supabase
+    // so all sanctuaries remain accessible even if the `rooms` table has only partial rows.
+    const seenSlugs = new Set(dbRooms.map((r) => r.slug));
+    const lower = searchQuery?.trim().toLowerCase() ?? "";
+    const missingFallbacks = FALLBACK_ROOMS.filter((r) => {
+      if (seenSlugs.has(r.slug)) return false;
+      if (!lower) return true;
+      return (
+        r.title.toLowerCase().includes(lower) ||
+        r.author_name.toLowerCase().includes(lower) ||
+        r.description?.toLowerCase().includes(lower)
+      );
+    });
+
+    const merged = [...dbRooms, ...missingFallbacks];
+    return merged.length > 0 ? merged : FALLBACK_ROOMS;
   } catch {
     return FALLBACK_ROOMS;
   }
@@ -327,6 +332,22 @@ export function getRoomSettings(roomSlug: string): RoomSettings {
     roomSlug,
     aiProvider: "openai",
   };
+}
+
+export const DEFAULT_SANCTUARY_SLUG = "the-boy-who-saw-the-truth";
+
+export function getActiveSanctuarySlug(pathname?: string): string {
+  if (pathname) {
+    const match = pathname.match(/^\/sanctuary\/([^/]+)/);
+    if (match?.[1]) return match[1];
+  }
+  try {
+    const saved = localStorage.getItem("ttc_active_sanctuary");
+    if (saved) return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_SANCTUARY_SLUG;
 }
 
 export function saveRoomSettings(settings: RoomSettings): void {
