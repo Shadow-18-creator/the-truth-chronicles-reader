@@ -18,10 +18,11 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { Moon, BookOpen, MessagesSquare, Bookmark, ShieldCheck, LogOut, UserCircle2, Search, Pencil, Eye, Bot, Menu } from "lucide-react";
+import { Moon, BookOpen, MessagesSquare, Bookmark, ShieldCheck, LogOut, UserCircle2, Search, Pencil, Eye, Bot, Menu, Sparkles } from "lucide-react";
 import { SeekerAvatar } from "@/components/SeekerAvatar";
 
 const navItems = [
+  { to: "/explore", label: "Sanctuaries", icon: Sparkles },
   { to: "/chapters", label: "Chapters", icon: BookOpen },
   { to: "/characters/chat", label: "Characters", icon: Bot },
   { to: "/chat", label: "Halls", icon: MessagesSquare },
@@ -31,7 +32,7 @@ const navItems = [
 ];
 
 export function SiteHeader() {
-  const { user, isAdmin, signOut } = useAuth();
+  const { user, isAdmin, isSuperAdmin, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { data: profile } = useQuery({
@@ -87,6 +88,21 @@ export function SiteHeader() {
                     </Link>
                   );
                 })}
+
+                {isSuperAdmin && (
+                  <Link
+                    to="/super-admin"
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex items-center gap-3 px-3 py-3 rounded-md text-sm font-sans transition-colors ${
+                      pathname.startsWith("/super-admin")
+                        ? "text-primary bg-primary/15 font-medium"
+                        : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+                    }`}
+                  >
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+                    Super Admin
+                  </Link>
+                )}
 
                 {isAdmin && (
                   <>
@@ -156,9 +172,14 @@ export function SiteHeader() {
 
           <Link to="/" className="flex items-center gap-2 group min-w-0">
             <Moon className="h-5 w-5 text-primary shrink-0 group-hover:rotate-12 transition-transform" />
-            <span className="font-display text-sm sm:text-lg md:text-xl tracking-[0.08em] sm:tracking-[0.15em] uppercase text-glow leading-tight truncate">
-              The Boy Who Saw The Truth
-            </span>
+            <div className="flex flex-col min-w-0">
+              <span className="font-display text-sm sm:text-base md:text-lg tracking-[0.08em] sm:tracking-[0.12em] uppercase text-glow leading-tight font-bold truncate">
+                Truth Chronicles
+              </span>
+              <span className="hidden sm:block text-[10px] tracking-widest text-muted-foreground uppercase font-sans truncate">
+                Author Sanctuary Platform
+              </span>
+            </div>
           </Link>
         </div>
 
@@ -181,6 +202,19 @@ export function SiteHeader() {
               </Link>
             );
           })}
+          {isSuperAdmin && (
+            <Link
+              to="/super-admin"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-sans transition-all border border-primary/40 ${
+                pathname.startsWith("/super-admin")
+                  ? "text-gold-foreground bg-gold-gradient font-semibold shadow-sm"
+                  : "text-primary hover:bg-primary/10"
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Super Admin
+            </Link>
+          )}
           {isAdmin && (
             <>
             <Link
@@ -240,6 +274,14 @@ export function SiteHeader() {
                       Train Watcher
                     </Link>
                   </DropdownMenuItem>
+                  {isSuperAdmin && (
+                    <DropdownMenuItem asChild>
+                      <Link to="/super-admin" className="cursor-pointer font-medium text-primary">
+                        <ShieldCheck className="h-4 w-4" />
+                        Super Admin Hub
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
                   {isAdmin && (
                     <>
                       <DropdownMenuSeparator />

@@ -15,9 +15,11 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BookmarksRouteImport } from './routes/bookmarks'
 import { Route as ChaptersRouteImport } from './routes/chapters'
 import { Route as ChatRouteImport } from './routes/chat'
+import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SuperAdminRouteImport } from './routes/super-admin'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as WatcherRouteImport } from './routes/watcher'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
@@ -30,6 +32,7 @@ import { Route as ChaptersIndexRouteImport } from './routes/chapters.index'
 import { Route as ChaptersSlugRouteImport } from './routes/chapters.$slug'
 import { Route as CharactersChatRouteImport } from './routes/characters.chat'
 import { Route as ChatSlugRouteImport } from './routes/chat.$slug'
+import { Route as SanctuaryRoomSlugRouteImport } from './routes/sanctuary.$roomSlug'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
@@ -44,6 +47,12 @@ import { Route as ApiProfileAvatarRouteImport } from './routes/api/profile/avata
 import { Route as ApiPublicTranslateRouteImport } from './routes/api/public/translate'
 import { Route as ApiWatcherChatRouteImport } from './routes/api/watcher.chat'
 import { Route as ApiWatcherTtsRouteImport } from './routes/api/watcher.tts'
+import { Route as SanctuaryRoomSlugIndexRouteImport } from './routes/sanctuary.$roomSlug.index'
+import { Route as SanctuaryRoomSlugAdminRouteImport } from './routes/sanctuary.$roomSlug.admin'
+import { Route as SanctuaryRoomSlugKeeperRouteImport } from './routes/sanctuary.$roomSlug.keeper'
+import { Route as SanctuaryRoomSlugSettingsRouteImport } from './routes/sanctuary.$roomSlug.settings'
+import { Route as SanctuaryRoomSlugChaptersIndexRouteImport } from './routes/sanctuary.$roomSlug.chapters.index'
+import { Route as SanctuaryRoomSlugChaptersChapterSlugRouteImport } from './routes/sanctuary.$roomSlug.chapters.$chapterSlug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -75,6 +84,11 @@ const ChatRoute = ChatRouteImport.update({
   path: '/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExploreRoute = ExploreRouteImport.update({
+  id: '/explore',
+  path: '/explore',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const McpRoute = McpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
@@ -88,6 +102,11 @@ const ProfileRoute = ProfileRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SuperAdminRoute = SuperAdminRouteImport.update({
+  id: '/super-admin',
+  path: '/super-admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UsersRoute = UsersRouteImport.update({
@@ -151,6 +170,11 @@ const ChatSlugRoute = ChatSlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
   getParentRoute: () => ChatRoute,
+} as any)
+const SanctuaryRoomSlugRoute = SanctuaryRoomSlugRouteImport.update({
+  id: '/sanctuary/$roomSlug',
+  path: '/sanctuary/$roomSlug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const UUsernameRoute = UUsernameRouteImport.update({
   id: '/u/$username',
@@ -223,6 +247,39 @@ const ApiWatcherTtsRoute = ApiWatcherTtsRouteImport.update({
   path: '/api/watcher/tts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SanctuaryRoomSlugIndexRoute = SanctuaryRoomSlugIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SanctuaryRoomSlugRoute,
+} as any)
+const SanctuaryRoomSlugAdminRoute = SanctuaryRoomSlugAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => SanctuaryRoomSlugRoute,
+} as any)
+const SanctuaryRoomSlugKeeperRoute = SanctuaryRoomSlugKeeperRouteImport.update({
+  id: '/keeper',
+  path: '/keeper',
+  getParentRoute: () => SanctuaryRoomSlugRoute,
+} as any)
+const SanctuaryRoomSlugSettingsRoute =
+  SanctuaryRoomSlugSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => SanctuaryRoomSlugRoute,
+  } as any)
+const SanctuaryRoomSlugChaptersIndexRoute =
+  SanctuaryRoomSlugChaptersIndexRouteImport.update({
+    id: '/chapters/',
+    path: '/chapters/',
+    getParentRoute: () => SanctuaryRoomSlugRoute,
+  } as any)
+const SanctuaryRoomSlugChaptersChapterSlugRoute =
+  SanctuaryRoomSlugChaptersChapterSlugRouteImport.update({
+    id: '/chapters/$chapterSlug',
+    path: '/chapters/$chapterSlug',
+    getParentRoute: () => SanctuaryRoomSlugRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -231,9 +288,11 @@ export interface FileRoutesByFullPath {
   '/bookmarks': typeof BookmarksRoute
   '/chapters': typeof ChaptersRouteWithChildren
   '/chat': typeof ChatRouteWithChildren
+  '/explore': typeof ExploreRoute
   '/mcp': typeof McpRoute
   '/profile': typeof ProfileRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/super-admin': typeof SuperAdminRoute
   '/users': typeof UsersRoute
   '/watcher': typeof WatcherRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
@@ -244,6 +303,7 @@ export interface FileRoutesByFullPath {
   '/chapters/$slug': typeof ChaptersSlugRoute
   '/characters/chat': typeof CharactersChatRoute
   '/chat/$slug': typeof ChatSlugRoute
+  '/sanctuary/$roomSlug': typeof SanctuaryRoomSlugRouteWithChildren
   '/u/$username': typeof UUsernameRoute
   '/admin/': typeof AdminIndexRoute
   '/chapters/': typeof ChaptersIndexRoute
@@ -260,15 +320,23 @@ export interface FileRoutesByFullPath {
   '/api/public/translate': typeof ApiPublicTranslateRoute
   '/api/watcher/chat': typeof ApiWatcherChatRoute
   '/api/watcher/tts': typeof ApiWatcherTtsRoute
+  '/sanctuary/$roomSlug/admin': typeof SanctuaryRoomSlugAdminRoute
+  '/sanctuary/$roomSlug/keeper': typeof SanctuaryRoomSlugKeeperRoute
+  '/sanctuary/$roomSlug/settings': typeof SanctuaryRoomSlugSettingsRoute
+  '/sanctuary/$roomSlug/': typeof SanctuaryRoomSlugIndexRoute
+  '/sanctuary/$roomSlug/chapters/$chapterSlug': typeof SanctuaryRoomSlugChaptersChapterSlugRoute
+  '/sanctuary/$roomSlug/chapters/': typeof SanctuaryRoomSlugChaptersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/bookmarks': typeof BookmarksRoute
   '/chat': typeof ChatRouteWithChildren
+  '/explore': typeof ExploreRoute
   '/mcp': typeof McpRoute
   '/profile': typeof ProfileRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/super-admin': typeof SuperAdminRoute
   '/users': typeof UsersRoute
   '/watcher': typeof WatcherRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
@@ -295,6 +363,12 @@ export interface FileRoutesByTo {
   '/api/public/translate': typeof ApiPublicTranslateRoute
   '/api/watcher/chat': typeof ApiWatcherChatRoute
   '/api/watcher/tts': typeof ApiWatcherTtsRoute
+  '/sanctuary/$roomSlug/admin': typeof SanctuaryRoomSlugAdminRoute
+  '/sanctuary/$roomSlug/keeper': typeof SanctuaryRoomSlugKeeperRoute
+  '/sanctuary/$roomSlug/settings': typeof SanctuaryRoomSlugSettingsRoute
+  '/sanctuary/$roomSlug': typeof SanctuaryRoomSlugIndexRoute
+  '/sanctuary/$roomSlug/chapters/$chapterSlug': typeof SanctuaryRoomSlugChaptersChapterSlugRoute
+  '/sanctuary/$roomSlug/chapters': typeof SanctuaryRoomSlugChaptersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -304,9 +378,11 @@ export interface FileRoutesById {
   '/bookmarks': typeof BookmarksRoute
   '/chapters': typeof ChaptersRouteWithChildren
   '/chat': typeof ChatRouteWithChildren
+  '/explore': typeof ExploreRoute
   '/mcp': typeof McpRoute
   '/profile': typeof ProfileRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/super-admin': typeof SuperAdminRoute
   '/users': typeof UsersRoute
   '/watcher': typeof WatcherRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
@@ -317,6 +393,7 @@ export interface FileRoutesById {
   '/chapters/$slug': typeof ChaptersSlugRoute
   '/characters/chat': typeof CharactersChatRoute
   '/chat/$slug': typeof ChatSlugRoute
+  '/sanctuary/$roomSlug': typeof SanctuaryRoomSlugRouteWithChildren
   '/u/$username': typeof UUsernameRoute
   '/admin/': typeof AdminIndexRoute
   '/chapters/': typeof ChaptersIndexRoute
@@ -333,6 +410,12 @@ export interface FileRoutesById {
   '/api/public/translate': typeof ApiPublicTranslateRoute
   '/api/watcher/chat': typeof ApiWatcherChatRoute
   '/api/watcher/tts': typeof ApiWatcherTtsRoute
+  '/sanctuary/$roomSlug/admin': typeof SanctuaryRoomSlugAdminRoute
+  '/sanctuary/$roomSlug/keeper': typeof SanctuaryRoomSlugKeeperRoute
+  '/sanctuary/$roomSlug/settings': typeof SanctuaryRoomSlugSettingsRoute
+  '/sanctuary/$roomSlug/': typeof SanctuaryRoomSlugIndexRoute
+  '/sanctuary/$roomSlug/chapters/$chapterSlug': typeof SanctuaryRoomSlugChaptersChapterSlugRoute
+  '/sanctuary/$roomSlug/chapters/': typeof SanctuaryRoomSlugChaptersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -343,9 +426,11 @@ export interface FileRouteTypes {
     | '/bookmarks'
     | '/chapters'
     | '/chat'
+    | '/explore'
     | '/mcp'
     | '/profile'
     | '/sitemap.xml'
+    | '/super-admin'
     | '/users'
     | '/watcher'
     | '/.mcp/list-tools'
@@ -356,6 +441,7 @@ export interface FileRouteTypes {
     | '/chapters/$slug'
     | '/characters/chat'
     | '/chat/$slug'
+    | '/sanctuary/$roomSlug'
     | '/u/$username'
     | '/admin/'
     | '/chapters/'
@@ -372,15 +458,23 @@ export interface FileRouteTypes {
     | '/api/public/translate'
     | '/api/watcher/chat'
     | '/api/watcher/tts'
+    | '/sanctuary/$roomSlug/admin'
+    | '/sanctuary/$roomSlug/keeper'
+    | '/sanctuary/$roomSlug/settings'
+    | '/sanctuary/$roomSlug/'
+    | '/sanctuary/$roomSlug/chapters/$chapterSlug'
+    | '/sanctuary/$roomSlug/chapters/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
     | '/bookmarks'
     | '/chat'
+    | '/explore'
     | '/mcp'
     | '/profile'
     | '/sitemap.xml'
+    | '/super-admin'
     | '/users'
     | '/watcher'
     | '/.mcp/list-tools'
@@ -407,6 +501,12 @@ export interface FileRouteTypes {
     | '/api/public/translate'
     | '/api/watcher/chat'
     | '/api/watcher/tts'
+    | '/sanctuary/$roomSlug/admin'
+    | '/sanctuary/$roomSlug/keeper'
+    | '/sanctuary/$roomSlug/settings'
+    | '/sanctuary/$roomSlug'
+    | '/sanctuary/$roomSlug/chapters/$chapterSlug'
+    | '/sanctuary/$roomSlug/chapters'
   id:
     | '__root__'
     | '/'
@@ -415,9 +515,11 @@ export interface FileRouteTypes {
     | '/bookmarks'
     | '/chapters'
     | '/chat'
+    | '/explore'
     | '/mcp'
     | '/profile'
     | '/sitemap.xml'
+    | '/super-admin'
     | '/users'
     | '/watcher'
     | '/.mcp/list-tools'
@@ -428,6 +530,7 @@ export interface FileRouteTypes {
     | '/chapters/$slug'
     | '/characters/chat'
     | '/chat/$slug'
+    | '/sanctuary/$roomSlug'
     | '/u/$username'
     | '/admin/'
     | '/chapters/'
@@ -444,6 +547,12 @@ export interface FileRouteTypes {
     | '/api/public/translate'
     | '/api/watcher/chat'
     | '/api/watcher/tts'
+    | '/sanctuary/$roomSlug/admin'
+    | '/sanctuary/$roomSlug/keeper'
+    | '/sanctuary/$roomSlug/settings'
+    | '/sanctuary/$roomSlug/'
+    | '/sanctuary/$roomSlug/chapters/$chapterSlug'
+    | '/sanctuary/$roomSlug/chapters/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -453,14 +562,17 @@ export interface RootRouteChildren {
   BookmarksRoute: typeof BookmarksRoute
   ChaptersRoute: typeof ChaptersRouteWithChildren
   ChatRoute: typeof ChatRouteWithChildren
+  ExploreRoute: typeof ExploreRoute
   McpRoute: typeof McpRoute
   ProfileRoute: typeof ProfileRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  SuperAdminRoute: typeof SuperAdminRoute
   UsersRoute: typeof UsersRoute
   WatcherRoute: typeof WatcherRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   CharactersChatRoute: typeof CharactersChatRoute
+  SanctuaryRoomSlugRoute: typeof SanctuaryRoomSlugRouteWithChildren
   UUsernameRoute: typeof UUsernameRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -521,6 +633,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/explore': {
+      id: '/explore'
+      path: '/explore'
+      fullPath: '/explore'
+      preLoaderRoute: typeof ExploreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mcp': {
       id: '/mcp'
       path: '/mcp'
@@ -540,6 +659,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/super-admin': {
+      id: '/super-admin'
+      path: '/super-admin'
+      fullPath: '/super-admin'
+      preLoaderRoute: typeof SuperAdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/users': {
@@ -625,6 +751,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/chat/$slug'
       preLoaderRoute: typeof ChatSlugRouteImport
       parentRoute: typeof ChatRoute
+    }
+    '/sanctuary/$roomSlug': {
+      id: '/sanctuary/$roomSlug'
+      path: '/sanctuary/$roomSlug'
+      fullPath: '/sanctuary/$roomSlug'
+      preLoaderRoute: typeof SanctuaryRoomSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/u/$username': {
       id: '/u/$username'
@@ -724,6 +857,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWatcherTtsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sanctuary/$roomSlug/': {
+      id: '/sanctuary/$roomSlug/'
+      path: '/'
+      fullPath: '/sanctuary/$roomSlug/'
+      preLoaderRoute: typeof SanctuaryRoomSlugIndexRouteImport
+      parentRoute: typeof SanctuaryRoomSlugRoute
+    }
+    '/sanctuary/$roomSlug/admin': {
+      id: '/sanctuary/$roomSlug/admin'
+      path: '/admin'
+      fullPath: '/sanctuary/$roomSlug/admin'
+      preLoaderRoute: typeof SanctuaryRoomSlugAdminRouteImport
+      parentRoute: typeof SanctuaryRoomSlugRoute
+    }
+    '/sanctuary/$roomSlug/keeper': {
+      id: '/sanctuary/$roomSlug/keeper'
+      path: '/keeper'
+      fullPath: '/sanctuary/$roomSlug/keeper'
+      preLoaderRoute: typeof SanctuaryRoomSlugKeeperRouteImport
+      parentRoute: typeof SanctuaryRoomSlugRoute
+    }
+    '/sanctuary/$roomSlug/settings': {
+      id: '/sanctuary/$roomSlug/settings'
+      path: '/settings'
+      fullPath: '/sanctuary/$roomSlug/settings'
+      preLoaderRoute: typeof SanctuaryRoomSlugSettingsRouteImport
+      parentRoute: typeof SanctuaryRoomSlugRoute
+    }
+    '/sanctuary/$roomSlug/chapters/': {
+      id: '/sanctuary/$roomSlug/chapters/'
+      path: '/chapters'
+      fullPath: '/sanctuary/$roomSlug/chapters/'
+      preLoaderRoute: typeof SanctuaryRoomSlugChaptersIndexRouteImport
+      parentRoute: typeof SanctuaryRoomSlugRoute
+    }
+    '/sanctuary/$roomSlug/chapters/$chapterSlug': {
+      id: '/sanctuary/$roomSlug/chapters/$chapterSlug'
+      path: '/chapters/$chapterSlug'
+      fullPath: '/sanctuary/$roomSlug/chapters/$chapterSlug'
+      preLoaderRoute: typeof SanctuaryRoomSlugChaptersChapterSlugRouteImport
+      parentRoute: typeof SanctuaryRoomSlugRoute
+    }
   }
 }
 
@@ -767,6 +942,28 @@ const ChatRouteChildren: ChatRouteChildren = {
 
 const ChatRouteWithChildren = ChatRoute._addFileChildren(ChatRouteChildren)
 
+interface SanctuaryRoomSlugRouteChildren {
+  SanctuaryRoomSlugAdminRoute: typeof SanctuaryRoomSlugAdminRoute
+  SanctuaryRoomSlugKeeperRoute: typeof SanctuaryRoomSlugKeeperRoute
+  SanctuaryRoomSlugSettingsRoute: typeof SanctuaryRoomSlugSettingsRoute
+  SanctuaryRoomSlugIndexRoute: typeof SanctuaryRoomSlugIndexRoute
+  SanctuaryRoomSlugChaptersChapterSlugRoute: typeof SanctuaryRoomSlugChaptersChapterSlugRoute
+  SanctuaryRoomSlugChaptersIndexRoute: typeof SanctuaryRoomSlugChaptersIndexRoute
+}
+
+const SanctuaryRoomSlugRouteChildren: SanctuaryRoomSlugRouteChildren = {
+  SanctuaryRoomSlugAdminRoute: SanctuaryRoomSlugAdminRoute,
+  SanctuaryRoomSlugKeeperRoute: SanctuaryRoomSlugKeeperRoute,
+  SanctuaryRoomSlugSettingsRoute: SanctuaryRoomSlugSettingsRoute,
+  SanctuaryRoomSlugIndexRoute: SanctuaryRoomSlugIndexRoute,
+  SanctuaryRoomSlugChaptersChapterSlugRoute:
+    SanctuaryRoomSlugChaptersChapterSlugRoute,
+  SanctuaryRoomSlugChaptersIndexRoute: SanctuaryRoomSlugChaptersIndexRoute,
+}
+
+const SanctuaryRoomSlugRouteWithChildren =
+  SanctuaryRoomSlugRoute._addFileChildren(SanctuaryRoomSlugRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
@@ -774,15 +971,18 @@ const rootRouteChildren: RootRouteChildren = {
   BookmarksRoute: BookmarksRoute,
   ChaptersRoute: ChaptersRouteWithChildren,
   ChatRoute: ChatRouteWithChildren,
+  ExploreRoute: ExploreRoute,
   McpRoute: McpRoute,
   ProfileRoute: ProfileRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  SuperAdminRoute: SuperAdminRoute,
   UsersRoute: UsersRoute,
   WatcherRoute: WatcherRoute,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   CharactersChatRoute: CharactersChatRoute,
+  SanctuaryRoomSlugRoute: SanctuaryRoomSlugRouteWithChildren,
   UUsernameRoute: UUsernameRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
