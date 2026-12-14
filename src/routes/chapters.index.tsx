@@ -29,16 +29,22 @@ function ChaptersPage() {
     queryKey: ["chapter-ratings", "all"],
     queryFn: async () => {
       const obj = await fetchRatings();
-      return new Map(Object.entries(obj).map(([key, value]) => [key, value as { sum: number; count: number }]));
+      return new Map(
+        Object.entries(obj).map(([key, value]) => [key, value as { sum: number; count: number }]),
+      );
     },
   });
 
   return (
     <div className="container mx-auto max-w-4xl px-4 py-16">
       <header className="mb-16 text-center">
-        <p className="mb-3 font-sans text-xs uppercase tracking-[0.3em] text-primary">The Archive</p>
+        <p className="mb-3 font-sans text-xs uppercase tracking-[0.3em] text-primary">
+          The Archive
+        </p>
         <h1 className="mb-4 font-display text-5xl text-glow md:text-6xl">Chapters</h1>
-        <p className="font-body italic text-muted-foreground">Read at your own pace. The veil keeps your place.</p>
+        <p className="font-body italic text-muted-foreground">
+          Read at your own pace. The veil keeps your place.
+        </p>
       </header>
 
       {isLoading && <p className="text-center text-muted-foreground">Drawing back the curtains…</p>}
@@ -62,15 +68,36 @@ function ChaptersPage() {
               <div className="flex items-baseline justify-between gap-4">
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex items-baseline gap-3">
-                    <span className="font-sans text-xs uppercase tracking-[0.3em] text-primary">Ch. {chapter.number}</span>
-                    {chapter.published_at && <span className="font-sans text-xs text-muted-foreground/60">{format(new Date(chapter.published_at), "MMM d, yyyy")}</span>}
+                    <span className="font-sans text-xs uppercase tracking-[0.3em] text-primary">
+                      Ch. {chapter.number}
+                    </span>
+                    {chapter.published_at && (
+                      <span className="font-sans text-xs text-muted-foreground/60">
+                        {format(new Date(chapter.published_at), "MMM d, yyyy")}
+                      </span>
+                    )}
                   </div>
-                  <h2 className="font-display text-2xl transition-colors group-hover:text-primary">{chapter.title}</h2>
-                  {chapter.summary && <p className="mt-2 line-clamp-2 font-body italic text-muted-foreground">{chapter.summary}</p>}
+                  <h2 className="font-display text-2xl transition-colors group-hover:text-primary">
+                    {chapter.title}
+                  </h2>
+                  {chapter.summary && (
+                    <p className="mt-2 line-clamp-2 font-body italic text-muted-foreground">
+                      {chapter.summary}
+                    </p>
+                  )}
                 </div>
                 <div className="flex min-w-[72px] shrink-0 flex-col items-end">
-                  <div className="flex items-center gap-1 text-primary"><Star className="h-4 w-4 fill-current" /><span className="font-sans text-sm">{aggregate ? average.toFixed(1) : "—"}</span></div>
-                  <span className="mt-0.5 font-sans text-[10px] uppercase tracking-widest text-muted-foreground/70">{aggregate ? `${aggregate.count} rating${aggregate.count === 1 ? "" : "s"}` : "no ratings"}</span>
+                  <div className="flex items-center gap-1 text-primary">
+                    <Star className="h-4 w-4 fill-current" />
+                    <span className="font-sans text-sm">
+                      {aggregate ? average.toFixed(1) : "—"}
+                    </span>
+                  </div>
+                  <span className="mt-0.5 font-sans text-[10px] uppercase tracking-widest text-muted-foreground/70">
+                    {aggregate
+                      ? `${aggregate.count} rating${aggregate.count === 1 ? "" : "s"}`
+                      : "no ratings"}
+                  </span>
                 </div>
               </div>
             </Link>

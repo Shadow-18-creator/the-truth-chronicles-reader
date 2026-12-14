@@ -100,7 +100,12 @@
   --gold-foreground: oklch(0.12 0.04 265);
   --mist: oklch(0.55 0.12 260);
 
-  --gradient-void: radial-gradient(ellipse at top, oklch(0.22 0.08 265) 0%, oklch(0.08 0.03 265) 60%, oklch(0.05 0.02 265) 100%);
+  --gradient-void: radial-gradient(
+    ellipse at top,
+    oklch(0.22 0.08 265) 0%,
+    oklch(0.08 0.03 265) 60%,
+    oklch(0.05 0.02 265) 100%
+  );
   --gradient-gold: linear-gradient(135deg, oklch(0.82 0.16 82), oklch(0.65 0.13 60));
   --shadow-arcane: 0 20px 60px -20px oklch(0.78 0.14 80 / 25%), 0 0 0 1px oklch(0.78 0.14 80 / 10%);
   --shadow-deep: 0 30px 80px -20px oklch(0 0 0 / 60%);
@@ -112,35 +117,18 @@
     border-color: var(--color-border);
   }
 
-  html,
-  body {
-    overflow-x: hidden;
-  }
-
   body {
     background: var(--gradient-void);
+    background-attachment: fixed;
     color: var(--color-foreground);
     font-family: var(--font-body);
     font-feature-settings: "liga", "kern";
-    -webkit-tap-highlight-color: transparent;
   }
 
-  @media (min-width: 768px) {
-    body {
-      background-attachment: fixed;
-    }
-  }
-
-  /* Prevent iOS Safari auto-zoom when focusing inputs/textareas/selects under 16px */
-  @media (max-width: 767px) {
-    input,
-    textarea,
-    select {
-      font-size: 16px !important;
-    }
-  }
-
-  h1, h2, h3, h4 {
+  h1,
+  h2,
+  h3,
+  h4 {
     font-family: var(--font-display);
     letter-spacing: 0.02em;
   }
@@ -152,25 +140,59 @@
 }
 
 @layer utilities {
-  .font-display { font-family: var(--font-display); }
-  .font-body { font-family: var(--font-body); }
-  .font-sans { font-family: var(--font-sans); }
-  .bg-void { background: var(--gradient-void); }
-  .bg-gold-gradient { background: var(--gradient-gold); }
-  .shadow-arcane { box-shadow: var(--shadow-arcane); }
-  .shadow-deep { box-shadow: var(--shadow-deep); }
-  .glow-gold { box-shadow: var(--glow-gold); }
-  .text-glow { text-shadow: 0 0 30px oklch(0.82 0.16 82 / 40%); }
+  .font-display {
+    font-family: var(--font-display);
+  }
+  .font-body {
+    font-family: var(--font-body);
+  }
+  .font-sans {
+    font-family: var(--font-sans);
+  }
+  .bg-void {
+    background: var(--gradient-void);
+  }
+  .bg-gold-gradient {
+    background: var(--gradient-gold);
+  }
+  .shadow-arcane {
+    box-shadow: var(--shadow-arcane);
+  }
+  .shadow-deep {
+    box-shadow: var(--shadow-deep);
+  }
+  .glow-gold {
+    box-shadow: var(--glow-gold);
+  }
+  .text-glow {
+    text-shadow: 0 0 30px oklch(0.82 0.16 82 / 40%);
+  }
 
   @keyframes drift {
-    0%, 100% { transform: translateY(0) rotate(0deg); opacity: 0.4; }
-    50% { transform: translateY(-20px) rotate(2deg); opacity: 0.8; }
+    0%,
+    100% {
+      transform: translateY(0) rotate(0deg);
+      opacity: 0.4;
+    }
+    50% {
+      transform: translateY(-20px) rotate(2deg);
+      opacity: 0.8;
+    }
   }
-  .animate-drift { animation: drift 8s ease-in-out infinite; }
+  .animate-drift {
+    animation: drift 8s ease-in-out infinite;
+  }
 
   @keyframes shimmer {
-    0%, 100% { opacity: 0.6; }
-    50% { opacity: 1; }
+    0%,
+    100% {
+      opacity: 0.6;
+    }
+    50% {
+      opacity: 1;
+    }
   }
-  .animate-shimmer { animation: shimmer 3s ease-in-out infinite; }
+  .animate-shimmer {
+    animation: shimmer 3s ease-in-out infinite;
+  }
 }

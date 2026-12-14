@@ -8,7 +8,6 @@ const RATE_LIMIT = { limit: 10, windowMinutes: 1 };
 type Body = {
   text?: string;
   voiceId?: string;
-  elevenLabsKey?: string;
 };
 
 export const Route = createFileRoute("/api/watcher/tts")({
@@ -17,12 +16,14 @@ export const Route = createFileRoute("/api/watcher/tts")({
       POST: async ({ request }) => {
         try {
           const authHeader = request.headers.get("authorization");
-          if (!authHeader?.startsWith("Bearer ")) return new Response("Sign in to hear the Watcher's voice.", { status: 401 });
+          if (!authHeader?.startsWith("Bearer "))
+            return new Response("Sign in to hear the Watcher's voice.", { status: 401 });
 
           const token = authHeader.slice("Bearer ".length).trim();
           const url = process.env.SUPABASE_URL;
           const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY;
-          if (!token || !url || !publishableKey) return new Response("Sign in to hear the Watcher's voice.", { status: 401 });
+          if (!token || !url || !publishableKey)
+            return new Response("Sign in to hear the Watcher's voice.", { status: 401 });
 
           const authClient = createClient<Database>(url, publishableKey, {
             global: { headers: { Authorization: `Bearer ${token}` } },
@@ -30,20 +31,34 @@ export const Route = createFileRoute("/api/watcher/tts")({
           });
           const { data: userData, error: userError } = await authClient.auth.getUser(token);
           const userId = userData?.user?.id;
-          if (userError || typeof userId !== "string" || !userId) return new Response("Sign in to hear the Watcher's voice.", { status: 401 });
+          if (userError || typeof userId !== "string" || !userId)
+            return new Response("Sign in to hear the Watcher's voice.", { status: 401 });
 
           const body = (await request.json()) as Body;
-          const { text, voiceId, elevenLabsKey } = body;
-          if (typeof text !== "string" || !text.trim() || typeof voiceId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(voiceId)) {
+          const { text, voiceId } = body;
+          if (
+            typeof text !== "string" ||
+            !text.trim() ||
+            typeof voiceId !== "string" ||
+            !/^[A-Za-z0-9_-]{1,128}$/.test(voiceId)
+          ) {
             return new Response("A valid text and voice are required.", { status: 400 });
           }
 
-          const rate = await checkRateLimit(userId, "watcher_tts", RATE_LIMIT.limit, RATE_LIMIT.windowMinutes);
+          const rate = await checkRateLimit(
+            userId,
+            "watcher_tts",
+            RATE_LIMIT.limit,
+            RATE_LIMIT.windowMinutes,
+          );
           if (!rate.allowed) {
-            return new Response("The Watcher's voice is tired — too many spoken words too quickly.", { status: 429 });
+            return new Response(
+              "The Watcher's voice is tired — too many spoken words too quickly.",
+              { status: 429 },
+            );
           }
 
-          const key = elevenLabsKey || process.env.ELEVENLABS_API_KEY;
+          const key = process.env.ELEVENLABS_API_KEY;
           if (!key) return new Response("ElevenLabs not connected", { status: 500 });
 
           const trimmed = text.trim().slice(0, 2500);
@@ -56,7 +71,12 @@ export const Route = createFileRoute("/api/watcher/tts")({
               body: JSON.stringify({
                 text: trimmed,
                 model_id: "eleven_turbo_v2_5",
-                voice_settings: { stability: 0.5, similarity_boost: 0.75, style: 0.4, use_speaker_boost: true },
+                voice_settings: {
+                  stability: 0.5,
+                  similarity_boost: 0.75,
+                  style: 0.4,
+                  use_speaker_boost: true,
+                },
               }),
             },
           );
@@ -64,8 +84,14 @@ export const Route = createFileRoute("/api/watcher/tts")({
           if (!res.ok) {
             const err = await res.text();
             console.error("ElevenLabs error", res.status, err);
-            if (res.status === 401) return new Response("Your ElevenLabs key was rejected — check it and try again.", { status: 402 });
-            if (res.status === 429) return new Response("ElevenLabs rate limit hit — slow down or switch keys.", { status: 429 });
+            if (res.status === 401)
+              return new Response("Your ElevenLabs key was rejected — check it and try again.", {
+                status: 402,
+              });
+            if (res.status === 429)
+              return new Response("ElevenLabs rate limit hit — slow down or switch keys.", {
+                status: 429,
+              });
             return new Response(err || "TTS failed", { status: res.status });
           }
 

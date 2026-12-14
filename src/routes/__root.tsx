@@ -13,7 +13,6 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/lib/auth-context";
 import { SiteHeader } from "@/components/SiteHeader";
-import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
@@ -82,16 +81,36 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "The Boy Who Saw The Truth — Read the Novel" },
-      { name: "description", content: "dark fantasy webnovel, psychological trauma, geopolitical thriller, mythology meets cyberpunk, action novel, reader community interaction enabled" },
+      {
+        name: "description",
+        content:
+          "dark fantasy webnovel, psychological trauma, geopolitical thriller, mythology meets cyberpunk, action novel, reader community interaction enabled",
+      },
       { property: "og:title", content: "The Boy Who Saw The Truth — Read the Novel" },
-      { property: "og:description", content: "dark fantasy webnovel, psychological trauma, geopolitical thriller, mythology meets cyberpunk, action novel, reader community interaction enabled" },
+      {
+        property: "og:description",
+        content:
+          "dark fantasy webnovel, psychological trauma, geopolitical thriller, mythology meets cyberpunk, action novel, reader community interaction enabled",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@Lovable" },
       { name: "twitter:title", content: "The Boy Who Saw The Truth — Read the Novel" },
-      { name: "twitter:description", content: "dark fantasy webnovel, psychological trauma, geopolitical thriller, mythology meets cyberpunk, action novel, reader community interaction enabled" },
-      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/bb880745-5c55-4687-a78e-0c8b838fc11f" },
-      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/bb880745-5c55-4687-a78e-0c8b838fc11f" },
+      {
+        name: "twitter:description",
+        content:
+          "dark fantasy webnovel, psychological trauma, geopolitical thriller, mythology meets cyberpunk, action novel, reader community interaction enabled",
+      },
+      {
+        property: "og:image",
+        content:
+          "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/bb880745-5c55-4687-a78e-0c8b838fc11f",
+      },
+      {
+        name: "twitter:image",
+        content:
+          "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/bb880745-5c55-4687-a78e-0c8b838fc11f",
+      },
       { name: "google-site-verification", content: "GavuwTEKvbnnGe4TD91DRRWXCy-nGN1UvAsnsAVFCJQ" },
     ],
     links: [
@@ -153,17 +172,18 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <div className="min-h-screen flex flex-col pb-16 md:pb-0">
+        <div className="min-h-screen flex flex-col">
           <SiteHeader />
           <main className="flex-1">
             <Outlet />
           </main>
           <footer className="border-t border-border/40 py-8 text-center text-sm text-muted-foreground">
-            <p className="font-display tracking-widest text-xs uppercase">The Boy Who Saw The Truth</p>
+            <p className="font-display tracking-widest text-xs uppercase">
+              The Boy Who Saw The Truth
+            </p>
             <p className="mt-2">Tread softly — the veil is thin.</p>
           </footer>
         </div>
-        <MobileBottomNav />
         <Toaster />
       </AuthProvider>
     </QueryClientProvider>

@@ -8,7 +8,12 @@ export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
       GET: async () => {
-        const entries: { path: string; lastmod?: string; changefreq?: string; priority?: string }[] = [
+        const entries: {
+          path: string;
+          lastmod?: string;
+          changefreq?: string;
+          priority?: string;
+        }[] = [
           { path: "/", changefreq: "weekly", priority: "1.0" },
           { path: "/chapters", changefreq: "weekly", priority: "0.9" },
         ];

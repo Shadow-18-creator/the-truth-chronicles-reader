@@ -6,7 +6,8 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
-import { loadEnv } from "vite";
+import path from "node:path";
+import { loadEnv, type Plugin } from "vite";
 
 const env = loadEnv("development", process.cwd(), "");
 const publicKey = env.SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
@@ -21,6 +22,17 @@ const supabaseDefines = {
   "process.env.SUPABASE_URL": JSON.stringify(supabaseUrl),
 };
 
+const baseMcpPlugin = mcpPlugin() as Plugin;
+const windowsSafeMcpPlugin: Plugin = {
+  ...baseMcpPlugin,
+  configResolved(config) {
+    const hook = baseMcpPlugin.configResolved;
+    if (typeof hook === "function") {
+      return hook.call(this, { ...config, root: path.resolve(config.root) });
+    }
+  },
+};
+
 export default defineConfig({
   envDefine: false,
   tanstackStart: {
@@ -30,6 +42,6 @@ export default defineConfig({
   },
   vite: {
     define: supabaseDefines,
-    plugins: [mcpPlugin()],
+    plugins: [windowsSafeMcpPlugin],
   },
 });

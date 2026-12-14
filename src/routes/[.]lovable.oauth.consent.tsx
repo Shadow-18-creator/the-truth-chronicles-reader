@@ -82,9 +82,17 @@ function Consent() {
     const { data, error: err } = approve
       ? await api.approveAuthorization(authorization_id)
       : await api.denyAuthorization(authorization_id);
-    if (err) { setBusy(false); setError(err.message); return; }
+    if (err) {
+      setBusy(false);
+      setError(err.message);
+      return;
+    }
     const target = data?.redirect_url ?? data?.redirect_to;
-    if (!target) { setBusy(false); setError("No redirect returned by the authorization server."); return; }
+    if (!target) {
+      setBusy(false);
+      setError("No redirect returned by the authorization server.");
+      return;
+    }
     window.location.href = target;
   }
 
@@ -95,18 +103,26 @@ function Consent() {
     <main className="container mx-auto max-w-md py-16">
       <div className="rounded-xl border border-border/40 bg-card/60 backdrop-blur p-8 shadow-arcane text-center">
         <Eye className="h-10 w-10 text-primary mx-auto mb-4 glow-gold" />
-        <h1 className="font-display text-3xl text-glow">
-          Connect {clientName}
-        </h1>
+        <h1 className="font-display text-3xl text-glow">Connect {clientName}</h1>
         <p className="mt-3 text-muted-foreground font-body">
-          {clientName} is asking to use <span className="text-foreground">The Boy Who Saw The Truth</span> as you.
+          {clientName} is asking to use{" "}
+          <span className="text-foreground">The Boy Who Saw The Truth</span> as you.
         </p>
         <p className="mt-2 text-sm text-muted-foreground font-body">
-          It will be able to call this app's tools while you're signed in. This does not bypass this app's permissions.
+          It will be able to call this app's tools while you're signed in. This does not bypass this
+          app's permissions.
         </p>
-        {error && <p role="alert" className="mt-4 text-destructive text-sm">{error}</p>}
+        {error && (
+          <p role="alert" className="mt-4 text-destructive text-sm">
+            {error}
+          </p>
+        )}
         <div className="mt-8 flex flex-col gap-3">
-          <Button disabled={busy} onClick={() => decide(true)} className="w-full bg-gold-gradient text-gold-foreground glow-gold">
+          <Button
+            disabled={busy}
+            onClick={() => decide(true)}
+            className="w-full bg-gold-gradient text-gold-foreground glow-gold"
+          >
             Approve
           </Button>
           <Button disabled={busy} onClick={() => decide(false)} variant="ghost" className="w-full">

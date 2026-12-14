@@ -1,0 +1,211 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { RoomIntegrationConfig } from "@/lib/room-integrations.server";
+
+const roomSlugSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+
+const saveIntegrationSchema = z
+  .object({
+    roomSlug: roomSlugSchema,
+    supabaseUrl: z.string().trim().max(300).optional(),
+    supabasePublishableKey: z.string().trim().max(4096).optional(),
+    supabaseServiceRoleKey: z.string().trim().max(4096).optional(),
+    aiProvider: z.enum(["openai", "gemini"]),
+    aiApiKey: z.string().trim().max(4096).optional(),
+    elevenLabsApiKey: z.string().trim().max(4096).optional(),
+    elevenLabsVoiceId: z.string().trim().max(200).optional(),
+  })
+  .strict();
+
+export const getRoomIntegrationStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { roomSlug: string }) => ({
+    roomSlug: roomSlugSchema.parse(input.roomSlug),
+  }))
+  .handler(async ({ data, context }) => {
+    const { data: room, error: roomError } = await context.supabase
+      .from("rooms")
+      .select("id, author_id")
+      .eq("slug", data.roomSlug)
+      .maybeSingle();
+    if (roomError) throw new Error(roomError.message);
+    if (!room || room.author_id !== context.userId)
+      throw new Error("Only this room's author can manage integrations.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: record, error } = await supabaseAdmin
+      .from("room_integrations")
+      .select("config_ciphertext, config_nonce")
+      .eq("room_id", room.id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!record) {
+      return {
+        connected: false,
+        aiConfigured: false,
+        voiceConfigured: false,
+        aiProvider: "openai" as const,
+      };
+    }
+
+    const { decryptRoomIntegration } = await import("@/lib/room-integrations.server");
+    const config = await decryptRoomIntegration(record.config_ciphertext, record.config_nonce);
+    return {
+      connected: true,
+      aiConfigured: Boolean(config.ai?.apiKey),
+      voiceConfigured: Boolean(config.voice?.apiKey && config.voice.voiceId),
+      aiProvider: config.ai?.provider ?? "openai",
+    };
+  });
+
+export const saveRoomIntegration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => saveIntegrationSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: room, error: roomError } = await context.supabase
+      .from("rooms")
+      .select("id, author_id")
+      .eq("slug", data.roomSlug)
+      .maybeSingle();
+    if (roomError) throw new Error(roomError.message);
+    if (!room || room.author_id !== context.userId)
+      throw new Error("Only this room's author can manage integrations.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: existingRecord, error: existingError } = await supabaseAdmin
+      .from("room_integrations")
+      .select("config_ciphertext, config_nonce")
+      .eq("room_id", room.id)
+      .maybeSingle();
+    if (existingError) throw new Error(existingError.message);
+    const { decryptRoomIntegration, createRoomSupabaseClient, encryptRoomIntegration } =
+      await import("@/lib/room-integrations.server");
+    const previous = existingRecord
+      ? await decryptRoomIntegration(existingRecord.config_ciphertext, existingRecord.config_nonce)
+      : null;
+
+    const resolvedUrl = data.supabaseUrl || previous?.supabase.url;
+    const resolvedPublishableKey = data.supabasePublishableKey || previous?.supabase.publishableKey;
+    const resolvedServiceRoleKey = data.supabaseServiceRoleKey || previous?.supabase.serviceRoleKey;
+    if (!resolvedUrl || !resolvedPublishableKey || !resolvedServiceRoleKey) {
+      throw new Error(
+        "Provide the Supabase project URL, publishable key, and service role key to connect this room.",
+      );
+    }
+    if (
+      previous &&
+      data.supabaseUrl &&
+      data.supabaseUrl !== previous.supabase.url &&
+      (!data.supabasePublishableKey || !data.supabaseServiceRoleKey)
+    ) {
+      throw new Error("When changing Supabase projects, provide both keys for the new project.");
+    }
+    const voiceApiKey = data.elevenLabsApiKey || previous?.voice?.apiKey;
+    const voiceId = data.elevenLabsVoiceId || previous?.voice?.voiceId;
+    if ((data.elevenLabsApiKey || data.elevenLabsVoiceId) && (!voiceApiKey || !voiceId)) {
+      throw new Error("Provide both the ElevenLabs API key and voice ID.");
+    }
+    if (previous?.ai?.apiKey && previous.ai.provider !== data.aiProvider && !data.aiApiKey) {
+      throw new Error("Provide an API key when changing AI providers.");
+    }
+
+    const supabaseUrl = new URL(resolvedUrl);
+    if (supabaseUrl.protocol !== "https:" || !supabaseUrl.hostname.endsWith(".supabase.co")) {
+      throw new Error("Use an HTTPS Supabase project URL ending in .supabase.co.");
+    }
+    if (
+      resolvedPublishableKey.startsWith("sb_secret_") ||
+      resolvedPublishableKey === resolvedServiceRoleKey
+    ) {
+      throw new Error("Use the project's publishable/anon key in the publishable key field.");
+    }
+    if (resolvedServiceRoleKey.startsWith("sb_publishable_")) {
+      throw new Error("The room database service key is not a publishable key.");
+    }
+
+    const config: RoomIntegrationConfig = {
+      supabase: {
+        url: supabaseUrl.origin,
+        publishableKey: resolvedPublishableKey,
+        serviceRoleKey: resolvedServiceRoleKey,
+      },
+      ai: data.aiApiKey
+        ? { provider: data.aiProvider, apiKey: data.aiApiKey }
+        : previous?.ai?.apiKey
+          ? { provider: data.aiProvider, apiKey: previous.ai.apiKey }
+          : { provider: data.aiProvider },
+      ...(voiceApiKey && voiceId
+        ? { voice: { provider: "elevenlabs" as const, apiKey: voiceApiKey, voiceId } }
+        : previous?.voice
+          ? { voice: previous.voice }
+          : {}),
+    };
+    if (!config.ai?.apiKey) {
+      throw new Error("Provide an AI provider key before publishing this sanctuary.");
+    }
+
+    const roomClient = await createRoomSupabaseClient(config.supabase);
+    const { error: connectionError } = await roomClient.from("chapters").select("id").limit(1);
+    if (connectionError) {
+      console.error("Room Supabase connection check failed", connectionError.message);
+      throw new Error(
+        "Could not verify the room database. Check its URL, service key, and chapters table.",
+      );
+    }
+
+    const encrypted = await encryptRoomIntegration(config);
+    const { error } = await supabaseAdmin.from("room_integrations").upsert({
+      room_id: room.id,
+      config_ciphertext: encrypted.ciphertext,
+      config_nonce: encrypted.nonce,
+      key_version: 1,
+    });
+    if (error) throw new Error(`Could not save room integrations: ${error.message}`);
+
+    const { error: publishError } = await supabaseAdmin
+      .from("rooms")
+      .update({ status: "published" })
+      .eq("id", room.id)
+      .eq("author_id", context.userId);
+    if (publishError)
+      throw new Error(
+        `Integrations saved, but the room could not be published: ${publishError.message}`,
+      );
+
+    return { connected: true };
+  });
+
+export const clearRoomIntegration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { roomSlug: string }) => ({
+    roomSlug: roomSlugSchema.parse(input.roomSlug),
+  }))
+  .handler(async ({ data, context }) => {
+    const { data: room, error: roomError } = await context.supabase
+      .from("rooms")
+      .select("id, author_id")
+      .eq("slug", data.roomSlug)
+      .maybeSingle();
+    if (roomError) throw new Error(roomError.message);
+    if (!room || room.author_id !== context.userId)
+      throw new Error("Only this room's author can manage integrations.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error: unpublishError } = await supabaseAdmin
+      .from("rooms")
+      .update({ status: "draft" })
+      .eq("id", room.id)
+      .eq("author_id", context.userId);
+    if (unpublishError)
+      throw new Error(`The room could not be unpublished: ${unpublishError.message}`);
+    const { error } = await supabaseAdmin.from("room_integrations").delete().eq("room_id", room.id);
+    if (error)
+      throw new Error(`Room unpublished, but integrations could not be cleared: ${error.message}`);
+    return { connected: false };
+  });

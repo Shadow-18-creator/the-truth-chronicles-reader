@@ -7,6 +7,7 @@ type AuthState = {
   session: Session | null;
   loading: boolean;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
   signOut: () => Promise<void>;
 };
 
@@ -15,6 +16,7 @@ const AuthCtx = createContext<AuthState>({
   session: null,
   loading: true,
   isAdmin: false,
+  isSuperAdmin: false,
   signOut: async () => {},
 });
 
@@ -23,6 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -32,15 +35,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(s);
       setUser(s?.user ?? null);
       if (s?.user) {
-        const { data } = await supabase
+        const { data: roles } = await supabase
           .from("user_roles")
           .select("role")
-          .eq("user_id", s.user.id)
-          .eq("role", "admin")
-          .maybeSingle();
-        if (mounted) setIsAdmin(!!data);
+          .eq("user_id", s.user.id);
+
+        // Existing room admin automatically is recognized as super_admin of the platform
+        const hasAdmin = roles?.some((r) => r.role === "admin" || r.role === "super_admin");
+        const hasSuperAdmin = roles?.some((r) => r.role === "super_admin" || r.role === "admin");
+
+        if (mounted) {
+          setIsAdmin(!!hasAdmin);
+          setIsSuperAdmin(!!hasSuperAdmin);
+        }
       } else {
         setIsAdmin(false);
+        setIsSuperAdmin(false);
       }
       if (mounted) setLoading(false);
     };
@@ -66,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthCtx.Provider value={{ user, session, loading, isAdmin, signOut }}>
+    <AuthCtx.Provider value={{ user, session, loading, isAdmin, isSuperAdmin, signOut }}>
       {children}
     </AuthCtx.Provider>
   );

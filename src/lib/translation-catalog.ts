@@ -21,11 +21,21 @@ export const TRANSLATION_LANGUAGES: TranslationLanguage[] = [
   { code: "de", name: "German", nativeName: "Deutsch", group: "European languages" },
   { code: "it", name: "Italian", nativeName: "Italiano", group: "European languages" },
   { code: "es", name: "Spanish", nativeName: "Español", group: "European languages" },
-  { code: "pt-BR", name: "Portuguese (Brazil)", nativeName: "Português (Brasil)", group: "European languages" },
+  {
+    code: "pt-BR",
+    name: "Portuguese (Brazil)",
+    nativeName: "Português (Brasil)",
+    group: "European languages",
+  },
   { code: "nl", name: "Dutch", nativeName: "Nederlands", group: "European languages" },
   { code: "tr", name: "Turkish", nativeName: "Türkçe", group: "European languages" },
   { code: "ru", name: "Russian", nativeName: "Русский", group: "European languages" },
-  { code: "zh-CN", name: "Mandarin Chinese", nativeName: "简体中文", group: "East Asian languages" },
+  {
+    code: "zh-CN",
+    name: "Mandarin Chinese",
+    nativeName: "简体中文",
+    group: "East Asian languages",
+  },
   { code: "ja", name: "Japanese", nativeName: "日本語", group: "East Asian languages" },
   { code: "ko", name: "Korean", nativeName: "한국어", group: "East Asian languages" },
   { code: "ar", name: "Arabic", nativeName: "العربية", group: "Other languages", dir: "rtl" },
@@ -33,8 +43,3 @@ export const TRANSLATION_LANGUAGES: TranslationLanguage[] = [
 
 export const getTranslationLanguage = (code: string) =>
   TRANSLATION_LANGUAGES.find((language) => language.code === code);
-
-/** Shared AI may generate translations for signed-in readers; cached results remain public. */
-export function canGenerateSharedTranslation(isAuthenticated: boolean, hasUsableCachedTranslation: boolean): boolean {
-  return isAuthenticated || hasUsableCachedTranslation;
-}

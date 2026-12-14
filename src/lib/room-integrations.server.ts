@@ -1,0 +1,137 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+
+export const PRIMARY_ROOM_SLUG = "the-boy-who-saw-the-truth";
+
+export type RoomIntegrationConfig = {
+  supabase: {
+    url: string;
+    publishableKey: string;
+    serviceRoleKey: string;
+  };
+  ai?: {
+    provider: "openai" | "gemini";
+    apiKey?: string;
+  };
+  voice?: {
+    provider: "elevenlabs";
+    apiKey: string;
+    voiceId: string;
+  };
+};
+
+type EncryptedConfig = {
+  ciphertext: string;
+  nonce: string;
+};
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+function decodeBase64(value: string): Uint8Array {
+  const binary = atob(value);
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+function encodeBase64(value: Uint8Array): string {
+  let binary = "";
+  for (const byte of value) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+function toArrayBuffer(value: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(value.byteLength);
+  new Uint8Array(buffer).set(value);
+  return buffer;
+}
+
+async function getEncryptionKey(): Promise<CryptoKey> {
+  const encoded = process.env.ROOM_CREDENTIALS_MASTER_KEY;
+  if (!encoded) {
+    throw new Error("Missing required server environment variable: ROOM_CREDENTIALS_MASTER_KEY");
+  }
+
+  const raw = decodeBase64(encoded);
+  if (raw.byteLength !== 32) {
+    throw new Error("ROOM_CREDENTIALS_MASTER_KEY must be a base64-encoded 32-byte key.");
+  }
+
+  return crypto.subtle.importKey("raw", toArrayBuffer(raw), "AES-GCM", false, [
+    "encrypt",
+    "decrypt",
+  ]);
+}
+
+export async function encryptRoomIntegration(
+  config: RoomIntegrationConfig,
+): Promise<EncryptedConfig> {
+  const nonce = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv: toArrayBuffer(nonce) },
+    await getEncryptionKey(),
+    toArrayBuffer(encoder.encode(JSON.stringify(config))),
+  );
+
+  return {
+    ciphertext: encodeBase64(new Uint8Array(ciphertext)),
+    nonce: encodeBase64(nonce),
+  };
+}
+
+export async function decryptRoomIntegration(
+  ciphertext: string,
+  nonce: string,
+): Promise<RoomIntegrationConfig> {
+  const plaintext = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: toArrayBuffer(decodeBase64(nonce)) },
+    await getEncryptionKey(),
+    toArrayBuffer(decodeBase64(ciphertext)),
+  );
+
+  return JSON.parse(decoder.decode(plaintext)) as RoomIntegrationConfig;
+}
+
+export async function getRoomIntegration(roomId: string): Promise<RoomIntegrationConfig | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("room_integrations")
+    .select("config_ciphertext, config_nonce")
+    .eq("room_id", roomId)
+    .maybeSingle();
+
+  if (error) throw new Error(`Could not load room integration: ${error.message}`);
+  if (!data) return null;
+  return decryptRoomIntegration(data.config_ciphertext, data.config_nonce);
+}
+
+export async function getRoomDatabase(roomId: string, roomSlug: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  if (roomSlug === PRIMARY_ROOM_SLUG) {
+    return { client: supabaseAdmin, integration: null, usesPlatformDatabase: true };
+  }
+
+  const integration = await getRoomIntegration(roomId);
+  if (!integration) throw new Error("This sanctuary has not connected its database yet.");
+  return {
+    client: await createRoomSupabaseClient(integration.supabase),
+    integration,
+    usesPlatformDatabase: false,
+  };
+}
+
+export async function createRoomSupabaseClient(
+  config: RoomIntegrationConfig["supabase"],
+): Promise<SupabaseClient<Database>> {
+  const url = new URL(config.url);
+  if (url.protocol !== "https:" || !url.hostname.endsWith(".supabase.co")) {
+    throw new Error("Room Supabase URL must use an https://<project>.supabase.co host.");
+  }
+
+  return createClient<Database>(url.origin, config.serviceRoleKey, {
+    auth: {
+      storage: undefined,
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+}

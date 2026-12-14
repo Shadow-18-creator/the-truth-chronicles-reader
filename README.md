@@ -1,66 +1,173 @@
-# The Boy Who Saw The Truth
+# The Truth Chronicles — Reader Multiverse
 
-An AI-powered storytelling ecosystem that enables readers to explore serialized novels while helping authors build, manage, and monetize story universes.
+An interactive fiction reading platform, multiverse sanctuary host, and AI-assisted author studio built with **TanStack Start**, **React 19**, **TypeScript**, **Tailwind CSS v4**, and **Supabase**.
 
-## Core Concept
+---
 
-The platform introduces two specialized AI companions:
+## Table of Contents
 
-### The Keeper (Reader AI)
-- Answers story-related questions
-- Uses only chapters already read by the user
-- Prevents spoilers through progression-aware retrieval
-- Supports summaries, explanations, and story exploration
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+- [Environment Variables](#environment-variables)
+- [Available Scripts](#available-scripts)
+- [Testing](#testing)
+- [Architecture & Security Principles](#architecture--security-principles)
 
-### The Watcher (Author AI)
-- Private author-only knowledge companion
-- Trained using lore documents, character profiles, timelines, research, URLs, and images
-- Assists with world-building, drafting, and story consistency
+---
 
-## Key Innovation
+## Overview
 
-```text
-Reader → Keeper → Published Story Context
+**The Truth Chronicles** powers both the primary story (_The Boy Who Saw The Truth_) and a multiverse of independent author sanctuaries. Readers can read chapters in 22 languages, bookmark individual passages, leave real-time whispers (comments), join community chat halls, and converse with **The Keeper**—a public, spoiler-safe story companion. Authors and admins have access to **The Scriptorium** and **The Watcher**, an authenticated AI studio backed by a RAG knowledge library, writing-craft guidance, voice narration, and isolated public-web research.
 
-Author → Watcher → Private Lore Knowledge Base
-```
+---
 
-This role-based knowledge separation allows spoiler-safe reader interactions while giving authors a dedicated AI workspace.
+## Key Features
+
+### Reader Experience
+
+- **Chapter Reader (`/chapters`, `/chapters/$slug`)**: Immersive reading view with chapter ratings, paragraph-level & chapter-level bookmarks (`/bookmarks`), and real-time comments (_Whispers_).
+- **Multilingual Translations (`/api/public/translate`)**: On-demand translation catalog (`src/lib/translation-catalog.ts`) supporting 22 languages across Indian, European, East Asian, and other language groups, including RTL layout support for Arabic (`ar`) and Urdu (`ur`).
+- **Community Chat Halls (`/chat`, `/chat/$slug`)**: Real-time Supabase-powered chat rooms with message likes, pagination, and author/admin moderation.
+- **Seeker Profiles (`/profile`, `/u/$username`)**: Custom bios, reading stats, and uploaded or AI-generated 2D seeker portraits (`/api/profile/avatar`).
+
+### Multiverse Sanctuaries
+
+- **Sanctuary Directory & Creation (`/explore`, `/create-sanctuary`)**: Discover published sanctuaries or launch a new private draft sanctuary.
+- **Per-Sanctuary Hubs (`/sanctuary/$roomSlug/*`)**: Dedicated landing page, chapter index, chapter reader, public Keeper, author admin panel, and integration settings.
+- **Encrypted Integration Vault (`src/lib/room-integrations.server.ts`)**: Per-sanctuary Supabase, AI provider, and ElevenLabs voice credentials are encrypted at rest with AES-256-GCM using `ROOM_CREDENTIALS_MASTER_KEY`.
+
+### AI Companions & MCP
+
+- **The Keeper (`/api/keeper.chat`, `/api/keeper.tts`)**: Public reader companion restricted to published chapter summaries, protected by UUID visitor validation and per-device/per-IP rate limiting (`src/lib/keeper.ts`).
+- **The Watcher (`/watcher`, `/admin/watcher`, `/admin/train-watcher`)**: Author-only studio with RAG knowledge ingestion (`src/lib/watcher-ingest.server.ts`), craft rules (`src/lib/watcher-craft.ts`), voice presets (`src/lib/watcher-voices.ts`), and TinyFish public-web research isolation (`src/lib/tinyfish.server.ts`).
+- **Model Context Protocol (`/mcp`, `/.mcp/*`)**: Exposes tools (`list-chapters`, `get-chapter`, `bookmark-chapter`, `list-bookmarks`, `post-comment`, `whoami`) under `src/lib/mcp/tools/`.
+
+---
 
 ## Tech Stack
 
-- React 19
-- TypeScript
-- Vite
-- TanStack Router
-- Lovable Cloud
-- Retrieval-Augmented Generation (RAG)
-- ElevenLabs Voice (Optional)
-- Vitest & React Testing Library
+| Layer                   | Technologies                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| **Framework & Routing** | TanStack Start, TanStack Router, TanStack Query, React 19, TypeScript          |
+| **Build & Runtime**     | Vite 7, Nitro, Node.js                                                         |
+| **Styling & UI**        | Tailwind CSS v4, Radix UI primitives, Lucide icons, Sonner                     |
+| **Backend & Data**      | Supabase (Postgres, Auth, Storage, Realtime, RLS)                              |
+| **AI & Integrations**   | `@lovable.dev/ai-gateway`, `@lovable.dev/mcp-js`, TinyFish API, ElevenLabs TTS |
+| **Quality & Testing**   | Vitest, ESLint, Prettier, TypeScript (`tsc --noEmit`)                          |
 
-## Vision
+---
 
-Transform static novels into interactive story universes where readers engage with AI-powered companions and authors manage intelligent knowledge systems around their content.
+## Project Structure
 
-
-## Install
-
-```sh
-npm install
+```text
+truth-chronicles-reader-multiverse/
+├── public/                     # Static public assets
+├── scripts/                    # Rollback helper scripts (ps1 / bat)
+├── src/
+│   ├── components/             # Shared UI and feature components (ui/, SiteHeader, SeekerAvatar, ScriptoriumWatcher)
+│   ├── hooks/                  # Custom React hooks
+│   ├── integrations/supabase/  # Supabase browser/server clients, auth middleware, generated DB types
+│   ├── lib/                    # Core domain logic, server functions, AI/RAG helpers, MCP tools
+│   └── routes/                 # File-based TanStack Router pages and API endpoints
+├── supabase/
+│   ├── config.toml             # Supabase CLI configuration
+│   ├── room-template.sql       # Minimum external schema for dedicated sanctuary projects
+│   └── migrations/             # SQL migrations & RLS policies
+├── tests/                      # Vitest test suites covering core features & security boundaries
+├── .env.example                # Environment variable template (safe to commit)
+├── .gitignore                  # Excludes .env, build artifacts, and dependencies
+├── package.json                # Dependencies and npm scripts
+├── vite.config.ts              # Vite + TanStack Start + MCP plugin configuration
+└── vitest.config.ts            # Vitest test runner configuration
 ```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- **Node.js** 20+ (tested on Node.js 22/26) and **npm**
+- A **Supabase** project (with migrations from `supabase/migrations/` applied)
+
+### Installation
+
+```bash
+# 1. Install dependencies
+npm install
+
+# 2. Create your local environment file from the template
+cp .env.example .env
+
+# 3. Fill in your Supabase and API keys inside .env
+#    Generate ROOM_CREDENTIALS_MASTER_KEY with:
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+
+# 4. Start the development server
+npm run dev
+```
+
+---
+
+## Environment Variables
+
+See [`.env.example`](./.env.example) for the full template. Never commit `.env` or expose server-only keys with a `VITE_` prefix.
+
+| Variable                        | Scope       | Description                                                   |
+| ------------------------------- | ----------- | ------------------------------------------------------------- |
+| `SUPABASE_PROJECT_ID`           | Server      | Supabase project reference ID                                 |
+| `SUPABASE_URL`                  | Server      | Supabase project URL                                          |
+| `SUPABASE_PUBLISHABLE_KEY`      | Server      | Supabase publishable/anon key                                 |
+| `VITE_SUPABASE_PROJECT_ID`      | Client      | Public Supabase project ID for browser client                 |
+| `VITE_SUPABASE_URL`             | Client      | Public Supabase URL for browser client                        |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Client      | Public Supabase anon key for browser client                   |
+| `SUPABASE_SERVICE_ROLE_KEY`     | Server-only | Elevated Supabase service-role key                            |
+| `ROOM_CREDENTIALS_MASTER_KEY`   | Server-only | Base64-encoded 32-byte AES-GCM key for `room_integrations`    |
+| `LOVABLE_API_KEY`               | Server-only | AI Gateway key for Watcher embeddings, chat, and translations |
+| `TINYFISH_API_KEY`              | Server-only | Optional API key for TinyFish public-web research             |
+
+---
+
+## Available Scripts
+
+| Command              | Description                                          |
+| -------------------- | ---------------------------------------------------- |
+| `npm run dev`        | Start the Vite + TanStack Start development server   |
+| `npm run build`      | Build client and Nitro server bundles for production |
+| `npm run preview`    | Preview the production build locally                 |
+| `npm test`           | Run all Vitest unit and boundary test suites         |
+| `npm run test:watch` | Run Vitest in watch mode                             |
+| `npm run lint`       | Run ESLint across the repository                     |
+| `npm run format`     | Format all files with Prettier                       |
+| `npx tsc --noEmit`   | Run TypeScript type-checking                         |
+
+---
 
 ## Testing
 
-Run the complete automated suite:
+Feature and security-boundary tests live in `tests/`:
 
-```sh
-npm test
+- `tests/keeper.test.ts` — Keeper rate-limit constants, UUID visitor validation, and SHA-256 IP key hashing.
+- `tests/tinyfish.server.test.ts` — TinyFish public-web research isolation, credential/URL/control-char rejection, and error redaction.
+- `tests/room-integrations.server.test.ts` — AES-256-GCM encryption/decryption round-trips and `ROOM_CREDENTIALS_MASTER_KEY` validation.
+- `tests/translation-catalog.test.ts` — 22-language catalog integrity and RTL/LTR direction metadata.
+- `tests/watcher.test.ts` — Text chunking, HTML stripping, embedding key checks, craft knowledge, and voice catalog.
+- `tests/utils.test.ts` — Shared Tailwind class-merging utility (`cn`).
+
+Run the full verification suite:
+
+```bash
+npm test && npx tsc --noEmit && npm run lint && npm run build
 ```
 
-Tests live in `src/__tests__/`. They cover shared formatting and policy helpers, Watcher prompt/request handling, the optional public research boundary, and representative Scriptorium interactions and API states.
+---
 
-## Development
+## Architecture & Security Principles
 
-```sh
-npm run dev
-```
+1. **Public vs. Author Isolation**: Public Watcher profile reads use an anonymous publishable-key client with safe column projections; training data and Watcher chat/voice remain author-only.
+2. **Keeper Safeguards**: The Keeper is accessible to anonymous readers using published chapter summaries only, enforced with per-visitor UUID checks and hashed IP rate limits.
+3. **Research Boundary**: TinyFish research only receives generic, abstracted public topics from the latest question—never drafts, lore, or chat history—and treats web results as untrusted non-canonical evidence.
+4. **Encrypted Sanctuary Credentials**: Per-room Supabase, AI, and voice keys are encrypted server-side in `room_integrations` and never stored in `localStorage` or `VITE_` variables.

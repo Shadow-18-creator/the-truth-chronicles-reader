@@ -12,7 +12,12 @@ export const sendChatMessage = createServerFn({ method: "POST" })
     return input;
   })
   .handler(async ({ data, context }) => {
-    const rate = await checkRateLimit(context.userId, "chat_send", CHAT_RATE.limit, CHAT_RATE.windowMinutes);
+    const rate = await checkRateLimit(
+      context.userId,
+      "chat_send",
+      CHAT_RATE.limit,
+      CHAT_RATE.windowMinutes,
+    );
     if (!rate.allowed) throw new Error("You are speaking too quickly — pause a breath.");
 
     const { error } = await context.supabase.from("chat_messages").insert({
@@ -32,7 +37,11 @@ export const toggleMessageLike = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     if (data.liked) {
-      await context.supabase.from("message_likes").delete().eq("message_id", data.messageId).eq("liker_id", context.userId);
+      await context.supabase
+        .from("message_likes")
+        .delete()
+        .eq("message_id", data.messageId)
+        .eq("liker_id", context.userId);
     } else {
       await context.supabase.from("message_likes").insert({
         message_id: data.messageId,
@@ -56,9 +65,15 @@ export const deleteChatMessage = createServerFn({ method: "POST" })
       .eq("id", data.messageId)
       .maybeSingle();
     if (fetchErr) throw new Error(fetchErr.message);
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    const { data: isAdmin } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
     if (msg?.user_id !== context.userId && !isAdmin) throw new Error("Forbidden");
-    const { error } = await context.supabase.from("chat_messages").delete().eq("id", data.messageId);
+    const { error } = await context.supabase
+      .from("chat_messages")
+      .delete()
+      .eq("id", data.messageId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -70,12 +85,24 @@ export const toggleUserBlock = createServerFn({ method: "POST" })
     return input;
   })
   .handler(async ({ data, context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    const { data: isAdmin } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
     if (!isAdmin) throw new Error("Forbidden");
+    type BlockedUsersClient = {
+      from: (table: "blocked_users") => {
+        delete: () => { eq: (col: string, val: string) => Promise<unknown> };
+        insert: (row: { user_id: string; blocked_by: string }) => Promise<unknown>;
+      };
+    };
+    const client = context.supabase as unknown as BlockedUsersClient;
     if (data.blocked) {
-      await (context.supabase as any).from("blocked_users").delete().eq("user_id", data.targetUserId);
+      await client.from("blocked_users").delete().eq("user_id", data.targetUserId);
     } else {
-      await (context.supabase as any).from("blocked_users").insert({ user_id: data.targetUserId, blocked_by: context.userId });
+      await client
+        .from("blocked_users")
+        .insert({ user_id: data.targetUserId, blocked_by: context.userId });
     }
     return { ok: true };
   });

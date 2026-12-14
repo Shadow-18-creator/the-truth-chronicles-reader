@@ -1,1 +1,0 @@
-CREATE INDEX reader_progress_last_read_chapter_id_idx ON public.reader_progress (last_read_chapter_id);

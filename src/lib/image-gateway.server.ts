@@ -11,7 +11,12 @@ export const profileAvatarImageSettings = {
   format: "openai",
 } as const satisfies Omit<ImageConfig, "apiKey">;
 
-export function generateImage(config: ImageConfig, prompt: string, stream = true, signal?: AbortSignal) {
+export function generateImage(
+  config: ImageConfig,
+  prompt: string,
+  stream = true,
+  signal?: AbortSignal,
+) {
   const body = {
     model: config.model,
     prompt,

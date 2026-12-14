@@ -46,7 +46,10 @@ export const Route = createFileRoute("/admin/train-watcher")({
   head: () => ({
     meta: [
       { title: "Train Watcher AI Assistant" },
-      { name: "description", content: "Admin dashboard to train the Watcher AI with documents, URLs, and Q&A pairs." },
+      {
+        name: "description",
+        content: "Admin dashboard to train the Watcher AI with documents, URLs, and Q&A pairs.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -78,10 +81,16 @@ function TrainWatcherPage() {
   const [busy, setBusy] = useState<string | null>(null);
 
   const addMutation = useMutation({
-    mutationFn: (input: { title: string; kind: "text" | "file" | "url" | "qa"; text?: string; url?: string }) =>
-      addFn({ data: input }),
+    mutationFn: (input: {
+      title: string;
+      kind: "text" | "file" | "url" | "qa";
+      text?: string;
+      url?: string;
+    }) => addFn({ data: input }),
     onSuccess: (res) => {
-      toast.success(`Indexed into the Watcher's memory — ${res.chunks} passage${res.chunks === 1 ? "" : "s"}.`);
+      toast.success(
+        `Indexed into the Watcher's memory — ${res.chunks} passage${res.chunks === 1 ? "" : "s"}.`,
+      );
       void qc.invalidateQueries({ queryKey: ["watcher-sources"] });
     },
     onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Training failed"),
@@ -99,9 +108,13 @@ function TrainWatcherPage() {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center space-y-4">
         <h1 className="text-2xl font-serif">Sign in required</h1>
-        <p className="text-muted-foreground">You must be signed in as the author to train the Watcher.</p>
+        <p className="text-muted-foreground">
+          You must be signed in as the author to train the Watcher.
+        </p>
         <Button asChild>
-          <Link to="/auth" search={{ next: "/admin/train-watcher" }}>Sign in</Link>
+          <Link to="/auth" search={{ next: "/admin/train-watcher" }}>
+            Sign in
+          </Link>
         </Button>
       </div>
     );
@@ -111,7 +124,9 @@ function TrainWatcherPage() {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center space-y-4">
         <h1 className="text-2xl font-serif">Author access only</h1>
-        <p className="text-muted-foreground">Only the claimed author can access the Watcher training hall.</p>
+        <p className="text-muted-foreground">
+          Only the claimed author can access the Watcher training hall.
+        </p>
         <Button asChild variant="outline">
           <Link to="/profile">Go to profile</Link>
         </Button>
@@ -124,7 +139,9 @@ function TrainWatcherPage() {
     e.target.value = "";
     for (const f of picked) {
       if (!/\.(txt|md|markdown|csv|json)$/i.test(f.name)) {
-        toast.error(`${f.name}: only plain-text files (.txt, .md, .csv, .json) can be read directly — paste PDF/DOCX text below.`);
+        toast.error(
+          `${f.name}: only plain-text files (.txt, .md, .csv, .json) can be read directly — paste PDF/DOCX text below.`,
+        );
         continue;
       }
       const text = await f.text();
@@ -136,7 +153,12 @@ function TrainWatcherPage() {
     if (!manualText.trim()) return toast.error("Paste some text first.");
     addMutation.mutate(
       { title: docTitle.trim() || "Pasted text", kind: "text", text: manualText },
-      { onSuccess: () => { setManualText(""); setDocTitle(""); } },
+      {
+        onSuccess: () => {
+          setManualText("");
+          setDocTitle("");
+        },
+      },
     );
   };
 
@@ -144,15 +166,30 @@ function TrainWatcherPage() {
     if (!urlInput.trim()) return toast.error("Enter a URL first.");
     addMutation.mutate(
       { title: urlTitle.trim() || urlInput.trim(), kind: "url", url: urlInput.trim() },
-      { onSuccess: () => { setUrlInput(""); setUrlTitle(""); } },
+      {
+        onSuccess: () => {
+          setUrlInput("");
+          setUrlTitle("");
+        },
+      },
     );
   };
 
   const submitQa = () => {
-    if (!question.trim() || !answer.trim()) return toast.error("Both question and answer are required.");
+    if (!question.trim() || !answer.trim())
+      return toast.error("Both question and answer are required.");
     addMutation.mutate(
-      { title: `Q&A — ${question.trim().slice(0, 60)}`, kind: "qa", text: `Question: ${question}\nAnswer: ${answer}` },
-      { onSuccess: () => { setQuestion(""); setAnswer(""); } },
+      {
+        title: `Q&A — ${question.trim().slice(0, 60)}`,
+        kind: "qa",
+        text: `Question: ${question}\nAnswer: ${answer}`,
+      },
+      {
+        onSuccess: () => {
+          setQuestion("");
+          setAnswer("");
+        },
+      },
     );
   };
 
@@ -174,17 +211,23 @@ function TrainWatcherPage() {
             Train Watcher AI Assistant
           </h1>
           <p className="text-sm text-muted-foreground max-w-2xl">
-            Everything you add here is stored in the Watcher&rsquo;s private notebook, split into passages and indexed.
-            When a reader asks a question, the Watcher searches this notebook first and answers only from it.
+            Everything you add here is stored in the Watcher&rsquo;s private notebook, split into
+            passages and indexed. When a reader asks a question, the Watcher searches this notebook
+            first and answers only from it.
           </p>
         </div>
         <div className="flex flex-col items-end gap-2">
           <Badge variant="secondary" className="gap-1">
-            <Database className="h-3 w-3" /> {sources.length} source{sources.length === 1 ? "" : "s"} · {totalChunks} passages
+            <Database className="h-3 w-3" /> {sources.length} source
+            {sources.length === 1 ? "" : "s"} · {totalChunks} passages
           </Badge>
           <div className="flex gap-2">
-            <Button asChild variant="outline" size="sm"><Link to="/admin/watcher">Voice &amp; avatar</Link></Button>
-            <Button asChild size="sm"><Link to="/watcher">Talk to Watcher</Link></Button>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/admin/watcher">Voice &amp; avatar</Link>
+            </Button>
+            <Button asChild size="sm">
+              <Link to="/watcher">Talk to Watcher</Link>
+            </Button>
           </div>
         </div>
       </div>
@@ -195,7 +238,9 @@ function TrainWatcherPage() {
           <CardTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5 text-primary" /> Text &amp; Documents
           </CardTitle>
-          <CardDescription>Upload plain-text files, or paste chapters, lore and notes.</CardDescription>
+          <CardDescription>
+            Upload plain-text files, or paste chapters, lore and notes.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <div>
@@ -205,7 +250,9 @@ function TrainWatcherPage() {
             >
               <Upload className="h-6 w-6 text-muted-foreground" />
               <span className="text-sm font-medium">Click to upload files</span>
-              <span className="text-xs text-muted-foreground">.txt, .md, .csv, .json · multiple allowed</span>
+              <span className="text-xs text-muted-foreground">
+                .txt, .md, .csv, .json · multiple allowed
+              </span>
             </Label>
             <input
               id="train-file"
@@ -218,7 +265,12 @@ function TrainWatcherPage() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="doc-title">Title (optional)</Label>
-            <Input id="doc-title" placeholder="Chapter 4 notes" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
+            <Input
+              id="doc-title"
+              placeholder="Chapter 4 notes"
+              value={docTitle}
+              onChange={(e) => setDocTitle(e.target.value)}
+            />
             <Label htmlFor="manual-text">Paste text</Label>
             <Textarea
               id="manual-text"
@@ -228,7 +280,11 @@ function TrainWatcherPage() {
               className="min-h-40"
             />
             <Button onClick={submitText} disabled={addMutation.isPending}>
-              {addMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+              {addMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Plus className="h-4 w-4" />
+              )}
               Add to Watcher&rsquo;s memory
             </Button>
           </div>
@@ -241,19 +297,35 @@ function TrainWatcherPage() {
           <CardTitle className="flex items-center gap-2">
             <Globe className="h-5 w-5 text-primary" /> Website URLs
           </CardTitle>
-          <CardDescription>The page is fetched, stripped to text and indexed immediately.</CardDescription>
+          <CardDescription>
+            The page is fetched, stripped to text and indexed immediately.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <Input placeholder="Label (optional)" value={urlTitle} onChange={(e) => setUrlTitle(e.target.value)} />
+          <Input
+            placeholder="Label (optional)"
+            value={urlTitle}
+            onChange={(e) => setUrlTitle(e.target.value)}
+          />
           <div className="flex flex-col sm:flex-row gap-2">
             <Input
               type="url"
               placeholder="https://example.com/lore"
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submitUrl(); } }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  submitUrl();
+                }
+              }}
             />
-            <Button type="button" onClick={submitUrl} disabled={addMutation.isPending} className="sm:w-auto">
+            <Button
+              type="button"
+              onClick={submitUrl}
+              disabled={addMutation.isPending}
+              className="sm:w-auto"
+            >
               <Plus className="h-4 w-4" /> Fetch &amp; index
             </Button>
           </div>
@@ -271,11 +343,22 @@ function TrainWatcherPage() {
         <CardContent className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="qa-q">Question</Label>
-            <Input id="qa-q" placeholder="Who is the Watcher?" value={question} onChange={(e) => setQuestion(e.target.value)} />
+            <Input
+              id="qa-q"
+              placeholder="Who is the Watcher?"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+            />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="qa-a">Answer</Label>
-            <Textarea id="qa-a" placeholder="The Watcher is…" value={answer} onChange={(e) => setAnswer(e.target.value)} className="min-h-24" />
+            <Textarea
+              id="qa-a"
+              placeholder="The Watcher is…"
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              className="min-h-24"
+            />
           </div>
           <Button onClick={submitQa} disabled={addMutation.isPending}>
             <Plus className="h-4 w-4" /> Add pair
@@ -289,7 +372,9 @@ function TrainWatcherPage() {
           <CardTitle className="flex items-center gap-2">
             <Database className="h-5 w-5 text-primary" /> Watcher&rsquo;s Notebook
           </CardTitle>
-          <CardDescription>Everything currently indexed. Re-index after editing, or remove a source entirely.</CardDescription>
+          <CardDescription>
+            Everything currently indexed. Re-index after editing, or remove a source entirely.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {sourcesQuery.isLoading ? (
@@ -297,15 +382,22 @@ function TrainWatcherPage() {
               <Loader2 className="h-4 w-4 animate-spin" /> Reading the notebook…
             </div>
           ) : sources.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nothing indexed yet. Add text, a URL, or a Q&amp;A pair above.</p>
+            <p className="text-sm text-muted-foreground">
+              Nothing indexed yet. Add text, a URL, or a Q&amp;A pair above.
+            </p>
           ) : (
             <ul className="space-y-2">
               {sources.map((s) => (
-                <li key={s.id} className="flex items-start justify-between gap-3 rounded-md border border-border bg-muted/30 px-3 py-2">
+                <li
+                  key={s.id}
+                  className="flex items-start justify-between gap-3 rounded-md border border-border bg-muted/30 px-3 py-2"
+                >
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-medium truncate">{s.title}</span>
-                      <Badge variant="outline" className="text-[10px] uppercase">{s.kind}</Badge>
+                      <Badge variant="outline" className="text-[10px] uppercase">
+                        {s.kind}
+                      </Badge>
                       {s.status === "ready" ? (
                         <span className="inline-flex items-center gap-1 text-xs text-primary">
                           <CheckCircle2 className="h-3 w-3" /> {s.chunk_count} passages
@@ -314,9 +406,15 @@ function TrainWatcherPage() {
                         <span className="text-xs text-destructive">{s.status}</span>
                       )}
                     </div>
-                    {s.error_message && <p className="text-xs text-destructive">{s.error_message}</p>}
-                    {s.source_url && <p className="text-xs text-muted-foreground truncate">{s.source_url}</p>}
-                    <p className="text-xs text-muted-foreground line-clamp-2">{s.raw_text.slice(0, 180)}</p>
+                    {s.error_message && (
+                      <p className="text-xs text-destructive">{s.error_message}</p>
+                    )}
+                    {s.source_url && (
+                      <p className="text-xs text-muted-foreground truncate">{s.source_url}</p>
+                    )}
+                    <p className="text-xs text-muted-foreground line-clamp-2">
+                      {s.raw_text.slice(0, 180)}
+                    </p>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     <Button
@@ -338,7 +436,11 @@ function TrainWatcherPage() {
                         }
                       }}
                     >
-                      {busy === s.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                      {busy === s.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-4 w-4" />
+                      )}
                     </Button>
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
@@ -361,8 +463,9 @@ function TrainWatcherPage() {
                           <AlertDialogTitle>Erase this source?</AlertDialogTitle>
                           <AlertDialogDescription>
                             &ldquo;{s.title}&rdquo; and its {s.chunk_count} indexed passage
-                            {s.chunk_count === 1 ? "" : "s"} will be removed from the Watcher&rsquo;s
-                            notebook. It will no longer be used to answer readers. This cannot be undone.
+                            {s.chunk_count === 1 ? "" : "s"} will be removed from the
+                            Watcher&rsquo;s notebook. It will no longer be used to answer readers.
+                            This cannot be undone.
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type WatcherSource = {
@@ -13,7 +14,9 @@ export type WatcherSource = {
   raw_text: string;
 };
 
-async function assertAdmin(context: { supabase: any; userId: string }) {
+type AuthContext = { supabase: SupabaseClient; userId: string };
+
+async function assertAdmin(context: AuthContext) {
   const { data, error } = await context.supabase.rpc("has_role", {
     _user_id: context.userId,
     _role: "admin",
@@ -25,10 +28,9 @@ export const listWatcherSources = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context as never);
-    const { data, error } = await (context as never as { supabase: any }).supabase
+    const { data, error } = await (context as never as AuthContext).supabase
       .from("watcher_sources")
       .select("id,title,kind,source_url,status,error_message,chunk_count,created_at,raw_text")
-      .neq("kind", "character_persona")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     return (data ?? []) as WatcherSource[];
@@ -36,17 +38,24 @@ export const listWatcherSources = createServerFn({ method: "GET" })
 
 export const addWatcherSource = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { title: string; kind: "text" | "file" | "url" | "qa"; text?: string; url?: string }) => {
-    if (!input?.title?.trim()) throw new Error("Title is required");
-    if (input.kind === "url") {
-      if (!input.url) throw new Error("URL is required");
-      const u = new URL(input.url);
-      if (!/^https?:$/.test(u.protocol)) throw new Error("Only http(s) URLs are allowed");
-    } else if (!input.text?.trim()) {
-      throw new Error("Text is required");
-    }
-    return input;
-  })
+  .inputValidator(
+    (input: {
+      title: string;
+      kind: "text" | "file" | "url" | "qa";
+      text?: string;
+      url?: string;
+    }) => {
+      if (!input?.title?.trim()) throw new Error("Title is required");
+      if (input.kind === "url") {
+        if (!input.url) throw new Error("URL is required");
+        const u = new URL(input.url);
+        if (!/^https?:$/.test(u.protocol)) throw new Error("Only http(s) URLs are allowed");
+      } else if (!input.text?.trim()) {
+        throw new Error("Text is required");
+      }
+      return input;
+    },
+  )
   .handler(async ({ data, context }) => {
     await assertAdmin(context as never);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -54,10 +63,7 @@ export const addWatcherSource = createServerFn({ method: "POST" })
 
     let raw = data.text?.trim() ?? "";
     if (data.kind === "url") {
-      const sourceUrl = data.url;
-      if (!sourceUrl) throw new Error("URL is required");
-      const { fetchPublicPage } = await import("./watcher-url.server");
-      const res = await fetchPublicPage(sourceUrl);
+      const res = await fetch(data.url!, { headers: { "User-Agent": "WatcherBot/1.0" } });
       if (!res.ok) throw new Error(`Could not fetch that page (${res.status})`);
       raw = stripHtml(await res.text());
       if (!raw) throw new Error("That page had no readable text");
@@ -89,7 +95,9 @@ export const addWatcherSource = createServerFn({ method: "POST" })
         embedding: JSON.stringify(vectors[i]) as unknown as string,
       }));
       for (let i = 0; i < rows.length; i += 100) {
-        const { error } = await supabaseAdmin.from("watcher_chunks").insert(rows.slice(i, i + 100) as never);
+        const { error } = await supabaseAdmin
+          .from("watcher_chunks")
+          .insert(rows.slice(i, i + 100) as never);
         if (error) throw new Error(error.message);
       }
       await supabaseAdmin
@@ -99,7 +107,10 @@ export const addWatcherSource = createServerFn({ method: "POST" })
       return { id: sourceId, chunks: chunks.length };
     } catch (e) {
       const message = e instanceof Error ? e.message : "Indexing failed";
-      await supabaseAdmin.from("watcher_sources").update({ status: "failed", error_message: message }).eq("id", sourceId);
+      await supabaseAdmin
+        .from("watcher_sources")
+        .update({ status: "failed", error_message: message })
+        .eq("id", sourceId);
       throw new Error(message);
     }
   });
@@ -136,7 +147,9 @@ export const reindexWatcherSource = createServerFn({ method: "POST" })
         embedding: JSON.stringify(vectors[i]) as unknown as string,
       }));
       for (let i = 0; i < rows.length; i += 100) {
-        const { error: e2 } = await supabaseAdmin.from("watcher_chunks").insert(rows.slice(i, i + 100) as never);
+        const { error: e2 } = await supabaseAdmin
+          .from("watcher_chunks")
+          .insert(rows.slice(i, i + 100) as never);
         if (e2) throw new Error(e2.message);
       }
       await supabaseAdmin
@@ -146,7 +159,10 @@ export const reindexWatcherSource = createServerFn({ method: "POST" })
       return { chunks: chunks.length };
     } catch (e) {
       const message = e instanceof Error ? e.message : "Indexing failed";
-      await supabaseAdmin.from("watcher_sources").update({ status: "failed", error_message: message }).eq("id", data.id);
+      await supabaseAdmin
+        .from("watcher_sources")
+        .update({ status: "failed", error_message: message })
+        .eq("id", data.id);
       throw new Error(message);
     }
   });

@@ -8,9 +8,16 @@ export const Route = createFileRoute("/chat")({
   head: () => ({
     meta: [
       { title: "The Halls — The Boy Who Saw The Truth" },
-      { name: "description", content: "Gather in the mystical halls to discuss chapters, theorize, and meet fellow readers of the serial novel." },
+      {
+        name: "description",
+        content:
+          "Gather in the mystical halls to discuss chapters, theorize, and meet fellow readers of the serial novel.",
+      },
       { property: "og:title", content: "The Halls — The Boy Who Saw The Truth" },
-      { property: "og:description", content: "Gather in the mystical halls to discuss chapters and meet fellow readers." },
+      {
+        property: "og:description",
+        content: "Gather in the mystical halls to discuss chapters and meet fellow readers.",
+      },
       { property: "og:url", content: "https://the-truth-chronicles-reader.lovable.app/chat" },
     ],
     links: [{ rel: "canonical", href: "https://the-truth-chronicles-reader.lovable.app/chat" }],
@@ -32,45 +39,66 @@ function ChatLayout() {
     },
   });
 
-  const iconFor = (kind: string) => kind === "author" ? Crown : kind === "chapter" ? BookOpen : MessagesSquare;
+  const iconFor = (kind: string) =>
+    kind === "author" ? Crown : kind === "chapter" ? BookOpen : MessagesSquare;
 
   return (
-    <div className="container mx-auto px-3 sm:px-4 py-8 sm:py-12 max-w-6xl">
-      <header className={`text-center ${isRoom ? "mb-6 hidden md:block" : "mb-8 sm:mb-10"}`}>
-        <p className="text-primary text-xs font-sans tracking-[0.3em] uppercase mb-3">Gathering Place</p>
-        <h1 className="font-display text-4xl sm:text-5xl text-glow">The Halls</h1>
+    <div className="container mx-auto px-4 py-12 max-w-6xl">
+      <header className="text-center mb-10">
+        <p className="text-primary text-xs font-sans tracking-[0.3em] uppercase mb-3">
+          Gathering Place
+        </p>
+        <h1 className="font-display text-5xl text-glow">The Halls</h1>
       </header>
       {!loading && !user && (
         <div className="rounded-lg border border-border/40 bg-card/40 p-8 text-center">
-          <p className="font-body italic text-muted-foreground">Sign in to browse the halls and join conversations.</p>
-          <Link to="/auth" search={{ next: "/chat" }} className="mt-4 inline-flex text-primary underline">Sign in</Link>
+          <p className="font-body italic text-muted-foreground">
+            Sign in to browse the halls and join conversations.
+          </p>
+          <Link
+            to="/auth"
+            search={{ next: "/chat" }}
+            className="mt-4 inline-flex text-primary underline"
+          >
+            Sign in
+          </Link>
         </div>
       )}
-      {user && <div className="grid md:grid-cols-[260px_1fr] gap-6">
-        <aside className={`rounded-lg border border-border/40 bg-card/40 p-3 h-fit ${isRoom ? "hidden md:block" : "block"}`}>
-          <p className="font-sans text-xs uppercase tracking-widest text-muted-foreground px-3 py-2">Rooms</p>
-          <nav className="space-y-1">
-            {rooms?.map((r) => {
-              const Icon = iconFor(r.kind);
-              const active = pathname === `/chat/${r.slug}`;
-              return (
-                <Link key={r.id} to="/chat/$slug" params={{ slug: r.slug }}
-                  className={`flex items-center gap-2 px-3 py-2.5 rounded-md text-sm font-sans transition-colors ${active ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground hover:bg-muted/40"}`}>
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{r.name}</span>
-                </Link>
-              );
-            })}
-          </nav>
-        </aside>
-        <section className={`rounded-lg border border-border/40 bg-card/40 min-h-[60dvh] ${!isRoom ? "hidden md:block" : "block"}`}>
-          {isRoom ? <Outlet /> : (
-            <div className="h-full flex items-center justify-center p-12 text-center">
-              <p className="font-body italic text-muted-foreground">Choose a hall to enter.</p>
-            </div>
-          )}
-        </section>
-      </div>}
+      {user && (
+        <div className="grid md:grid-cols-[260px_1fr] gap-6">
+          <aside className="rounded-lg border border-border/40 bg-card/40 p-3 h-fit">
+            <p className="font-sans text-xs uppercase tracking-widest text-muted-foreground px-3 py-2">
+              Rooms
+            </p>
+            <nav className="space-y-1">
+              {rooms?.map((r) => {
+                const Icon = iconFor(r.kind);
+                const active = pathname === `/chat/${r.slug}`;
+                return (
+                  <Link
+                    key={r.id}
+                    to="/chat/$slug"
+                    params={{ slug: r.slug }}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-sans transition-colors ${active ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground hover:bg-muted/40"}`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{r.name}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </aside>
+          <section className="rounded-lg border border-border/40 bg-card/40 min-h-[60vh]">
+            {isRoom ? (
+              <Outlet />
+            ) : (
+              <div className="h-full flex items-center justify-center p-12 text-center">
+                <p className="font-body italic text-muted-foreground">Choose a hall to enter.</p>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

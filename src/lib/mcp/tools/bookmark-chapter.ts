@@ -10,7 +10,12 @@ export default defineTool({
     slug: z.string().optional(),
     number: z.number().int().optional(),
   },
-  annotations: { readOnlyHint: false, idempotentHint: true, destructiveHint: false, openWorldHint: false },
+  annotations: {
+    readOnlyHint: false,
+    idempotentHint: true,
+    destructiveHint: false,
+    openWorldHint: false,
+  },
   handler: async ({ slug, number }, ctx) => {
     if (!ctx.isAuthenticated()) return errText("Not authenticated");
     if (!slug && number === undefined) return errText("Provide slug or number");
@@ -22,7 +27,10 @@ export default defineTool({
     if (!chapter) return errText("Chapter not found");
     const { error } = await sb
       .from("chapter_bookmarks")
-      .upsert({ user_id: ctx.getUserId()!, chapter_id: chapter.id }, { onConflict: "user_id,chapter_id" });
+      .upsert(
+        { user_id: ctx.getUserId()!, chapter_id: chapter.id },
+        { onConflict: "user_id,chapter_id" },
+      );
     if (error) return errText(error.message);
     return {
       content: [{ type: "text", text: `Bookmarked chapter ${chapter.number}: ${chapter.title}` }],

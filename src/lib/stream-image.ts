@@ -25,7 +25,9 @@ export async function streamImage(
 
   const response = await send(true);
   if (!response.ok || !response.body) {
-    throw new Error(`Image generation failed: ${response.status} ${await response.text().catch(() => "")}`);
+    throw new Error(
+      `Image generation failed: ${response.status} ${await response.text().catch(() => "")}`,
+    );
   }
 
   let sawAnyEvent = false;
@@ -47,7 +49,8 @@ export async function streamImage(
       }
 
       const type = event.event || payload?.type;
-      if (type !== "image_generation.partial_image" && type !== "image_generation.completed") return;
+      if (type !== "image_generation.partial_image" && type !== "image_generation.completed")
+        return;
       sawAnyEvent = true;
       if (!payload?.b64_json) {
         streamError = "Image event contained no image";
@@ -75,7 +78,9 @@ export async function streamImage(
   if (!sawAnyEvent) {
     const replay = await send(false);
     if (!replay.ok) {
-      throw new Error(`Image generation failed: ${replay.status} ${await replay.text().catch(() => "")}`);
+      throw new Error(
+        `Image generation failed: ${replay.status} ${await replay.text().catch(() => "")}`,
+      );
     }
     const json = (await replay.json()) as { data?: { b64_json?: string }[] };
     const b64 = json.data?.[0]?.b64_json;

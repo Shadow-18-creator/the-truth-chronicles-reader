@@ -1,0 +1,147 @@
+import { createFileRoute, Outlet, Link, useParams } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { fetchRoomBySlug, type Room } from "@/lib/rooms";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { BookOpen, Eye, ShieldCheck, Settings, ArrowLeft, Sparkles, Moon } from "lucide-react";
+
+export const Route = createFileRoute("/sanctuary/$roomSlug")({
+  component: SanctuaryLayout,
+});
+
+function SanctuaryLayout() {
+  const { roomSlug } = useParams({ from: "/sanctuary/$roomSlug" });
+
+  const {
+    data: room,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ["sanctuary-room", roomSlug],
+    queryFn: () => fetchRoomBySlug(roomSlug),
+  });
+
+  if (isLoading) {
+    return (
+      <div className="container mx-auto px-4 py-24 text-center text-muted-foreground">
+        Entering the Sanctuary…
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="container mx-auto max-w-md px-4 py-24 text-center">
+        <h1 className="font-display text-2xl font-bold">Sanctuary unavailable</h1>
+        <p role="alert" className="mt-2 text-sm text-muted-foreground">
+          {error instanceof Error ? error.message : "Could not load this sanctuary."}
+        </p>
+        <Button className="mt-6" variant="outline" onClick={() => void refetch()}>
+          Try again
+        </Button>
+      </div>
+    );
+  }
+
+  if (!room) {
+    return (
+      <div className="container mx-auto px-4 py-24 text-center max-w-md">
+        <h1 className="font-display text-2xl font-bold">Sanctuary Not Found</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          The author chamber you seek does not exist in the Truth Chronicles archives.
+        </p>
+        <Button asChild className="mt-6" variant="outline">
+          <Link to="/">Return to Truth Chronicles Reader App</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Sanctuary Sub-Header & Navigation */}
+      <div className="sticky top-16 z-30 border-b border-border/50 backdrop-blur-md bg-card/60">
+        <div className="container mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link
+              to="/"
+              className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 px-2.5 py-1 rounded bg-muted/40 hover:bg-muted transition-colors"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Truth Chronicles Hub</span>
+            </Link>
+
+            <span className="text-border">|</span>
+
+            <div className="flex items-center gap-2">
+              <span className="font-display font-bold text-sm md:text-base text-glow">
+                {room.title}
+              </span>
+              <Badge
+                variant="outline"
+                className="text-[10px] py-0 px-2 border-primary/40 text-primary"
+              >
+                {room.genre || "Sanctuary"}
+              </Badge>
+              <span className="text-xs text-muted-foreground hidden sm:inline">
+                by <strong className="text-foreground">{room.author_name}</strong>
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 overflow-x-auto text-xs font-sans">
+            <Link
+              to="/sanctuary/$roomSlug"
+              params={{ roomSlug }}
+              activeProps={{ className: "text-primary bg-primary/10 font-medium" }}
+              className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
+            >
+              <Moon className="h-3.5 w-3.5" /> Overview
+            </Link>
+
+            <Link
+              to="/sanctuary/$roomSlug/chapters"
+              params={{ roomSlug }}
+              activeProps={{ className: "text-primary bg-primary/10 font-medium" }}
+              className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
+            >
+              <BookOpen className="h-3.5 w-3.5" /> Chapters
+            </Link>
+
+            <Link
+              to="/sanctuary/$roomSlug/keeper"
+              params={{ roomSlug }}
+              activeProps={{ className: "text-primary bg-primary/10 font-medium" }}
+              className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
+            >
+              <Eye className="h-3.5 w-3.5" /> The Keeper
+            </Link>
+
+            <Link
+              to="/sanctuary/$roomSlug/admin"
+              params={{ roomSlug }}
+              activeProps={{ className: "text-primary bg-primary/10 font-medium" }}
+              className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-primary" /> Scriptorium
+            </Link>
+
+            <Link
+              to="/sanctuary/$roomSlug/settings"
+              params={{ roomSlug }}
+              activeProps={{ className: "text-primary bg-primary/10 font-medium" }}
+              className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
+            >
+              <Settings className="h-3.5 w-3.5" /> Host Keys
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Sanctuary View */}
+      <Outlet />
+    </div>
+  );
+}

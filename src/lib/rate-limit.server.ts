@@ -16,9 +16,16 @@ export async function checkRateLimit(
 ): Promise<{ allowed: boolean; remaining: number; resetAt: Date }> {
   const url = process.env.SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey) return { allowed: true, remaining: limit, resetAt: new Date(Date.now() + windowMinutes * 60 * 1000) };
+  if (!url || !serviceKey)
+    return {
+      allowed: true,
+      remaining: limit,
+      resetAt: new Date(Date.now() + windowMinutes * 60 * 1000),
+    };
 
-  const supabaseAdmin = createClient<Database>(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const supabaseAdmin = createClient<Database>(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
   const bucket = getBucket(windowMinutes).toISOString();
 
   const { data: existing, error: fetchErr } = await supabaseAdmin
@@ -31,12 +38,20 @@ export async function checkRateLimit(
 
   if (fetchErr) {
     console.error("Rate limit fetch error", fetchErr);
-    return { allowed: true, remaining: limit, resetAt: new Date(Date.now() + windowMinutes * 60 * 1000) };
+    return {
+      allowed: true,
+      remaining: limit,
+      resetAt: new Date(Date.now() + windowMinutes * 60 * 1000),
+    };
   }
 
   const current = existing?.count ?? 0;
   if (current >= limit) {
-    return { allowed: false, remaining: 0, resetAt: new Date(new Date(bucket).getTime() + windowMinutes * 60 * 1000) };
+    return {
+      allowed: false,
+      remaining: 0,
+      resetAt: new Date(new Date(bucket).getTime() + windowMinutes * 60 * 1000),
+    };
   }
 
   const next = current + 1;
@@ -49,8 +64,16 @@ export async function checkRateLimit(
 
   if (upsertErr) {
     console.error("Rate limit upsert error", upsertErr);
-    return { allowed: true, remaining: Math.max(0, limit - next), resetAt: new Date(Date.now() + windowMinutes * 60 * 1000) };
+    return {
+      allowed: true,
+      remaining: Math.max(0, limit - next),
+      resetAt: new Date(Date.now() + windowMinutes * 60 * 1000),
+    };
   }
 
-  return { allowed: true, remaining: Math.max(0, limit - next), resetAt: new Date(Date.now() + windowMinutes * 60 * 1000) };
+  return {
+    allowed: true,
+    remaining: Math.max(0, limit - next),
+    resetAt: new Date(Date.now() + windowMinutes * 60 * 1000),
+  };
 }

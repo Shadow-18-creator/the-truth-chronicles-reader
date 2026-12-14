@@ -36,9 +36,15 @@ export function SeekerAvatar({
   return (
     <span
       aria-label={alt}
-      className={cn("inline-flex items-center justify-center rounded-full border border-primary/30 font-display", avatar.tone, className)}
+      className={cn(
+        "inline-flex items-center justify-center rounded-full border border-primary/30 font-display",
+        avatar.tone,
+        className,
+      )}
     >
-      <span className={cn("leading-none", glyphClassName)} aria-hidden="true">{avatar.glyph}</span>
+      <span className={cn("leading-none", glyphClassName)} aria-hidden="true">
+        {avatar.glyph}
+      </span>
     </span>
   );
 }

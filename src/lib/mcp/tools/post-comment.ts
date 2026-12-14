@@ -5,7 +5,8 @@ import { supabaseForUser, errText } from "../supabase";
 export default defineTool({
   name: "post_comment",
   title: "Post a comment on a chapter",
-  description: "Post a comment on a chapter as the signed-in reader. Body must be 1-2000 characters.",
+  description:
+    "Post a comment on a chapter as the signed-in reader. Body must be 1-2000 characters.",
   inputSchema: {
     slug: z.string().optional(),
     number: z.number().int().optional(),

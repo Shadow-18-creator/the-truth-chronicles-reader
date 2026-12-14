@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import {
+  getKeeperIpRateLimitKey,
+  isKeeperVisitorId,
+  KEEPER_ANONYMOUS_BURST_LIMIT,
+  KEEPER_DAILY_LIMIT,
+  KEEPER_IP_BURST_LIMIT,
+  KEEPER_IP_DAILY_LIMIT,
+  KEEPER_NAME,
+} from "@/lib/keeper";
+
+describe("The Keeper public companion safeguards", () => {
+  it("exposes expected identity and rate-limit constants", () => {
+    expect(KEEPER_NAME).toBe("The Keeper");
+    expect(KEEPER_DAILY_LIMIT).toBe(50);
+    expect(KEEPER_ANONYMOUS_BURST_LIMIT).toBe(8);
+    expect(KEEPER_IP_BURST_LIMIT).toBe(40);
+    expect(KEEPER_IP_DAILY_LIMIT).toBe(300);
+  });
+
+  it("validates UUID visitor identifiers strictly", () => {
+    expect(isKeeperVisitorId("87b330e9-dcb3-4a28-a74e-9ab6c4331234")).toBe(true);
+    expect(isKeeperVisitorId("87B330E9-DCB3-4A28-A74E-9AB6C4331234")).toBe(true);
+    expect(isKeeperVisitorId("not-a-visitor-id")).toBe(false);
+    expect(isKeeperVisitorId("")).toBe(false);
+    expect(isKeeperVisitorId(null)).toBe(false);
+  });
+
+  it("hashes IP addresses into deterministic non-reversible rate-limit keys", async () => {
+    const ipKey = await getKeeperIpRateLimitKey("203.0.113.42");
+    expect(ipKey).toMatch(/^keeper_ip_[0-9a-f]{64}$/);
+    expect(ipKey).not.toContain("203.0.113.42");
+
+    const sameIpWithWhitespace = await getKeeperIpRateLimitKey("  203.0.113.42  ");
+    expect(sameIpWithWhitespace).toBe(ipKey);
+
+    expect(await getKeeperIpRateLimitKey("")).toBeNull();
+    expect(await getKeeperIpRateLimitKey(null)).toBeNull();
+  });
+});

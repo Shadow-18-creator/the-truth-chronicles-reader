@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { canGenerateSharedTranslation, TRANSLATION_LANGUAGES } from "@/lib/translation-catalog";
+import { TRANSLATION_LANGUAGES } from "@/lib/translation-catalog";
 import { checkRateLimit } from "@/lib/rate-limit.server";
 
 type TranslationBody = {
@@ -18,29 +18,21 @@ type TranslationResult = {
 const languageCodes = new Set(TRANSLATION_LANGUAGES.map((language) => language.code));
 
 function splitParagraphs(content: string) {
-  return content.split(/\n\n+/).map((paragraph) => paragraph.trim()).filter(Boolean);
+  return content
+    .split(/\n\n+/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
 }
 
 async function hashContent(content: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(content));
-  return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 function jsonError(message: string, status: number) {
   return Response.json({ error: message }, { status });
-}
-
-async function getAuthenticatedUserId(request: Request, supabaseUrl: string, publishableKey: string) {
-  const authorization = request.headers.get("authorization");
-  const token = authorization?.startsWith("Bearer ") ? authorization.slice("Bearer ".length).trim() : "";
-  if (!token) return null;
-
-  const authClient = createClient<Database>(supabaseUrl, publishableKey, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data, error } = await authClient.auth.getUser(token);
-  return error ? null : data.user?.id ?? null;
 }
 
 export const Route = createFileRoute("/api/public/translate")({
@@ -49,18 +41,24 @@ export const Route = createFileRoute("/api/public/translate")({
       POST: async ({ request }) => {
         try {
           const body = (await request.json()) as TranslationBody;
-          if (!body.chapterId || !body.languageCode) return jsonError("Chapter and language are required.", 400);
-          if (!languageCodes.has(body.languageCode)) return jsonError("That language is not supported.", 400);
+          if (!body.chapterId || !body.languageCode)
+            return jsonError("Chapter and language are required.", 400);
+          if (!languageCodes.has(body.languageCode))
+            return jsonError("That language is not supported.", 400);
 
           const supabaseUrl = process.env["SUPABASE_URL"];
           const publishableKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
-          if (!supabaseUrl || !publishableKey) return jsonError("Translation service is not configured.", 503);
+          if (!supabaseUrl || !publishableKey)
+            return jsonError("Translation service is not configured.", 503);
           const supabase = createClient<Database>(supabaseUrl, publishableKey, {
             auth: { persistSession: false, autoRefreshToken: false },
             global: {
               fetch: (input, init) => {
                 const headers = new Headers(init?.headers);
-                if (publishableKey.startsWith("sb_") && headers.get("Authorization") === `Bearer ${publishableKey}`) {
+                if (
+                  publishableKey.startsWith("sb_") &&
+                  headers.get("Authorization") === `Bearer ${publishableKey}`
+                ) {
                   headers.delete("Authorization");
                 }
                 headers.set("apikey", publishableKey);
@@ -80,14 +78,19 @@ export const Route = createFileRoute("/api/public/translate")({
           const paragraphs = splitParagraphs(chapter.content);
           const { data: cached, error: cacheError } = await supabase
             .from("chapter_translations")
-            .select("translated_title, translated_summary, translated_paragraphs, source_content_hash, status, reviewed")
+            .select(
+              "translated_title, translated_summary, translated_paragraphs, source_content_hash, status, reviewed",
+            )
             .eq("chapter_id", chapter.id)
             .eq("language_code", body.languageCode)
             .eq("status", "ready")
             .maybeSingle();
           if (cacheError) {
             console.error("Translation cache read error", cacheError);
-            return jsonError("Saved translations are temporarily unavailable. Please try again.", 503);
+            return jsonError(
+              "Saved translations are temporarily unavailable. Please try again.",
+              503,
+            );
           }
           if (
             cached &&
@@ -102,24 +105,21 @@ export const Route = createFileRoute("/api/public/translate")({
               translation: {
                 translatedTitle: cached.translated_title,
                 translatedSummary: cached.translated_summary,
-                translatedParagraphs: Array.isArray(cached.translated_paragraphs) ? cached.translated_paragraphs : [],
+                translatedParagraphs: Array.isArray(cached.translated_paragraphs)
+                  ? cached.translated_paragraphs
+                  : [],
               },
             });
           }
 
-          const userId = await getAuthenticatedUserId(request, supabaseUrl, publishableKey);
-          if (!canGenerateSharedTranslation(Boolean(userId), false) || !userId) {
-            return jsonError("Sign in to create a new translation. Saved translations remain available to everyone.", 401);
-          }
-
-          const userRate = await checkRateLimit(userId, "chapter_translation_user", 8, 1);
-          const networkAddress = request.headers.get("cf-connecting-ip")?.trim()
-            || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-            || "unknown";
-          const networkRate = await checkRateLimit(networkAddress, "chapter_translation", 8, 1);
-          if (!userRate.allowed || !networkRate.allowed) {
+          const rate = await checkRateLimit(
+            request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown",
+            "chapter_translation",
+            8,
+            1,
+          );
+          if (!rate.allowed)
             return jsonError("Translations are briefly rate limited. Try again in a moment.", 429);
-          }
 
           const lovableApiKey = process.env["LOVABLE_API_KEY"];
           if (!lovableApiKey) return jsonError("Translation service is not configured.", 503);
@@ -153,9 +153,15 @@ export const Route = createFileRoute("/api/public/translate")({
           if (!response.ok) {
             const message = await response.text();
             console.error("Translation gateway error", response.status, message);
-            if (response.status === 429) return jsonError("Translation is busy. Please try again shortly.", 429);
-            if (response.status === 402) return jsonError("Shared translation credits are exhausted. Please try again later.", 402);
-            if (response.status === 401) return jsonError("The translation service is not configured.", 503);
+            if (response.status === 429)
+              return jsonError("Translation is busy. Please try again shortly.", 429);
+            if (response.status === 402)
+              return jsonError(
+                "Shared translation credits are exhausted. Please try again later.",
+                402,
+              );
+            if (response.status === 401)
+              return jsonError("The translation service is not configured.", 503);
             return jsonError("The translation could not be completed.", 502);
           }
 
@@ -175,7 +181,8 @@ export const Route = createFileRoute("/api/public/translate")({
                 if (!line.startsWith("data: ")) continue;
                 try {
                   const payload = JSON.parse(line.slice(6)) as { type?: string; delta?: string };
-                  if (payload.type === "response.output_text.delta" && payload.delta) output += payload.delta;
+                  if (payload.type === "response.output_text.delta" && payload.delta)
+                    output += payload.delta;
                 } catch {
                   // Ignore non-JSON keep-alive events.
                 }
@@ -194,7 +201,10 @@ export const Route = createFileRoute("/api/public/translate")({
             !Array.isArray(translation.translatedParagraphs) ||
             translation.translatedParagraphs.length !== paragraphs.length
           ) {
-            return jsonError("The translation did not preserve the chapter structure. Please try again.", 502);
+            return jsonError(
+              "The translation did not preserve the chapter structure. Please try again.",
+              502,
+            );
           }
 
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

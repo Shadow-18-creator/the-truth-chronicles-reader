@@ -9,16 +9,37 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { VOICES } from "@/lib/watcher-voices";
-import { uploadAvatarImage } from "@/lib/avatar-upload";
-import { Eye, Upload, ArrowLeft, X, ImagePlus, Sparkles, Save, Database, Volume2, Link as LinkIcon, History, RotateCcw, ChevronDown, ChevronUp } from "lucide-react";
+import {
+  Eye,
+  Upload,
+  ArrowLeft,
+  X,
+  ImagePlus,
+  Sparkles,
+  Save,
+  Database,
+  Volume2,
+  Link as LinkIcon,
+  History,
+  RotateCcw,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
 
 export const Route = createFileRoute("/admin/watcher")({
   head: () => ({
     meta: [
       { title: "Train the Watcher — Scriptorium" },
-      { name: "description", content: "Author-only page for updating the Watcher's lore, image training references, avatar, and ElevenLabs voice." },
+      {
+        name: "description",
+        content:
+          "Author-only page for updating the Watcher's lore, image training references, avatar, and ElevenLabs voice.",
+      },
       { property: "og:title", content: "Train the Watcher — Scriptorium" },
-      { property: "og:description", content: "Update the Watcher's stored text lore, image references, avatar, and voice." },
+      {
+        property: "og:description",
+        content: "Update the Watcher's stored text lore, image references, avatar, and voice.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -125,7 +146,12 @@ function AdminWatcher() {
   };
 
   const restoreSnapshot = async (snap: NonNullable<typeof history>[number]) => {
-    if (!confirm(`Restore Watcher to the version from ${new Date(snap.created_at).toLocaleString()}? Current training data will be overwritten (a new history entry will be recorded).`)) return;
+    if (
+      !confirm(
+        `Restore Watcher to the version from ${new Date(snap.created_at).toLocaleString()}? Current training data will be overwritten (a new history entry will be recorded).`,
+      )
+    )
+      return;
     setRestoringId(snap.id);
     const imgs = Array.isArray(snap.training_images) ? (snap.training_images as string[]) : [];
     const { error } = await supabase
@@ -166,37 +192,65 @@ function AdminWatcher() {
   };
 
   const uploadAvatar = async (file: File) => {
+    if (!ALLOWED.has(file.type)) {
+      toast.error("Use JPG, PNG, or WebP.");
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error("Max 4 MB.");
+      return;
+    }
     setUploading(true);
-    try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const token = sessionData.session?.access_token;
-      await uploadAvatarImage({
-        file,
-        target: "watcher",
-        token,
-      });
+    const ext = file.name.split(".").pop() || "jpg";
+    const path = `watcher/avatar-${Date.now()}.${ext}`;
+    const { error: upErr } = await supabase.storage
+      .from("avatars")
+      .upload(path, file, { upsert: true, contentType: file.type });
+    if (upErr) {
+      toast.error(upErr.message);
+      setUploading(false);
+      return;
+    }
+    const { data: pub } = supabase.storage.from("avatars").getPublicUrl(path);
+    const { error } = await supabase
+      .from("watcher_config")
+      .update({ avatar_url: pub.publicUrl })
+      .eq("id", true);
+    setUploading(false);
+    if (error) toast.error(error.message);
+    else {
       toast.success("New avatar saved for the Watcher.");
       refetch();
       qc.invalidateQueries({ queryKey: ["watcher-config-public"] });
-    } catch (err) {
-      console.error("Watcher avatar upload error:", err);
-      toast.error(err instanceof Error ? err.message : "Failed to upload Watcher avatar.");
-    } finally {
-      setUploading(false);
     }
   };
 
   const uploadTrainingImage = async (file: File) => {
-    if (!ALLOWED.has(file.type)) { toast.error("Use JPG, PNG, or WebP."); return; }
-    if (file.size > 4 * 1024 * 1024) { toast.error("Max 4 MB."); return; }
+    if (!ALLOWED.has(file.type)) {
+      toast.error("Use JPG, PNG, or WebP.");
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error("Max 4 MB.");
+      return;
+    }
     setUploadingTraining(true);
     const ext = file.name.split(".").pop() || "jpg";
     const path = `watcher/training-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const { error: upErr } = await supabase.storage.from("avatars").upload(path, file, { upsert: false, contentType: file.type });
-    if (upErr) { toast.error(upErr.message); setUploadingTraining(false); return; }
+    const { error: upErr } = await supabase.storage
+      .from("avatars")
+      .upload(path, file, { upsert: false, contentType: file.type });
+    if (upErr) {
+      toast.error(upErr.message);
+      setUploadingTraining(false);
+      return;
+    }
     const { data: pub } = supabase.storage.from("avatars").getPublicUrl(path);
     const next = [...trainingImages, pub.publicUrl];
-    const { error } = await supabase.from("watcher_config").update({ training_images: next }).eq("id", true);
+    const { error } = await supabase
+      .from("watcher_config")
+      .update({ training_images: next })
+      .eq("id", true);
     setUploadingTraining(false);
     if (error) toast.error(error.message);
     else {
@@ -208,7 +262,10 @@ function AdminWatcher() {
 
   const removeTrainingImage = async (url: string) => {
     const next = trainingImages.filter((u) => u !== url);
-    const { error } = await supabase.from("watcher_config").update({ training_images: next }).eq("id", true);
+    const { error } = await supabase
+      .from("watcher_config")
+      .update({ training_images: next })
+      .eq("id", true);
     if (error) toast.error(error.message);
     else {
       refetch();
@@ -234,7 +291,9 @@ function AdminWatcher() {
         </p>
         <div className="flex flex-col sm:flex-row justify-center gap-3">
           <Button asChild className="bg-gold-gradient text-gold-foreground">
-            <Link to="/auth" search={{ next: "/admin/watcher" }}>Sign in</Link>
+            <Link to="/auth" search={{ next: "/admin/watcher" }}>
+              Sign in
+            </Link>
           </Button>
           <Button asChild variant="outline">
             <Link to="/">Back to home</Link>
@@ -249,7 +308,8 @@ function AdminWatcher() {
         <Eye className="h-10 w-10 text-primary mx-auto mb-4" />
         <h1 className="font-display text-4xl text-glow mb-3">Train the Watcher</h1>
         <p className="text-muted-foreground font-body italic mb-6">
-          This page opens only for the account that has claimed authorship. Claim it on your profile, then return here.
+          This page opens only for the account that has claimed authorship. Claim it on your
+          profile, then return here.
         </p>
         <div className="flex flex-col sm:flex-row justify-center gap-3">
           <Button asChild className="bg-gold-gradient text-gold-foreground">
@@ -265,17 +325,23 @@ function AdminWatcher() {
 
   return (
     <div className="container mx-auto px-4 py-12 max-w-3xl">
-      <Link to="/admin" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary mb-6">
+      <Link
+        to="/admin"
+        className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary mb-6"
+      >
         <ArrowLeft className="h-4 w-4" /> Back to Scriptorium
       </Link>
 
       <header className="text-center mb-10">
         <Eye className="h-8 w-8 text-primary mx-auto mb-3" />
         <h1 className="font-display text-5xl text-glow">Train the Watcher</h1>
-        <p className="text-muted-foreground italic font-body mt-2">Store and update the Watcher's text lore, image references, avatar, and voice.</p>
+        <p className="text-muted-foreground italic font-body mt-2">
+          Store and update the Watcher's text lore, image references, avatar, and voice.
+        </p>
         <p className="text-xs text-muted-foreground mt-3 font-sans">
           <Sparkles className="h-3 w-3 inline mr-1 text-primary" />
-          AI mind: <span className="text-primary">Google Gemini 3.6 Flash</span> through Lovable AI · Voice: <span className="text-primary">ElevenLabs</span>
+          AI mind: <span className="text-primary">Google Gemini 3.6 Flash</span> through Lovable AI
+          · Voice: <span className="text-primary">ElevenLabs</span>
         </p>
       </header>
 
@@ -283,41 +349,52 @@ function AdminWatcher() {
         <div className="rounded-lg border border-border/40 bg-card/40 p-4">
           <Database className="h-5 w-5 text-primary mb-2" />
           <p className="font-display">Training data</p>
-          <p className="text-xs text-muted-foreground">Saved in the site backend and updated when you press Save.</p>
+          <p className="text-xs text-muted-foreground">
+            Saved in the site backend and updated when you press Save.
+          </p>
         </div>
         <div className="rounded-lg border border-border/40 bg-card/40 p-4">
           <Volume2 className="h-5 w-5 text-primary mb-2" />
           <p className="font-display">Voice option</p>
-          <p className="text-xs text-muted-foreground">Choose an ElevenLabs voice below or paste your own voice ID.</p>
+          <p className="text-xs text-muted-foreground">
+            Choose an ElevenLabs voice below or paste your own voice ID.
+          </p>
         </div>
         <div className="rounded-lg border border-border/40 bg-card/40 p-4">
           <LinkIcon className="h-5 w-5 text-primary mb-2" />
           <p className="font-display">Direct page</p>
-          <Link to="/admin/watcher" className="text-xs text-primary underline">/admin/watcher</Link>
+          <Link to="/admin/watcher" className="text-xs text-primary underline">
+            /admin/watcher
+          </Link>
         </div>
       </section>
 
-      <section className="rounded-xl border border-border/40 bg-card/60 p-5 sm:p-6 mb-8 flex flex-col sm:flex-row items-center gap-4 sm:gap-6 text-center sm:text-left">
+      <section className="rounded-xl border border-border/40 bg-card/60 p-6 mb-8 flex items-center gap-6">
         {cfg?.avatar_url ? (
-          <img src={cfg.avatar_url} alt="Watcher" className="h-24 w-24 rounded-full object-cover border-2 border-primary/40 shrink-0" />
+          <img
+            src={cfg.avatar_url}
+            alt="Watcher"
+            className="h-24 w-24 rounded-full object-cover border-2 border-primary/40"
+          />
         ) : (
-          <div className="h-24 w-24 rounded-full border-2 border-primary/40 bg-card flex items-center justify-center shrink-0">
+          <div className="h-24 w-24 rounded-full border-2 border-primary/40 bg-card flex items-center justify-center">
             <Eye className="h-10 w-10 text-primary" />
           </div>
         )}
         <div className="flex-1">
           <p className="font-display text-lg">{cfg?.name}</p>
-          <p className="text-xs text-muted-foreground mb-1">Avatar option — shown to readers on Talk to Watcher</p>
+          <p className="text-xs text-muted-foreground mb-1">
+            Avatar option — shown to readers on Talk to Watcher
+          </p>
           <label className="inline-flex items-center gap-2 mt-2 text-sm cursor-pointer text-primary hover:underline">
             <Upload className="h-4 w-4" />
             {uploading ? "Uploading…" : "Upload / change Watcher avatar"}
             <input
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];
-                e.target.value = "";
                 if (f) uploadAvatar(f);
               }}
             />
@@ -325,35 +402,46 @@ function AdminWatcher() {
         </div>
       </section>
 
-      <section className="rounded-xl border border-border/40 bg-card/60 p-5 sm:p-6 mb-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+      <section className="rounded-xl border border-border/40 bg-card/60 p-6 mb-8">
+        <div className="flex items-center justify-between mb-3">
           <div>
             <h2 className="font-display text-xl">Training images</h2>
-            <p className="text-xs text-muted-foreground italic font-body">Stored image references: character portraits, maps, sigils, scenes.</p>
+            <p className="text-xs text-muted-foreground italic font-body">
+              Stored image references: character portraits, maps, sigils, scenes.
+            </p>
           </div>
-          <label className="inline-flex items-center justify-center gap-2 text-sm cursor-pointer px-3 py-2 rounded-md bg-gold-gradient text-gold-foreground shrink-0">
+          <label className="inline-flex items-center gap-2 text-sm cursor-pointer px-3 py-2 rounded-md bg-gold-gradient text-gold-foreground">
             <ImagePlus className="h-4 w-4" />
             {uploadingTraining ? "Uploading…" : "Add image"}
             <input
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               className="hidden"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadTrainingImage(f); e.currentTarget.value = ""; }}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) uploadTrainingImage(f);
+                e.currentTarget.value = "";
+              }}
             />
           </label>
         </div>
         {trainingImages.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-6 italic">No images yet. Add character portraits or scenes so the Watcher can recognize them.</p>
+          <p className="text-sm text-muted-foreground text-center py-6 italic">
+            No images yet. Add character portraits or scenes so the Watcher can recognize them.
+          </p>
         ) : (
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
             {trainingImages.map((url) => (
-              <div key={url} className="relative group aspect-square rounded-lg overflow-hidden border border-border/40">
+              <div
+                key={url}
+                className="relative group aspect-square rounded-lg overflow-hidden border border-border/40"
+              >
                 <img src={url} alt="Training reference" className="h-full w-full object-cover" />
                 <button
                   type="button"
                   onClick={() => removeTrainingImage(url)}
                   aria-label="Remove training image"
-                  className="absolute top-1 right-1 h-7 w-7 rounded-full bg-background/85 flex items-center justify-center opacity-90 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-destructive hover:text-destructive-foreground"
+                  className="absolute top-1 right-1 h-6 w-6 rounded-full bg-background/80 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive hover:text-destructive-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -367,9 +455,16 @@ function AdminWatcher() {
         <div className="flex items-center justify-between gap-4">
           <div>
             <h2 className="font-display text-2xl">Text training data</h2>
-            <p className="text-xs text-muted-foreground">Last stored update: {cfg?.updated_at ? new Date(cfg.updated_at).toLocaleString() : "not saved yet"}</p>
+            <p className="text-xs text-muted-foreground">
+              Last stored update:{" "}
+              {cfg?.updated_at ? new Date(cfg.updated_at).toLocaleString() : "not saved yet"}
+            </p>
           </div>
-          <Button type="submit" disabled={saving} className="bg-gold-gradient text-gold-foreground shrink-0">
+          <Button
+            type="submit"
+            disabled={saving}
+            className="bg-gold-gradient text-gold-foreground shrink-0"
+          >
             <Save className="h-4 w-4" />
             {saving ? "Saving…" : "Save / update"}
           </Button>
@@ -378,10 +473,17 @@ function AdminWatcher() {
         <div className="grid md:grid-cols-2 gap-4">
           <div>
             <Label className="text-xs uppercase tracking-widest text-muted-foreground">Name</Label>
-            <Input required value={name} onChange={(e) => setName(e.target.value)} className="bg-input/40 mt-1" />
+            <Input
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="bg-input/40 mt-1"
+            />
           </div>
           <div>
-            <Label className="text-xs uppercase tracking-widest text-muted-foreground">Voice selector (ElevenLabs)</Label>
+            <Label className="text-xs uppercase tracking-widest text-muted-foreground">
+              Voice selector (ElevenLabs)
+            </Label>
             <select
               value={voiceId}
               onChange={(e) => setVoiceId(e.target.value)}
@@ -389,7 +491,9 @@ function AdminWatcher() {
               aria-label="ElevenLabs voice"
             >
               {VOICES.map((v) => (
-                <option key={v.id} value={v.id}>{v.name}</option>
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
               ))}
               {voiceId && !VOICES.some((v) => v.id === voiceId) && (
                 <option value={voiceId}>Custom ({voiceId})</option>
@@ -400,17 +504,35 @@ function AdminWatcher() {
 
         <div>
           <Label className="text-xs uppercase tracking-widest text-muted-foreground">Tagline</Label>
-          <Input value={tagline} onChange={(e) => setTagline(e.target.value)} className="bg-input/40 mt-1" />
+          <Input
+            value={tagline}
+            onChange={(e) => setTagline(e.target.value)}
+            className="bg-input/40 mt-1"
+          />
         </div>
 
         <div>
-          <Label className="text-xs uppercase tracking-widest text-muted-foreground">Custom voice ID (optional override)</Label>
-          <Input value={voiceId} onChange={(e) => setVoiceId(e.target.value)} placeholder="Paste an ElevenLabs voice ID" className="bg-input/40 mt-1 font-mono text-xs" />
+          <Label className="text-xs uppercase tracking-widest text-muted-foreground">
+            Custom voice ID (optional override)
+          </Label>
+          <Input
+            value={voiceId}
+            onChange={(e) => setVoiceId(e.target.value)}
+            placeholder="Paste an ElevenLabs voice ID"
+            className="bg-input/40 mt-1 font-mono text-xs"
+          />
         </div>
 
         <div>
-          <Label className="text-xs uppercase tracking-widest text-muted-foreground">Personality (system prompt)</Label>
-          <Textarea value={systemPrompt} onChange={(e) => setSystemPrompt(e.target.value)} rows={5} className="bg-input/40 mt-1 font-body" />
+          <Label className="text-xs uppercase tracking-widest text-muted-foreground">
+            Personality (system prompt)
+          </Label>
+          <Textarea
+            value={systemPrompt}
+            onChange={(e) => setSystemPrompt(e.target.value)}
+            rows={5}
+            className="bg-input/40 mt-1 font-body"
+          />
         </div>
 
         <div>
@@ -424,16 +546,24 @@ function AdminWatcher() {
             placeholder="Everything you write here is fed to the Watcher as canonical truth. Paste character bios, world rules, unpublished spoilers you want it to know, etc."
             className="bg-input/40 mt-1 font-body"
           />
-          <p className="text-xs text-muted-foreground mt-1 italic">This text is stored as the Watcher's training data and can be updated anytime.</p>
+          <p className="text-xs text-muted-foreground mt-1 italic">
+            This text is stored as the Watcher's training data and can be updated anytime.
+          </p>
         </div>
 
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={includeChapters} onChange={(e) => setIncludeChapters(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={includeChapters}
+            onChange={(e) => setIncludeChapters(e.target.checked)}
+          />
           Also feed all published chapters to the Watcher
         </label>
 
         <div>
-          <Label className="text-xs uppercase tracking-widest text-muted-foreground">Note for this save (optional)</Label>
+          <Label className="text-xs uppercase tracking-widest text-muted-foreground">
+            Note for this save (optional)
+          </Label>
           <Input
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -454,7 +584,8 @@ function AdminWatcher() {
           <h2 className="font-display text-2xl">Training history</h2>
         </div>
         <p className="text-xs text-muted-foreground italic font-body mb-4">
-          Every save is recorded. Review past versions of the Watcher's lore, prompt, voice, and images — and restore any of them.
+          Every save is recorded. Review past versions of the Watcher's lore, prompt, voice, and
+          images — and restore any of them.
         </p>
         {!history || history.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-6 italic">No history yet.</p>
@@ -470,18 +601,34 @@ function AdminWatcher() {
                     <div className="min-w-0">
                       <p className="font-display text-sm">
                         {new Date(h.created_at).toLocaleString()}
-                        {h.note && <span className="ml-2 text-primary italic font-body">— {h.note}</span>}
+                        {h.note && (
+                          <span className="ml-2 text-primary italic font-body">— {h.note}</span>
+                        )}
                       </p>
                       <p className="text-xs text-muted-foreground mt-1">
-                        Voice: {voiceName} · {imgs.length} image{imgs.length === 1 ? "" : "s"} · {h.chapter_count} chapter{h.chapter_count === 1 ? "" : "s"} in scope · include chapters: {h.include_chapters ? "yes" : "no"}
+                        Voice: {voiceName} · {imgs.length} image{imgs.length === 1 ? "" : "s"} ·{" "}
+                        {h.chapter_count} chapter{h.chapter_count === 1 ? "" : "s"} in scope ·
+                        include chapters: {h.include_chapters ? "yes" : "no"}
                       </p>
                       {!isOpen && h.lore && (
-                        <p className="text-xs text-muted-foreground mt-2 line-clamp-2 font-body">{h.lore.slice(0, 240)}{h.lore.length > 240 ? "…" : ""}</p>
+                        <p className="text-xs text-muted-foreground mt-2 line-clamp-2 font-body">
+                          {h.lore.slice(0, 240)}
+                          {h.lore.length > 240 ? "…" : ""}
+                        </p>
                       )}
                     </div>
                     <div className="flex gap-2 shrink-0">
-                      <Button type="button" variant="outline" size="sm" onClick={() => setExpandedId(isOpen ? null : h.id)}>
-                        {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setExpandedId(isOpen ? null : h.id)}
+                      >
+                        {isOpen ? (
+                          <ChevronUp className="h-4 w-4" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4" />
+                        )}
                         {isOpen ? "Hide" : "View"}
                       </Button>
                       <Button
@@ -499,24 +646,45 @@ function AdminWatcher() {
                   {isOpen && (
                     <div className="mt-4 space-y-3 border-t border-border/40 pt-4">
                       <div>
-                        <p className="text-xs uppercase tracking-widest text-muted-foreground mb-1">Name / tagline</p>
-                        <p className="text-sm font-body">{h.name} — <span className="italic">{h.tagline}</span></p>
+                        <p className="text-xs uppercase tracking-widest text-muted-foreground mb-1">
+                          Name / tagline
+                        </p>
+                        <p className="text-sm font-body">
+                          {h.name} — <span className="italic">{h.tagline}</span>
+                        </p>
                       </div>
                       <div>
-                        <p className="text-xs uppercase tracking-widest text-muted-foreground mb-1">System prompt</p>
-                        <pre className="text-xs whitespace-pre-wrap font-body bg-input/30 rounded p-3">{h.system_prompt}</pre>
+                        <p className="text-xs uppercase tracking-widest text-muted-foreground mb-1">
+                          System prompt
+                        </p>
+                        <pre className="text-xs whitespace-pre-wrap font-body bg-input/30 rounded p-3">
+                          {h.system_prompt}
+                        </pre>
                       </div>
                       <div>
-                        <p className="text-xs uppercase tracking-widest text-muted-foreground mb-1">Lore</p>
-                        <pre className="text-xs whitespace-pre-wrap font-body bg-input/30 rounded p-3 max-h-64 overflow-auto">{h.lore || "(empty)"}</pre>
+                        <p className="text-xs uppercase tracking-widest text-muted-foreground mb-1">
+                          Lore
+                        </p>
+                        <pre className="text-xs whitespace-pre-wrap font-body bg-input/30 rounded p-3 max-h-64 overflow-auto">
+                          {h.lore || "(empty)"}
+                        </pre>
                       </div>
                       {imgs.length > 0 && (
                         <div>
-                          <p className="text-xs uppercase tracking-widest text-muted-foreground mb-2">Training images</p>
+                          <p className="text-xs uppercase tracking-widest text-muted-foreground mb-2">
+                            Training images
+                          </p>
                           <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
                             {imgs.map((url) => (
-                              <div key={url} className="aspect-square rounded-md overflow-hidden border border-border/40">
-                                <img src={url} alt="Historical training reference" className="h-full w-full object-cover" />
+                              <div
+                                key={url}
+                                className="aspect-square rounded-md overflow-hidden border border-border/40"
+                              >
+                                <img
+                                  src={url}
+                                  alt="Historical training reference"
+                                  className="h-full w-full object-cover"
+                                />
                               </div>
                             ))}
                           </div>
