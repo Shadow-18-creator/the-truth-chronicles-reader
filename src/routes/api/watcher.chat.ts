@@ -161,10 +161,12 @@ export const Route = createFileRoute("/api/watcher/chat")({
               .join("\n\n");
           }
 
-          const webResearch = await researchPublicWeb(
-            messages.at(-1)?.content ?? "",
-            request.signal,
-          );
+          let webResearch = "";
+          try {
+            webResearch = await researchPublicWeb(messages.at(-1)?.content ?? "", request.signal);
+          } catch (err) {
+            console.error("TinyFish public research failed", err);
+          }
           const system = [
             basePrompt,
             `Your name is ${name}. Never break character.`,

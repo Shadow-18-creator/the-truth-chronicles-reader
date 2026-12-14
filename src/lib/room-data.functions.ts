@@ -1,7 +1,18 @@
 import { createServerFn } from "@tanstack/react-start";
+import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { getRoomDatabase } from "@/lib/room-integrations.server";
+import type { Database } from "@/integrations/supabase/types";
+import { getRoomDatabase, PRIMARY_ROOM_SLUG } from "@/lib/room-integrations.server";
+
+function getPublicFallbackClient() {
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) return null;
+  return createClient<Database>(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
 
 const roomSlug = z
   .string()
@@ -26,23 +37,46 @@ async function getPublishedRoom(slug: string) {
 export const getRoomChapters = createServerFn({ method: "GET" })
   .inputValidator((input: { roomSlug: string }) => ({ roomSlug: roomSlug.parse(input.roomSlug) }))
   .handler(async ({ data }) => {
-    const room = await getPublishedRoom(data.roomSlug);
-    const { client, usesPlatformDatabase } = await getRoomDatabase(room.id, room.slug);
-    const query = client
-      .from("chapters")
-      .select("id, number, slug, title, summary, published_at")
-      .not("published_at", "is", null);
-    const { data: chapters, error } = usesPlatformDatabase
-      ? await query.eq("room_id", room.id).order("number", { ascending: true })
-      : await query.order("number", { ascending: true });
-    if (error) throw new Error(`Could not load sanctuary chapters: ${error.message}`);
-    return (chapters ?? []).map((chapter) => ({
-      ...chapter,
-      room_slug: room.slug,
-      summary: chapter.summary ?? "",
-      content: "",
-      published_at: chapter.published_at ?? "",
-    }));
+    try {
+      const room = await getPublishedRoom(data.roomSlug);
+      const { client, usesPlatformDatabase } = await getRoomDatabase(room.id, room.slug);
+      const query = client
+        .from("chapters")
+        .select("id, number, slug, title, summary, published_at")
+        .not("published_at", "is", null);
+      const { data: chapters, error } = usesPlatformDatabase
+        ? await query.eq("room_id", room.id).order("number", { ascending: true })
+        : await query.order("number", { ascending: true });
+      if (error) throw new Error(`Could not load sanctuary chapters: ${error.message}`);
+      return (chapters ?? []).map((chapter) => ({
+        ...chapter,
+        room_slug: room.slug,
+        summary: chapter.summary ?? "",
+        content: "",
+        published_at: chapter.published_at ?? "",
+      }));
+    } catch (err) {
+      if (data.roomSlug === PRIMARY_ROOM_SLUG) {
+        const publicClient = getPublicFallbackClient();
+        if (publicClient) {
+          const { data: chapters, error } = await publicClient
+            .from("chapters")
+            .select("id, number, slug, title, summary, published_at")
+            .not("published_at", "is", null)
+            .order("number", { ascending: true });
+          if (!error && chapters) {
+            return chapters.map((chapter) => ({
+              ...chapter,
+              room_slug: PRIMARY_ROOM_SLUG,
+              summary: chapter.summary ?? "",
+              content: "",
+              published_at: chapter.published_at ?? "",
+            }));
+          }
+        }
+      }
+      throw err;
+    }
   });
 
 export const getRoomChapter = createServerFn({ method: "GET" })
@@ -51,24 +85,48 @@ export const getRoomChapter = createServerFn({ method: "GET" })
     chapterSlug: z.string().trim().min(1).max(150).parse(input.chapterSlug),
   }))
   .handler(async ({ data }) => {
-    const room = await getPublishedRoom(data.roomSlug);
-    const { client, usesPlatformDatabase } = await getRoomDatabase(room.id, room.slug);
-    const query = client
-      .from("chapters")
-      .select("id, number, slug, title, summary, content, published_at")
-      .eq("slug", data.chapterSlug)
-      .not("published_at", "is", null);
-    const { data: chapter, error } = usesPlatformDatabase
-      ? await query.eq("room_id", room.id).maybeSingle()
-      : await query.maybeSingle();
-    if (error) throw new Error(`Could not load sanctuary chapter: ${error.message}`);
-    if (!chapter) return null;
-    return {
-      ...chapter,
-      room_slug: room.slug,
-      summary: chapter.summary ?? "",
-      published_at: chapter.published_at ?? "",
-    };
+    try {
+      const room = await getPublishedRoom(data.roomSlug);
+      const { client, usesPlatformDatabase } = await getRoomDatabase(room.id, room.slug);
+      const query = client
+        .from("chapters")
+        .select("id, number, slug, title, summary, content, published_at")
+        .eq("slug", data.chapterSlug)
+        .not("published_at", "is", null);
+      const { data: chapter, error } = usesPlatformDatabase
+        ? await query.eq("room_id", room.id).maybeSingle()
+        : await query.maybeSingle();
+      if (error) throw new Error(`Could not load sanctuary chapter: ${error.message}`);
+      if (!chapter) return null;
+      return {
+        ...chapter,
+        room_slug: room.slug,
+        summary: chapter.summary ?? "",
+        published_at: chapter.published_at ?? "",
+      };
+    } catch (err) {
+      if (data.roomSlug === PRIMARY_ROOM_SLUG) {
+        const publicClient = getPublicFallbackClient();
+        if (publicClient) {
+          const { data: chapter, error } = await publicClient
+            .from("chapters")
+            .select("id, number, slug, title, summary, content, published_at")
+            .eq("slug", data.chapterSlug)
+            .not("published_at", "is", null)
+            .maybeSingle();
+          if (!error) {
+            if (!chapter) return null;
+            return {
+              ...chapter,
+              room_slug: PRIMARY_ROOM_SLUG,
+              summary: chapter.summary ?? "",
+              published_at: chapter.published_at ?? "",
+            };
+          }
+        }
+      }
+      throw err;
+    }
   });
 
 export const createRoomChapter = createServerFn({ method: "POST" })

@@ -16,6 +16,34 @@ export type Room = {
   created_at: string;
 };
 
+export const PRIMARY_ROOM_SLUG = "the-boy-who-saw-the-truth";
+
+export const PRIMARY_ROOM_FALLBACK: Room = {
+  id: "primary-room",
+  slug: PRIMARY_ROOM_SLUG,
+  title: "The Boy Who Saw The Truth",
+  author_name: "Truth Chronicles",
+  author_id: null,
+  description:
+    "The original serialized dark-fantasy chronicle, complete with The Keeper, Community Halls, Character Personas, and The Scriptorium.",
+  genre: "Dark Fantasy",
+  tags: ["chronicle", "mystery", "magic", "prophecy"],
+  cover_url: null,
+  banner_url: null,
+  is_featured: true,
+  status: "published",
+  created_at: "2026-01-01T00:00:00.000Z",
+};
+
+function isMissingRoomsTableError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("could not find the table") ||
+    lower.includes("pgrst205") ||
+    lower.includes('relation "public.rooms" does not exist')
+  );
+}
+
 const ROOM_COLUMNS =
   "id, slug, title, author_name, author_id, description, genre, tags, cover_url, banner_url, is_featured, status, created_at";
 
@@ -33,7 +61,16 @@ export async function fetchRooms(searchQuery?: string): Promise<Room[]> {
   }
 
   const { data, error } = await query;
-  if (error) throw new Error(`Could not load sanctuaries: ${error.message}`);
+  if (error) {
+    if (isMissingRoomsTableError(error.message)) {
+      if (!searchQuery?.trim()) return [PRIMARY_ROOM_FALLBACK];
+      const term = searchQuery.trim().toLowerCase();
+      const hay =
+        `${PRIMARY_ROOM_FALLBACK.title} ${PRIMARY_ROOM_FALLBACK.author_name} ${PRIMARY_ROOM_FALLBACK.description ?? ""}`.toLowerCase();
+      return hay.includes(term) ? [PRIMARY_ROOM_FALLBACK] : [];
+    }
+    throw new Error(`Could not load sanctuaries: ${error.message}`);
+  }
   return data ?? [];
 }
 
@@ -44,6 +81,14 @@ export async function fetchRoomBySlug(slug: string): Promise<Room | null> {
     .eq("slug", slug)
     .maybeSingle();
 
-  if (error) throw new Error(`Could not load sanctuary: ${error.message}`);
+  if (error) {
+    if (slug === PRIMARY_ROOM_SLUG && isMissingRoomsTableError(error.message)) {
+      return PRIMARY_ROOM_FALLBACK;
+    }
+    throw new Error(`Could not load sanctuary: ${error.message}`);
+  }
+  if (!data && slug === PRIMARY_ROOM_SLUG) {
+    return PRIMARY_ROOM_FALLBACK;
+  }
   return data;
 }

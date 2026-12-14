@@ -31,6 +31,7 @@ import { Route as AdminTranslationsRouteImport } from './routes/admin.translatio
 import { Route as AdminWatcherRouteImport } from './routes/admin.watcher'
 import { Route as ChaptersIndexRouteImport } from './routes/chapters.index'
 import { Route as ChaptersSlugRouteImport } from './routes/chapters.$slug'
+import { Route as CharactersChatRouteImport } from './routes/characters.chat'
 import { Route as ChatSlugRouteImport } from './routes/chat.$slug'
 import { Route as SanctuaryRoomSlugRouteImport } from './routes/sanctuary.$roomSlug'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
@@ -44,6 +45,8 @@ import { Route as ApiWatcherChatRouteImport } from './routes/api/watcher.chat'
 import { Route as ApiWatcherTtsRouteImport } from './routes/api/watcher.tts'
 import { Route as SanctuaryRoomSlugIndexRouteImport } from './routes/sanctuary.$roomSlug.index'
 import { Route as SanctuaryRoomSlugAdminRouteImport } from './routes/sanctuary.$roomSlug.admin'
+import { Route as SanctuaryRoomSlugCharactersRouteImport } from './routes/sanctuary.$roomSlug.characters'
+import { Route as SanctuaryRoomSlugHallsRouteImport } from './routes/sanctuary.$roomSlug.halls'
 import { Route as SanctuaryRoomSlugKeeperRouteImport } from './routes/sanctuary.$roomSlug.keeper'
 import { Route as SanctuaryRoomSlugSettingsRouteImport } from './routes/sanctuary.$roomSlug.settings'
 import { Route as SanctuaryRoomSlugChaptersIndexRouteImport } from './routes/sanctuary.$roomSlug.chapters.index'
@@ -161,6 +164,11 @@ const ChaptersSlugRoute = ChaptersSlugRouteImport.update({
   path: '/$slug',
   getParentRoute: () => ChaptersRoute,
 } as any)
+const CharactersChatRoute = CharactersChatRouteImport.update({
+  id: '/characters/chat',
+  path: '/characters/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ChatSlugRoute = ChatSlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
@@ -227,6 +235,17 @@ const SanctuaryRoomSlugAdminRoute = SanctuaryRoomSlugAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => SanctuaryRoomSlugRoute,
 } as any)
+const SanctuaryRoomSlugCharactersRoute =
+  SanctuaryRoomSlugCharactersRouteImport.update({
+    id: '/characters',
+    path: '/characters',
+    getParentRoute: () => SanctuaryRoomSlugRoute,
+  } as any)
+const SanctuaryRoomSlugHallsRoute = SanctuaryRoomSlugHallsRouteImport.update({
+  id: '/halls',
+  path: '/halls',
+  getParentRoute: () => SanctuaryRoomSlugRoute,
+} as any)
 const SanctuaryRoomSlugKeeperRoute = SanctuaryRoomSlugKeeperRouteImport.update({
   id: '/keeper',
   path: '/keeper',
@@ -272,6 +291,7 @@ export interface FileRoutesByFullPath {
   '/admin/translations': typeof AdminTranslationsRoute
   '/admin/watcher': typeof AdminWatcherRoute
   '/chapters/$slug': typeof ChaptersSlugRoute
+  '/characters/chat': typeof CharactersChatRoute
   '/chat/$slug': typeof ChatSlugRoute
   '/sanctuary/$roomSlug': typeof SanctuaryRoomSlugRouteWithChildren
   '/u/$username': typeof UUsernameRoute
@@ -286,6 +306,8 @@ export interface FileRoutesByFullPath {
   '/api/watcher/chat': typeof ApiWatcherChatRoute
   '/api/watcher/tts': typeof ApiWatcherTtsRoute
   '/sanctuary/$roomSlug/admin': typeof SanctuaryRoomSlugAdminRoute
+  '/sanctuary/$roomSlug/characters': typeof SanctuaryRoomSlugCharactersRoute
+  '/sanctuary/$roomSlug/halls': typeof SanctuaryRoomSlugHallsRoute
   '/sanctuary/$roomSlug/keeper': typeof SanctuaryRoomSlugKeeperRoute
   '/sanctuary/$roomSlug/settings': typeof SanctuaryRoomSlugSettingsRoute
   '/sanctuary/$roomSlug/': typeof SanctuaryRoomSlugIndexRoute
@@ -311,6 +333,7 @@ export interface FileRoutesByTo {
   '/admin/translations': typeof AdminTranslationsRoute
   '/admin/watcher': typeof AdminWatcherRoute
   '/chapters/$slug': typeof ChaptersSlugRoute
+  '/characters/chat': typeof CharactersChatRoute
   '/chat/$slug': typeof ChatSlugRoute
   '/u/$username': typeof UUsernameRoute
   '/admin': typeof AdminIndexRoute
@@ -324,6 +347,8 @@ export interface FileRoutesByTo {
   '/api/watcher/chat': typeof ApiWatcherChatRoute
   '/api/watcher/tts': typeof ApiWatcherTtsRoute
   '/sanctuary/$roomSlug/admin': typeof SanctuaryRoomSlugAdminRoute
+  '/sanctuary/$roomSlug/characters': typeof SanctuaryRoomSlugCharactersRoute
+  '/sanctuary/$roomSlug/halls': typeof SanctuaryRoomSlugHallsRoute
   '/sanctuary/$roomSlug/keeper': typeof SanctuaryRoomSlugKeeperRoute
   '/sanctuary/$roomSlug/settings': typeof SanctuaryRoomSlugSettingsRoute
   '/sanctuary/$roomSlug': typeof SanctuaryRoomSlugIndexRoute
@@ -352,6 +377,7 @@ export interface FileRoutesById {
   '/admin/translations': typeof AdminTranslationsRoute
   '/admin/watcher': typeof AdminWatcherRoute
   '/chapters/$slug': typeof ChaptersSlugRoute
+  '/characters/chat': typeof CharactersChatRoute
   '/chat/$slug': typeof ChatSlugRoute
   '/sanctuary/$roomSlug': typeof SanctuaryRoomSlugRouteWithChildren
   '/u/$username': typeof UUsernameRoute
@@ -366,6 +392,8 @@ export interface FileRoutesById {
   '/api/watcher/chat': typeof ApiWatcherChatRoute
   '/api/watcher/tts': typeof ApiWatcherTtsRoute
   '/sanctuary/$roomSlug/admin': typeof SanctuaryRoomSlugAdminRoute
+  '/sanctuary/$roomSlug/characters': typeof SanctuaryRoomSlugCharactersRoute
+  '/sanctuary/$roomSlug/halls': typeof SanctuaryRoomSlugHallsRoute
   '/sanctuary/$roomSlug/keeper': typeof SanctuaryRoomSlugKeeperRoute
   '/sanctuary/$roomSlug/settings': typeof SanctuaryRoomSlugSettingsRoute
   '/sanctuary/$roomSlug/': typeof SanctuaryRoomSlugIndexRoute
@@ -395,6 +423,7 @@ export interface FileRouteTypes {
     | '/admin/translations'
     | '/admin/watcher'
     | '/chapters/$slug'
+    | '/characters/chat'
     | '/chat/$slug'
     | '/sanctuary/$roomSlug'
     | '/u/$username'
@@ -409,6 +438,8 @@ export interface FileRouteTypes {
     | '/api/watcher/chat'
     | '/api/watcher/tts'
     | '/sanctuary/$roomSlug/admin'
+    | '/sanctuary/$roomSlug/characters'
+    | '/sanctuary/$roomSlug/halls'
     | '/sanctuary/$roomSlug/keeper'
     | '/sanctuary/$roomSlug/settings'
     | '/sanctuary/$roomSlug/'
@@ -434,6 +465,7 @@ export interface FileRouteTypes {
     | '/admin/translations'
     | '/admin/watcher'
     | '/chapters/$slug'
+    | '/characters/chat'
     | '/chat/$slug'
     | '/u/$username'
     | '/admin'
@@ -447,6 +479,8 @@ export interface FileRouteTypes {
     | '/api/watcher/chat'
     | '/api/watcher/tts'
     | '/sanctuary/$roomSlug/admin'
+    | '/sanctuary/$roomSlug/characters'
+    | '/sanctuary/$roomSlug/halls'
     | '/sanctuary/$roomSlug/keeper'
     | '/sanctuary/$roomSlug/settings'
     | '/sanctuary/$roomSlug'
@@ -474,6 +508,7 @@ export interface FileRouteTypes {
     | '/admin/translations'
     | '/admin/watcher'
     | '/chapters/$slug'
+    | '/characters/chat'
     | '/chat/$slug'
     | '/sanctuary/$roomSlug'
     | '/u/$username'
@@ -488,6 +523,8 @@ export interface FileRouteTypes {
     | '/api/watcher/chat'
     | '/api/watcher/tts'
     | '/sanctuary/$roomSlug/admin'
+    | '/sanctuary/$roomSlug/characters'
+    | '/sanctuary/$roomSlug/halls'
     | '/sanctuary/$roomSlug/keeper'
     | '/sanctuary/$roomSlug/settings'
     | '/sanctuary/$roomSlug/'
@@ -512,6 +549,7 @@ export interface RootRouteChildren {
   WatcherRoute: typeof WatcherRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  CharactersChatRoute: typeof CharactersChatRoute
   SanctuaryRoomSlugRoute: typeof SanctuaryRoomSlugRouteWithChildren
   UUsernameRoute: typeof UUsernameRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -680,6 +718,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChaptersSlugRouteImport
       parentRoute: typeof ChaptersRoute
     }
+    '/characters/chat': {
+      id: '/characters/chat'
+      path: '/characters/chat'
+      fullPath: '/characters/chat'
+      preLoaderRoute: typeof CharactersChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/chat/$slug': {
       id: '/chat/$slug'
       path: '/$slug'
@@ -771,6 +816,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SanctuaryRoomSlugAdminRouteImport
       parentRoute: typeof SanctuaryRoomSlugRoute
     }
+    '/sanctuary/$roomSlug/characters': {
+      id: '/sanctuary/$roomSlug/characters'
+      path: '/characters'
+      fullPath: '/sanctuary/$roomSlug/characters'
+      preLoaderRoute: typeof SanctuaryRoomSlugCharactersRouteImport
+      parentRoute: typeof SanctuaryRoomSlugRoute
+    }
+    '/sanctuary/$roomSlug/halls': {
+      id: '/sanctuary/$roomSlug/halls'
+      path: '/halls'
+      fullPath: '/sanctuary/$roomSlug/halls'
+      preLoaderRoute: typeof SanctuaryRoomSlugHallsRouteImport
+      parentRoute: typeof SanctuaryRoomSlugRoute
+    }
     '/sanctuary/$roomSlug/keeper': {
       id: '/sanctuary/$roomSlug/keeper'
       path: '/keeper'
@@ -844,6 +903,8 @@ const ChatRouteWithChildren = ChatRoute._addFileChildren(ChatRouteChildren)
 
 interface SanctuaryRoomSlugRouteChildren {
   SanctuaryRoomSlugAdminRoute: typeof SanctuaryRoomSlugAdminRoute
+  SanctuaryRoomSlugCharactersRoute: typeof SanctuaryRoomSlugCharactersRoute
+  SanctuaryRoomSlugHallsRoute: typeof SanctuaryRoomSlugHallsRoute
   SanctuaryRoomSlugKeeperRoute: typeof SanctuaryRoomSlugKeeperRoute
   SanctuaryRoomSlugSettingsRoute: typeof SanctuaryRoomSlugSettingsRoute
   SanctuaryRoomSlugIndexRoute: typeof SanctuaryRoomSlugIndexRoute
@@ -853,6 +914,8 @@ interface SanctuaryRoomSlugRouteChildren {
 
 const SanctuaryRoomSlugRouteChildren: SanctuaryRoomSlugRouteChildren = {
   SanctuaryRoomSlugAdminRoute: SanctuaryRoomSlugAdminRoute,
+  SanctuaryRoomSlugCharactersRoute: SanctuaryRoomSlugCharactersRoute,
+  SanctuaryRoomSlugHallsRoute: SanctuaryRoomSlugHallsRoute,
   SanctuaryRoomSlugKeeperRoute: SanctuaryRoomSlugKeeperRoute,
   SanctuaryRoomSlugSettingsRoute: SanctuaryRoomSlugSettingsRoute,
   SanctuaryRoomSlugIndexRoute: SanctuaryRoomSlugIndexRoute,
@@ -882,6 +945,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
+  CharactersChatRoute: CharactersChatRoute,
   SanctuaryRoomSlugRoute: SanctuaryRoomSlugRouteWithChildren,
   UUsernameRoute: UUsernameRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,

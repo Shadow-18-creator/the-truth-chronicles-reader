@@ -5,7 +5,15 @@ import { fetchRoomBySlug } from "@/lib/rooms";
 import { getRoomChapters } from "@/lib/room-data.functions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { BookOpen, Eye, ShieldCheck, Sparkles, ArrowRight, User, Feather } from "lucide-react";
+import {
+  BookOpen,
+  Eye,
+  ShieldCheck,
+  ArrowRight,
+  Feather,
+  MessageSquare,
+  Users,
+} from "lucide-react";
 
 export const Route = createFileRoute("/sanctuary/$roomSlug/")({
   component: SanctuaryIndexPage,
@@ -100,6 +108,28 @@ function SanctuaryIndexPage() {
             >
               <Link to="/sanctuary/$roomSlug/keeper" params={{ roomSlug }}>
                 <Eye className="h-4 w-4 mr-2 text-primary" /> Speak with The Keeper
+              </Link>
+            </Button>
+
+            <Button
+              asChild
+              size="lg"
+              variant="outline"
+              className="border-primary/40 hover:bg-primary/10 px-6"
+            >
+              <Link to="/sanctuary/$roomSlug/halls" params={{ roomSlug }}>
+                <MessageSquare className="h-4 w-4 mr-2 text-primary" /> Halls & Rooms
+              </Link>
+            </Button>
+
+            <Button
+              asChild
+              size="lg"
+              variant="outline"
+              className="border-primary/40 hover:bg-primary/10 px-6"
+            >
+              <Link to="/sanctuary/$roomSlug/characters" params={{ roomSlug }}>
+                <Users className="h-4 w-4 mr-2 text-primary" /> Characters
               </Link>
             </Button>
 

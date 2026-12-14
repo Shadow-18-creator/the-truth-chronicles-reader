@@ -6,9 +6,17 @@ import { getRoomChapters } from "@/lib/room-data.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Eye, Send, Loader2, Bot, User } from "lucide-react";
+import { Eye, Send, Loader2, Bot, User, Volume2, Square } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { toast } from "sonner";
+import { VOICES } from "@/lib/watcher-voices";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export const Route = createFileRoute("/sanctuary/$roomSlug/keeper")({
   component: SanctuaryKeeperPage,
@@ -36,7 +44,65 @@ function SanctuaryKeeperPage() {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [voiceId, setVoiceId] = useState(VOICES[0]?.id ?? "onwK4e9ZLuTAKqWW03F9");
+  const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
+  const [loadingVoiceIdx, setLoadingVoiceIdx] = useState<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  const stopVoice = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    setSpeakingIdx(null);
+    setLoadingVoiceIdx(null);
+  };
+
+  useEffect(() => stopVoice, []);
+
+  const speakMessage = async (idx: number, text: string) => {
+    if (speakingIdx === idx) {
+      stopVoice();
+      return;
+    }
+    stopVoice();
+    setLoadingVoiceIdx(idx);
+    try {
+      const res = await fetch("/api/keeper/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roomSlug, text: text.slice(0, 2500), voiceId }),
+      });
+      if (!res.ok) {
+        const msg = (await res.text()).trim() || "Voice narration is unavailable.";
+        toast.error(msg);
+        setLoadingVoiceIdx(null);
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      setLoadingVoiceIdx(null);
+      setSpeakingIdx(idx);
+      audio.onended = () => {
+        URL.revokeObjectURL(url);
+        setSpeakingIdx(null);
+        audioRef.current = null;
+      };
+      audio.onerror = () => {
+        URL.revokeObjectURL(url);
+        setSpeakingIdx(null);
+        audioRef.current = null;
+      };
+      await audio.play();
+    } catch {
+      toast.error("Could not play Keeper voice.");
+      setLoadingVoiceIdx(null);
+      setSpeakingIdx(null);
+    }
+  };
 
   // Default welcome message when entering this room's Keeper
   useEffect(() => {
@@ -123,9 +189,24 @@ function SanctuaryKeeperPage() {
           </p>
         </div>
 
-        <div className="text-xs text-muted-foreground bg-muted/40 px-3 py-1.5 rounded-lg border border-border/40">
-          Chamber Corpus:{" "}
-          <strong className="text-foreground">{chapters.length} chapters loaded</strong>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={voiceId} onValueChange={setVoiceId}>
+            <SelectTrigger className="w-[190px] h-8 text-xs bg-muted/40 border-border/40">
+              <Volume2 className="h-3.5 w-3.5 mr-1.5 text-primary shrink-0" />
+              <SelectValue placeholder="Keeper Voice" />
+            </SelectTrigger>
+            <SelectContent>
+              {VOICES.map((v) => (
+                <SelectItem key={v.id} value={v.id} className="text-xs">
+                  {v.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <div className="text-xs text-muted-foreground bg-muted/40 px-3 py-1.5 rounded-lg border border-border/40">
+            Chamber Corpus:{" "}
+            <strong className="text-foreground">{chapters.length} chapters loaded</strong>
+          </div>
         </div>
       </div>
 
@@ -155,7 +236,33 @@ function SanctuaryKeeperPage() {
                   : "bg-muted/70 border border-border/60 rounded-tl-none text-foreground font-body text-base"
               }`}
             >
-              {m.content}
+              <p className="whitespace-pre-wrap">{m.content}</p>
+              {m.role === "assistant" && (
+                <div className="mt-2 pt-2 border-t border-border/30 flex justify-end">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void speakMessage(idx, m.content)}
+                    disabled={loadingVoiceIdx === idx}
+                    className="h-7 px-2 text-xs text-muted-foreground hover:text-primary"
+                  >
+                    {loadingVoiceIdx === idx ? (
+                      <>
+                        <Loader2 className="h-3 w-3 mr-1 animate-spin" /> Generating voice…
+                      </>
+                    ) : speakingIdx === idx ? (
+                      <>
+                        <Square className="h-3 w-3 mr-1 text-primary" /> Stop
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="h-3 w-3 mr-1" /> Listen
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         ))}
