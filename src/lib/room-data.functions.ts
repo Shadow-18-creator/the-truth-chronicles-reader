@@ -1,9 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
+import { canManageSanctuary } from "@/lib/room-access.server";
 import { getRoomDatabase, PRIMARY_ROOM_SLUG } from "@/lib/room-integrations.server";
+
+const roomSlugSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 
 function getPublicFallbackClient() {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
@@ -13,13 +21,6 @@ function getPublicFallbackClient() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
-
-const roomSlug = z
-  .string()
-  .trim()
-  .min(1)
-  .max(100)
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 
 async function getPublishedRoom(slug: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -34,8 +35,29 @@ async function getPublishedRoom(slug: string) {
   return room;
 }
 
+async function assertRoomManager(
+  supabase: SupabaseClient<Database>,
+  slug: string,
+  userId: string,
+  forbiddenMessage: string,
+) {
+  const { data: room, error } = await supabase
+    .from("rooms")
+    .select("id, slug, author_id")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!room || !(await canManageSanctuary(supabase, room, userId))) {
+    throw new Error(forbiddenMessage);
+  }
+  return room;
+}
+
+/** Lists published chapters for a sanctuary, falling back to public chapters for the primary sanctuary. */
 export const getRoomChapters = createServerFn({ method: "GET" })
-  .inputValidator((input: { roomSlug: string }) => ({ roomSlug: roomSlug.parse(input.roomSlug) }))
+  .inputValidator((input: { roomSlug: string }) => ({
+    roomSlug: roomSlugSchema.parse(input.roomSlug),
+  }))
   .handler(async ({ data }) => {
     try {
       const room = await getPublishedRoom(data.roomSlug);
@@ -48,12 +70,12 @@ export const getRoomChapters = createServerFn({ method: "GET" })
         ? await query.eq("room_id", room.id).order("number", { ascending: true })
         : await query.order("number", { ascending: true });
       if (error) throw new Error(`Could not load sanctuary chapters: ${error.message}`);
-      return (chapters ?? []).map((chapter) => ({
-        ...chapter,
+      return (chapters ?? []).map((ch) => ({
+        ...ch,
         room_slug: room.slug,
-        summary: chapter.summary ?? "",
+        summary: ch.summary ?? "",
         content: "",
-        published_at: chapter.published_at ?? "",
+        published_at: ch.published_at ?? "",
       }));
     } catch (err) {
       if (data.roomSlug === PRIMARY_ROOM_SLUG) {
@@ -65,12 +87,12 @@ export const getRoomChapters = createServerFn({ method: "GET" })
             .not("published_at", "is", null)
             .order("number", { ascending: true });
           if (!error && chapters) {
-            return chapters.map((chapter) => ({
-              ...chapter,
+            return chapters.map((ch) => ({
+              ...ch,
               room_slug: PRIMARY_ROOM_SLUG,
-              summary: chapter.summary ?? "",
+              summary: ch.summary ?? "",
               content: "",
-              published_at: chapter.published_at ?? "",
+              published_at: ch.published_at ?? "",
             }));
           }
         }
@@ -79,9 +101,10 @@ export const getRoomChapters = createServerFn({ method: "GET" })
     }
   });
 
+/** Loads a single published chapter by slug for a sanctuary. */
 export const getRoomChapter = createServerFn({ method: "GET" })
   .inputValidator((input: { roomSlug: string; chapterSlug: string }) => ({
-    roomSlug: roomSlug.parse(input.roomSlug),
+    roomSlug: roomSlugSchema.parse(input.roomSlug),
     chapterSlug: z.string().trim().min(1).max(150).parse(input.chapterSlug),
   }))
   .handler(async ({ data }) => {
@@ -129,12 +152,13 @@ export const getRoomChapter = createServerFn({ method: "GET" })
     }
   });
 
+/** Publishes a new chapter inside a sanctuary (author/owner only). */
 export const createRoomChapter = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
     z
       .object({
-        roomSlug: roomSlug,
+        roomSlug: roomSlugSchema,
         number: z.number().int().positive(),
         slug: z
           .string()
@@ -150,22 +174,12 @@ export const createRoomChapter = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { data: room, error: roomError } = await context.supabase
-      .from("rooms")
-      .select("id, slug, author_id")
-      .eq("slug", data.roomSlug)
-      .maybeSingle();
-    if (roomError) throw new Error(roomError.message);
-    let canManage = Boolean(room && room.author_id === context.userId);
-    if (room && !canManage && room.slug === "the-boy-who-saw-the-truth") {
-      const { data, error } = await context.supabase.rpc("has_role", {
-        _user_id: context.userId,
-        _role: "admin",
-      });
-      if (error) throw new Error(`Could not verify sanctuary access: ${error.message}`);
-      canManage = Boolean(data);
-    }
-    if (!room || !canManage) throw new Error("Only this room's author can publish chapters.");
+    const room = await assertRoomManager(
+      context.supabase,
+      data.roomSlug,
+      context.userId,
+      "Only this room's author can publish chapters.",
+    );
 
     const { client, usesPlatformDatabase } = await getRoomDatabase(room.id, data.roomSlug);
     const chapterValues = {
@@ -187,34 +201,19 @@ export const createRoomChapter = createServerFn({ method: "POST" })
     return chapter;
   });
 
+/** Deletes a chapter from a sanctuary (author/owner only). */
 export const deleteRoomChapter = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
-    z
-      .object({
-        roomSlug: roomSlug,
-        chapterId: z.string().uuid(),
-      })
-      .strict()
-      .parse(input),
+    z.object({ roomSlug: roomSlugSchema, chapterId: z.string().uuid() }).strict().parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { data: room, error: roomError } = await context.supabase
-      .from("rooms")
-      .select("id, slug, author_id")
-      .eq("slug", data.roomSlug)
-      .maybeSingle();
-    if (roomError) throw new Error(roomError.message);
-    let canManage = Boolean(room && room.author_id === context.userId);
-    if (room && !canManage && room.slug === "the-boy-who-saw-the-truth") {
-      const { data, error } = await context.supabase.rpc("has_role", {
-        _user_id: context.userId,
-        _role: "admin",
-      });
-      if (error) throw new Error(`Could not verify sanctuary access: ${error.message}`);
-      canManage = Boolean(data);
-    }
-    if (!room || !canManage) throw new Error("Only this room's author can delete chapters.");
+    const room = await assertRoomManager(
+      context.supabase,
+      data.roomSlug,
+      context.userId,
+      "Only this room's author can delete chapters.",
+    );
 
     const { client, usesPlatformDatabase } = await getRoomDatabase(room.id, data.roomSlug);
     const query = client.from("chapters").delete().eq("id", data.chapterId);

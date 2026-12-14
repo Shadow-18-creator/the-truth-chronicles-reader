@@ -1,8 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { Database } from "@/integrations/supabase/types";
+import { assertAdminOrSuperAdmin } from "@/lib/room-access.server";
 
 const createRoomSchema = z
   .object({
@@ -32,21 +31,7 @@ const assignOwnerSchema = z
   })
   .strict();
 
-async function assertSuperAdmin(supabase: SupabaseClient<Database>, userId: string) {
-  const { data: isAdmin, error: adminErr } = await supabase.rpc("has_role", {
-    _user_id: userId,
-    _role: "admin",
-  });
-  if (!adminErr && isAdmin === true) return;
-
-  const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", userId);
-
-  const ok = (roles ?? []).some(
-    (r) => String(r.role) === "admin" || String(r.role) === "super_admin",
-  );
-  if (!ok) throw new Error("Forbidden: Super Admin access required.");
-}
-
+/** Creates a private draft sanctuary owned by the authenticated author. */
 export const createRoomForAuthor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => createRoomSchema.parse(input))
@@ -70,10 +55,15 @@ export const createRoomForAuthor = createServerFn({ method: "POST" })
     return room;
   });
 
+/** Lists registered user profiles for Super Admin sanctuary owner assignment. */
 export const listRegisteredUsers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertAdminOrSuperAdmin(
+      context.supabase,
+      context.userId,
+      "Forbidden: Super Admin access required.",
+    );
     const { data, error } = await context.supabase
       .from("profiles")
       .select("id, username, display_name")
@@ -82,11 +72,16 @@ export const listRegisteredUsers = createServerFn({ method: "GET" })
     return data ?? [];
   });
 
+/** Spawns a new sanctuary as Super Admin, assigns its owner, and provisions its Author Room. */
 export const superAdminCreateSanctuary = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => superAdminCreateSchema.parse(input))
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertAdminOrSuperAdmin(
+      context.supabase,
+      context.userId,
+      "Forbidden: Super Admin access required.",
+    );
     const ownerId = data.ownerUserId || context.userId;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -107,11 +102,9 @@ export const superAdminCreateSanctuary = createServerFn({ method: "POST" })
 
     if (error) throw new Error(`Could not create sanctuary: ${error.message}`);
 
-    // Provision a dedicated Author Chat Room for this sanctuary
-    const authorChatSlug = `author-${room.slug}`;
     await supabaseAdmin.from("chat_rooms").upsert(
       {
-        slug: authorChatSlug,
+        slug: `author-${room.slug}`,
         name: `${room.title} — Author Room`,
         description: `Private sanctuary hall for readers and ${data.authorName}.`,
         kind: "author",
@@ -122,19 +115,20 @@ export const superAdminCreateSanctuary = createServerFn({ method: "POST" })
     return room;
   });
 
+/** Reassigns ownership (`author_id` and optional `author_name`) of an existing sanctuary. */
 export const assignSanctuaryOwner = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => assignOwnerSchema.parse(input))
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertAdminOrSuperAdmin(
+      context.supabase,
+      context.userId,
+      "Forbidden: Super Admin access required.",
+    );
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const updates: { author_id: string; author_name?: string } = {
-      author_id: data.ownerUserId,
-    };
-    if (data.authorName) {
-      updates.author_name = data.authorName;
-    }
+    const updates: { author_id: string; author_name?: string } = { author_id: data.ownerUserId };
+    if (data.authorName) updates.author_name = data.authorName;
 
     const { data: updated, error } = await supabaseAdmin
       .from("rooms")

@@ -10,6 +10,7 @@ import { Eye, Send, Loader2, Bot, User, Volume2, Square } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { toast } from "sonner";
 import { VOICES } from "@/lib/watcher-voices";
+import { useTtsPlayer } from "@/hooks/use-tts-player";
 import {
   Select,
   SelectContent,
@@ -45,64 +46,8 @@ function SanctuaryKeeperPage() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [voiceId, setVoiceId] = useState(VOICES[0]?.id ?? "onwK4e9ZLuTAKqWW03F9");
-  const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
-  const [loadingVoiceIdx, setLoadingVoiceIdx] = useState<number | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const tts = useTtsPlayer("/api/keeper/tts");
   const scrollRef = useRef<HTMLDivElement>(null);
-
-  const stopVoice = () => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current = null;
-    }
-    setSpeakingIdx(null);
-    setLoadingVoiceIdx(null);
-  };
-
-  useEffect(() => stopVoice, []);
-
-  const speakMessage = async (idx: number, text: string) => {
-    if (speakingIdx === idx) {
-      stopVoice();
-      return;
-    }
-    stopVoice();
-    setLoadingVoiceIdx(idx);
-    try {
-      const res = await fetch("/api/keeper/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ roomSlug, text: text.slice(0, 2500), voiceId }),
-      });
-      if (!res.ok) {
-        const msg = (await res.text()).trim() || "Voice narration is unavailable.";
-        toast.error(msg);
-        setLoadingVoiceIdx(null);
-        return;
-      }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audioRef.current = audio;
-      setLoadingVoiceIdx(null);
-      setSpeakingIdx(idx);
-      audio.onended = () => {
-        URL.revokeObjectURL(url);
-        setSpeakingIdx(null);
-        audioRef.current = null;
-      };
-      audio.onerror = () => {
-        URL.revokeObjectURL(url);
-        setSpeakingIdx(null);
-        audioRef.current = null;
-      };
-      await audio.play();
-    } catch {
-      toast.error("Could not play Keeper voice.");
-      setLoadingVoiceIdx(null);
-      setSpeakingIdx(null);
-    }
-  };
 
   // Default welcome message when entering this room's Keeper
   useEffect(() => {
@@ -243,15 +188,17 @@ function SanctuaryKeeperPage() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => void speakMessage(idx, m.content)}
-                    disabled={loadingVoiceIdx === idx}
+                    onClick={() =>
+                      void tts.play(idx, { roomSlug, text: m.content.slice(0, 2500), voiceId })
+                    }
+                    disabled={tts.loadingKey === idx}
                     className="h-7 px-2 text-xs text-muted-foreground hover:text-primary"
                   >
-                    {loadingVoiceIdx === idx ? (
+                    {tts.loadingKey === idx ? (
                       <>
                         <Loader2 className="h-3 w-3 mr-1 animate-spin" /> Generating voice…
                       </>
-                    ) : speakingIdx === idx ? (
+                    ) : tts.speakingKey === idx ? (
                       <>
                         <Square className="h-3 w-3 mr-1 text-primary" /> Stop
                       </>
