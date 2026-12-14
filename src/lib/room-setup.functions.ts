@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { assertAdminOrSuperAdmin } from "@/lib/room-access.server";
+import { assertAdminOrSuperAdmin, getAdminOrUserClient } from "@/lib/room-access.server";
 
 const createRoomSchema = z
   .object({
@@ -84,8 +84,8 @@ export const superAdminCreateSanctuary = createServerFn({ method: "POST" })
     );
     const ownerId = data.ownerUserId || context.userId;
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: room, error } = await supabaseAdmin
+    const db = await getAdminOrUserClient(context.supabase);
+    const { data: room, error } = await db
       .from("rooms")
       .insert({
         title: data.title,
@@ -102,15 +102,19 @@ export const superAdminCreateSanctuary = createServerFn({ method: "POST" })
 
     if (error) throw new Error(`Could not create sanctuary: ${error.message}`);
 
-    await supabaseAdmin.from("chat_rooms").upsert(
-      {
-        slug: `author-${room.slug}`,
-        name: `${room.title} — Author Room`,
-        description: `Private sanctuary hall for readers and ${data.authorName}.`,
-        kind: "author",
-      },
-      { onConflict: "slug" },
-    );
+    try {
+      await db.from("chat_rooms").upsert(
+        {
+          slug: `author-${room.slug}`,
+          name: `${room.title} — Author Room`,
+          description: `Private sanctuary hall for readers and ${data.authorName}.`,
+          kind: "author",
+        },
+        { onConflict: "slug" },
+      );
+    } catch {
+      // Author room will be provisioned on first visit if RLS restricts client inserts
+    }
 
     return room;
   });
@@ -125,12 +129,12 @@ export const assignSanctuaryOwner = createServerFn({ method: "POST" })
       context.userId,
       "Forbidden: Super Admin access required.",
     );
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = await getAdminOrUserClient(context.supabase);
 
     const updates: { author_id: string; author_name?: string } = { author_id: data.ownerUserId };
     if (data.authorName) updates.author_name = data.authorName;
 
-    const { data: updated, error } = await supabaseAdmin
+    const { data: updated, error } = await db
       .from("rooms")
       .update(updates)
       .eq("id", data.roomId)

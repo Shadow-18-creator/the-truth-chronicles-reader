@@ -113,10 +113,11 @@ export const ensureSanctuaryAuthorHall = createServerFn({ method: "POST" })
     if (!input?.roomSlug?.trim()) throw new Error("Sanctuary slug required");
     return input;
   })
-  .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  .handler(async ({ data, context }) => {
+    const { getAdminOrUserClient } = await import("@/lib/room-access.server");
+    const db = await getAdminOrUserClient(context.supabase);
     const slug = `author-${data.roomSlug.trim()}`;
-    const { data: existing } = await supabaseAdmin
+    const { data: existing } = await db
       .from("chat_rooms")
       .select("id, slug, name, description, kind")
       .eq("slug", slug)
@@ -125,7 +126,7 @@ export const ensureSanctuaryAuthorHall = createServerFn({ method: "POST" })
     if (existing) return existing;
 
     if (data.roomSlug.trim() === "the-boy-who-saw-the-truth") {
-      const { data: legacy } = await supabaseAdmin
+      const { data: legacy } = await db
         .from("chat_rooms")
         .select("id, slug, name, description, kind")
         .eq("slug", "author-room")
@@ -133,7 +134,7 @@ export const ensureSanctuaryAuthorHall = createServerFn({ method: "POST" })
       if (legacy) return legacy;
     }
 
-    const { data: created, error } = await supabaseAdmin
+    const { data: created, error } = await db
       .from("chat_rooms")
       .insert({
         slug,

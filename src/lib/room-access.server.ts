@@ -44,3 +44,17 @@ export async function canManageSanctuary(
   }
   return false;
 }
+
+/**
+ * Returns `supabaseAdmin` when `SUPABASE_SERVICE_ROLE_KEY` is configured on the
+ * server, otherwise falls back to the caller's authenticated RLS client.
+ */
+export async function getAdminOrUserClient(
+  fallbackClient: SupabaseClient<Database>,
+): Promise<SupabaseClient<Database>> {
+  if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    return supabaseAdmin;
+  }
+  return fallbackClient;
+}
