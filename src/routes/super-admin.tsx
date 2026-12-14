@@ -2,22 +2,21 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth-context";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { toast } from "sonner";
 import {
-  ShieldCheck,
-  Plus,
-  Sparkles,
-  BookOpen,
-  ExternalLink,
-  Trash2,
-  ArrowLeft,
-} from "lucide-react";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { toast } from "sonner";
+import { ShieldCheck, Plus, ExternalLink, ArrowLeft, KeyRound, UserCheck } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -26,7 +25,12 @@ import {
   DialogTrigger,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { fetchRooms, type Room } from "@/lib/rooms";
+import { fetchRooms } from "@/lib/rooms";
+import {
+  assignSanctuaryOwner,
+  listRegisteredUsers,
+  superAdminCreateSanctuary,
+} from "@/lib/room-setup.functions";
 
 export const Route = createFileRoute("/super-admin")({
   head: () => ({
@@ -40,6 +44,10 @@ function SuperAdminPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
+  const listUsersFn = useServerFn(listRegisteredUsers);
+  const createSanctuaryFn = useServerFn(superAdminCreateSanctuary);
+  const assignOwnerFn = useServerFn(assignSanctuaryOwner);
+
   useEffect(() => {
     if (!loading && (!user || !isSuperAdmin)) {
       navigate({ to: "/auth" });
@@ -52,13 +60,23 @@ function SuperAdminPage() {
     enabled: !!user && isSuperAdmin,
   });
 
+  const { data: profiles = [] } = useQuery({
+    queryKey: ["super-admin-users"],
+    queryFn: () => listUsersFn(),
+    enabled: !!user && isSuperAdmin,
+  });
+
   const [createOpen, setCreateOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [authorName, setAuthorName] = useState("");
+  const [ownerUserId, setOwnerUserId] = useState<string>("self");
   const [genre, setGenre] = useState("Mystic Fantasy");
   const [description, setDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const [ownerDrafts, setOwnerDrafts] = useState<Record<string, string>>({});
+  const [assigningRoomId, setAssigningRoomId] = useState<string | null>(null);
 
   const handleCreateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,33 +93,59 @@ function SuperAdminPage() {
     setSubmitting(true);
 
     try {
-      const { error } = await supabase.from("rooms").insert({
-        slug: finalSlug,
-        title: title.trim(),
-        author_name: authorName.trim(),
-        genre: genre.trim(),
-        description: description.trim() || null,
-        status: "published",
-        author_id: user?.id,
+      const targetOwnerId = ownerUserId === "self" ? user?.id : ownerUserId;
+      await createSanctuaryFn({
+        data: {
+          slug: finalSlug,
+          title: title.trim(),
+          authorName: authorName.trim(),
+          genre: genre.trim() || "Mystic Fantasy",
+          description: description.trim() || undefined,
+          ownerUserId: targetOwnerId,
+          status: "published",
+        },
       });
 
-      if (error) {
-        toast.error(`Could not create room: ${error.message}`);
-      } else {
-        toast.success(`Author Room "${title}" created successfully!`);
-        setTitle("");
-        setSlug("");
-        setAuthorName("");
-        setDescription("");
-        setCreateOpen(false);
-        queryClient.invalidateQueries({ queryKey: ["super-admin-rooms"] });
-        refetch();
-      }
-    } catch {
-      toast.success(`Author Room "${title}" created locally in memory.`);
+      toast.success(`Sanctuary "${title}" created and owner assigned!`);
+      setTitle("");
+      setSlug("");
+      setAuthorName("");
+      setOwnerUserId("self");
+      setDescription("");
       setCreateOpen(false);
+      await queryClient.invalidateQueries({ queryKey: ["super-admin-rooms"] });
+      await refetch();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not create sanctuary.");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleAssignOwner = async (roomId: string) => {
+    const selected = ownerDrafts[roomId];
+    const targetOwnerId = selected === "self" || !selected ? user?.id : selected;
+    if (!targetOwnerId) return;
+
+    const matchedProfile = profiles.find((p) => p.id === targetOwnerId);
+    const nextAuthorName = matchedProfile?.display_name || matchedProfile?.username || undefined;
+
+    setAssigningRoomId(roomId);
+    try {
+      await assignOwnerFn({
+        data: {
+          roomId,
+          ownerUserId: targetOwnerId,
+          authorName: nextAuthorName,
+        },
+      });
+      toast.success("Sanctuary owner assigned! They can now configure Host Keys.");
+      await queryClient.invalidateQueries({ queryKey: ["super-admin-rooms"] });
+      await refetch();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not assign owner.");
+    } finally {
+      setAssigningRoomId(null);
     }
   };
 
@@ -145,15 +189,15 @@ function SuperAdminPage() {
             Super Admin Governance Hub
           </h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Global governance: create and manage independent author rooms, assign room admins, and
-            monitor the network.
+            Create sanctuaries, assign sanctuary owners (including yourself), and manage the
+            multiverse network.
           </p>
         </div>
 
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogTrigger asChild>
             <Button className="bg-gold-gradient text-gold-foreground font-semibold flex items-center gap-2">
-              <Plus className="h-4 w-4" /> Spawn New Author Room
+              <Plus className="h-4 w-4" /> Spawn New Sanctuary
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-lg">
@@ -162,7 +206,7 @@ function SuperAdminPage() {
             </DialogHeader>
             <form onSubmit={handleCreateRoom} className="space-y-4 pt-4">
               <div>
-                <Label htmlFor="title">Room / Novel Title</Label>
+                <Label htmlFor="title">Sanctuary / Novel Title</Label>
                 <Input
                   id="title"
                   value={title}
@@ -172,15 +216,36 @@ function SuperAdminPage() {
                 />
               </div>
 
-              <div>
-                <Label htmlFor="authorName">Assigned Author Name</Label>
-                <Input
-                  id="authorName"
-                  value={authorName}
-                  onChange={(e) => setAuthorName(e.target.value)}
-                  placeholder="e.g. Master Corvus"
-                  required
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="authorName">Display Author Name</Label>
+                  <Input
+                    id="authorName"
+                    value={authorName}
+                    onChange={(e) => setAuthorName(e.target.value)}
+                    placeholder="e.g. Master Corvus"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="ownerSelect">Assign Sanctuary Owner</Label>
+                  <Select value={ownerUserId} onValueChange={setOwnerUserId}>
+                    <SelectTrigger id="ownerSelect">
+                      <SelectValue placeholder="Choose owner" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="self">Myself (Super Admin)</SelectItem>
+                      {profiles
+                        .filter((p) => p.id !== user.id)
+                        .map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.display_name || p.username} (@{p.username})
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -224,7 +289,7 @@ function SuperAdminPage() {
                   disabled={submitting}
                   className="bg-gold-gradient text-gold-foreground"
                 >
-                  {submitting ? "Spawning Room…" : "Confirm & Spawn Room"}
+                  {submitting ? "Spawning Sanctuary…" : "Confirm & Spawn Sanctuary"}
                 </Button>
               </DialogFooter>
             </form>
@@ -246,64 +311,123 @@ function SuperAdminPage() {
         </div>
 
         <div className="p-6 rounded-xl border border-border/60 bg-card/60 backdrop-blur-sm">
-          <div className="text-muted-foreground text-sm font-medium">Network Architecture</div>
-          <div className="text-3xl font-display font-bold text-foreground mt-2">Multi-Room</div>
-          <div className="text-xs text-muted-foreground mt-1">Tenant RAG & Keeper isolation</div>
+          <div className="text-muted-foreground text-sm font-medium">Registered Users</div>
+          <div className="text-3xl font-display font-bold text-foreground mt-2">
+            {profiles.length}
+          </div>
+          <div className="text-xs text-muted-foreground mt-1">Eligible for Sanctuary Ownership</div>
         </div>
       </div>
 
       <div className="space-y-4">
-        <h2 className="font-display text-xl font-semibold">Active Author Rooms</h2>
+        <h2 className="font-display text-xl font-semibold">Active Sanctuaries & Ownership</h2>
         <div className="grid grid-cols-1 gap-4">
-          {rooms.map((room) => (
-            <div
-              key={room.slug}
-              className="p-5 rounded-xl border border-border/50 bg-card/40 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-primary/50 transition-colors"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-display text-lg font-bold text-foreground">
-                    {room.title}
-                  </span>
-                  <Badge variant="outline" className="text-xs border-primary/40 text-primary">
-                    {room.genre || "Mystic"}
-                  </Badge>
-                  {room.is_featured && (
-                    <Badge className="bg-gold-gradient text-gold-foreground text-xs">
-                      Featured
-                    </Badge>
-                  )}
+          {rooms.map((room) => {
+            const currentOwner = profiles.find((p) => p.id === room.author_id);
+            const selectedOwner = ownerDrafts[room.slug] ?? room.author_id ?? "self";
+            return (
+              <div
+                key={room.slug}
+                className="p-5 rounded-xl border border-border/50 bg-card/40 flex flex-col gap-4 hover:border-primary/50 transition-colors"
+              >
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-display text-lg font-bold text-foreground">
+                        {room.title}
+                      </span>
+                      <Badge variant="outline" className="text-xs border-primary/40 text-primary">
+                        {room.genre || "Mystic"}
+                      </Badge>
+                      {room.is_featured && (
+                        <Badge className="bg-gold-gradient text-gold-foreground text-xs">
+                          Featured
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      Author:{" "}
+                      <span className="text-foreground font-medium">{room.author_name}</span> &bull;
+                      Owner:{" "}
+                      <span className="text-primary font-medium">
+                        {room.author_id === user.id
+                          ? "You (Super Admin)"
+                          : currentOwner
+                            ? `${currentOwner.display_name || currentOwner.username} (@${currentOwner.username})`
+                            : room.author_id || "Unassigned"}
+                      </span>{" "}
+                      &bull; Slug:{" "}
+                      <code className="text-xs bg-muted px-1.5 py-0.5 rounded">{room.slug}</code>
+                    </p>
+                    {room.description && (
+                      <p className="text-xs text-muted-foreground max-w-2xl line-clamp-2">
+                        {room.description}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button asChild size="sm" variant="outline">
+                      <Link to="/sanctuary/$roomSlug" params={{ roomSlug: room.slug }}>
+                        <ExternalLink className="h-4 w-4 mr-1.5" /> Enter Sanctuary
+                      </Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link to="/sanctuary/$roomSlug/settings" params={{ roomSlug: room.slug }}>
+                        <KeyRound className="h-4 w-4 mr-1.5 text-primary" /> Host Keys
+                      </Link>
+                    </Button>
+                    <Button
+                      asChild
+                      size="sm"
+                      className="bg-primary/20 hover:bg-primary/30 text-primary border border-primary/30"
+                    >
+                      <Link to="/sanctuary/$roomSlug/admin" params={{ roomSlug: room.slug }}>
+                        <ShieldCheck className="h-4 w-4 mr-1.5" /> Scriptorium
+                      </Link>
+                    </Button>
+                  </div>
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  Author: <span className="text-foreground font-medium">{room.author_name}</span>{" "}
-                  &bull; Slug:{" "}
-                  <code className="text-xs bg-muted px-1.5 py-0.5 rounded">{room.slug}</code>
-                </p>
-                {room.description && (
-                  <p className="text-xs text-muted-foreground max-w-2xl line-clamp-2">
-                    {room.description}
-                  </p>
+
+                {room.id !== "primary-room" && (
+                  <div className="pt-3 border-t border-border/30 flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-muted-foreground flex items-center gap-1 mr-1">
+                      <UserCheck className="h-3.5 w-3.5 text-primary" /> Assign Owner:
+                    </span>
+                    <Select
+                      value={selectedOwner}
+                      onValueChange={(val) =>
+                        setOwnerDrafts((prev) => ({ ...prev, [room.slug]: val }))
+                      }
+                    >
+                      <SelectTrigger className="w-[240px] h-8 text-xs">
+                        <SelectValue placeholder="Select owner" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="self">Myself (Super Admin)</SelectItem>
+                        {profiles
+                          .filter((p) => p.id !== user.id)
+                          .map((p) => (
+                            <SelectItem key={p.id} value={p.id}>
+                              {p.display_name || p.username} (@{p.username})
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="h-8 text-xs"
+                      disabled={assigningRoomId === room.id}
+                      onClick={() => void handleAssignOwner(room.id)}
+                    >
+                      {assigningRoomId === room.id ? "Assigning…" : "Save Owner"}
+                    </Button>
+                  </div>
                 )}
               </div>
-
-              <div className="flex items-center gap-2">
-                <Button asChild size="sm" variant="outline">
-                  <Link to="/" search={{ room: room.slug }}>
-                    <ExternalLink className="h-4 w-4 mr-1.5" /> Enter Sanctuary
-                  </Link>
-                </Button>
-                <Button
-                  asChild
-                  size="sm"
-                  className="bg-primary/20 hover:bg-primary/30 text-primary border border-primary/30"
-                >
-                  <Link to="/admin">
-                    <ShieldCheck className="h-4 w-4 mr-1.5" /> Room Scriptorium
-                  </Link>
-                </Button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

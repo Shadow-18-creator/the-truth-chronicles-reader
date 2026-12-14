@@ -118,7 +118,7 @@ function SanctuaryIndexPage() {
               className="border-primary/40 hover:bg-primary/10 px-6"
             >
               <Link to="/sanctuary/$roomSlug/halls" params={{ roomSlug }}>
-                <MessageSquare className="h-4 w-4 mr-2 text-primary" /> Halls & Rooms
+                <MessageSquare className="h-4 w-4 mr-2 text-primary" /> Author Room
               </Link>
             </Button>
 

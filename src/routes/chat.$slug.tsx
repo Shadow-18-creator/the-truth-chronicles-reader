@@ -230,6 +230,33 @@ function ChatRoom() {
       </div>
     );
   if (!room) return <div className="p-8 text-muted-foreground">Loading room…</div>;
+  if (room.kind === "chapter") {
+    return (
+      <div className="p-8 text-center space-y-2">
+        <p className="font-display text-xl">Chapter Chat Retired</p>
+        <p className="text-sm text-muted-foreground">
+          Chapter-specific chat rooms have been removed. Use Whispers on chapter pages or join a
+          Global Hall.
+        </p>
+        <Link to="/chat" className="inline-flex text-sm text-primary underline pt-2">
+          Back to Global Halls
+        </Link>
+      </div>
+    );
+  }
+  if (room.kind === "author") {
+    return (
+      <div className="p-8 text-center space-y-2">
+        <p className="font-display text-xl">Sanctuary Author Room</p>
+        <p className="text-sm text-muted-foreground">
+          Author chat rooms are now hosted exclusively inside each Sanctuary.
+        </p>
+        <Link to="/explore" className="inline-flex text-sm text-primary underline pt-2">
+          Explore Sanctuaries
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-[70vh]">

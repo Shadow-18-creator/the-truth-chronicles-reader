@@ -90,9 +90,15 @@ export const saveRoomIntegration = createServerFn({ method: "POST" })
       ? await decryptRoomIntegration(existingRecord.config_ciphertext, existingRecord.config_nonce)
       : null;
 
-    const resolvedUrl = data.supabaseUrl || previous?.supabase.url;
-    const resolvedPublishableKey = data.supabasePublishableKey || previous?.supabase.publishableKey;
-    const resolvedServiceRoleKey = data.supabaseServiceRoleKey || previous?.supabase.serviceRoleKey;
+    const resolvedUrl = data.supabaseUrl || previous?.supabase.url || process.env.SUPABASE_URL;
+    const resolvedPublishableKey =
+      data.supabasePublishableKey ||
+      previous?.supabase.publishableKey ||
+      process.env.SUPABASE_PUBLISHABLE_KEY;
+    const resolvedServiceRoleKey =
+      data.supabaseServiceRoleKey ||
+      previous?.supabase.serviceRoleKey ||
+      process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!resolvedUrl || !resolvedPublishableKey || !resolvedServiceRoleKey) {
       throw new Error(
         "Provide the Supabase project URL, publishable key, and service role key to connect this room.",

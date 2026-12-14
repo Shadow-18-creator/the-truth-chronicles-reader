@@ -106,3 +106,44 @@ export const toggleUserBlock = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
+
+export const ensureSanctuaryAuthorHall = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { roomSlug: string; roomTitle?: string }) => {
+    if (!input?.roomSlug?.trim()) throw new Error("Sanctuary slug required");
+    return input;
+  })
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const slug = `author-${data.roomSlug.trim()}`;
+    const { data: existing } = await supabaseAdmin
+      .from("chat_rooms")
+      .select("id, slug, name, description, kind")
+      .eq("slug", slug)
+      .maybeSingle();
+
+    if (existing) return existing;
+
+    if (data.roomSlug.trim() === "the-boy-who-saw-the-truth") {
+      const { data: legacy } = await supabaseAdmin
+        .from("chat_rooms")
+        .select("id, slug, name, description, kind")
+        .eq("slug", "author-room")
+        .maybeSingle();
+      if (legacy) return legacy;
+    }
+
+    const { data: created, error } = await supabaseAdmin
+      .from("chat_rooms")
+      .insert({
+        slug,
+        name: `${data.roomTitle || data.roomSlug} — Author Room`,
+        description: `Sanctuary Author Chat Room for ${data.roomTitle || data.roomSlug}.`,
+        kind: "author",
+      })
+      .select("id, slug, name, description, kind")
+      .single();
+
+    if (error) throw new Error(error.message);
+    return created;
+  });

@@ -134,7 +134,7 @@ function SanctuaryLayout() {
               activeProps={{ className: "text-primary bg-primary/10 font-medium" }}
               className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
             >
-              <MessageSquare className="h-3.5 w-3.5" /> Halls
+              <MessageSquare className="h-3.5 w-3.5" /> Author Room
             </Link>
 
             <Link

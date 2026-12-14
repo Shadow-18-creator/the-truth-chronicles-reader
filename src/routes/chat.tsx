@@ -2,7 +2,7 @@ import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-r
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
-import { MessagesSquare, Crown, BookOpen } from "lucide-react";
+import { MessagesSquare } from "lucide-react";
 
 export const Route = createFileRoute("/chat")({
   head: () => ({
@@ -31,24 +31,30 @@ function ChatLayout() {
   const isRoom = pathname !== "/chat" && pathname.startsWith("/chat/");
 
   const { data: rooms } = useQuery({
-    queryKey: ["chat-rooms"],
+    queryKey: ["chat-rooms", "global"],
     enabled: !!user,
     queryFn: async () => {
-      const { data } = await supabase.from("chat_rooms").select("*").order("kind").order("name");
+      const { data } = await supabase
+        .from("chat_rooms")
+        .select("*")
+        .eq("kind", "global")
+        .order("name");
       return data ?? [];
     },
   });
 
-  const iconFor = (kind: string) =>
-    kind === "author" ? Crown : kind === "chapter" ? BookOpen : MessagesSquare;
+  const iconFor = () => MessagesSquare;
 
   return (
     <div className="container mx-auto px-4 py-12 max-w-6xl">
       <header className="text-center mb-10">
         <p className="text-primary text-xs font-sans tracking-[0.3em] uppercase mb-3">
-          Gathering Place
+          Global Gathering Place
         </p>
-        <h1 className="font-display text-5xl text-glow">The Halls</h1>
+        <h1 className="font-display text-5xl text-glow">Global Halls</h1>
+        <p className="text-sm text-muted-foreground mt-2 font-body italic">
+          Open community halls across the multiverse. Author chat rooms live inside each sanctuary.
+        </p>
       </header>
       {!loading && !user && (
         <div className="rounded-lg border border-border/40 bg-card/40 p-8 text-center">
@@ -72,7 +78,7 @@ function ChatLayout() {
             </p>
             <nav className="space-y-1">
               {rooms?.map((r) => {
-                const Icon = iconFor(r.kind);
+                const Icon = iconFor();
                 const active = pathname === `/chat/${r.slug}`;
                 return (
                   <Link
