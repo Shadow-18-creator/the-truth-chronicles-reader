@@ -28,6 +28,7 @@ import {
 import { fetchRooms } from "@/lib/rooms";
 import {
   assignSanctuaryOwner,
+  claimPrimarySanctuary,
   listRegisteredUsers,
   superAdminCreateSanctuary,
 } from "@/lib/room-setup.functions";
@@ -47,6 +48,7 @@ function SuperAdminPage() {
   const listUsersFn = useServerFn(listRegisteredUsers);
   const createSanctuaryFn = useServerFn(superAdminCreateSanctuary);
   const assignOwnerFn = useServerFn(assignSanctuaryOwner);
+  const claimPrimaryFn = useServerFn(claimPrimarySanctuary);
 
   useEffect(() => {
     if (!loading && (!user || !isSuperAdmin)) {
@@ -389,42 +391,57 @@ function SuperAdminPage() {
                   </div>
                 </div>
 
-                {room.id !== "primary-room" && (
-                  <div className="pt-3 border-t border-border/30 flex flex-wrap items-center gap-2">
-                    <span className="text-xs text-muted-foreground flex items-center gap-1 mr-1">
-                      <UserCheck className="h-3.5 w-3.5 text-primary" /> Assign Owner:
-                    </span>
-                    <Select
-                      value={selectedOwner}
-                      onValueChange={(val) =>
-                        setOwnerDrafts((prev) => ({ ...prev, [room.slug]: val }))
-                      }
-                    >
-                      <SelectTrigger className="w-[240px] h-8 text-xs">
-                        <SelectValue placeholder="Select owner" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="self">Myself (Super Admin)</SelectItem>
-                        {profiles
-                          .filter((p) => p.id !== user.id)
-                          .map((p) => (
-                            <SelectItem key={p.id} value={p.id}>
-                              {p.display_name || p.username} (@{p.username})
-                            </SelectItem>
-                          ))}
-                      </SelectContent>
-                    </Select>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="h-8 text-xs"
-                      disabled={assigningRoomId === room.id}
-                      onClick={() => void handleAssignOwner(room.id)}
-                    >
-                      {assigningRoomId === room.id ? "Assigning…" : "Save Owner"}
-                    </Button>
-                  </div>
-                )}
+                <div className="pt-3 border-t border-border/30 flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-muted-foreground flex items-center gap-1 mr-1">
+                    <UserCheck className="h-3.5 w-3.5 text-primary" /> Assign Owner:
+                  </span>
+                  <Select
+                    value={selectedOwner}
+                    onValueChange={(val) =>
+                      setOwnerDrafts((prev) => ({ ...prev, [room.slug]: val }))
+                    }
+                  >
+                    <SelectTrigger className="w-[240px] h-8 text-xs">
+                      <SelectValue placeholder="Select owner" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="self">Myself (Super Admin)</SelectItem>
+                      {profiles
+                        .filter((p) => p.id !== user.id)
+                        .map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.display_name || p.username} (@{p.username})
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="h-8 text-xs"
+                    disabled={assigningRoomId === room.id}
+                    onClick={() =>
+                      void (room.id === "primary-room"
+                        ? claimPrimaryFn()
+                            .then(() => {
+                              toast.success("Primary sanctuary registered under your name!");
+                              return refetch();
+                            })
+                            .catch((err) =>
+                              toast.error(
+                                err instanceof Error ? err.message : "Could not register.",
+                              ),
+                            )
+                        : handleAssignOwner(room.id))
+                    }
+                  >
+                    {assigningRoomId === room.id
+                      ? "Assigning…"
+                      : room.slug === "the-boy-who-saw-the-truth" && room.author_id !== user.id
+                        ? "Register Under My Name"
+                        : "Save Owner"}
+                  </Button>
+                </div>
               </div>
             );
           })}

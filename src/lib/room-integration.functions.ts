@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { RoomIntegrationConfig } from "@/lib/room-integrations.server";
+import { canManageSanctuary } from "@/lib/room-access.server";
 
 const roomSlugSchema = z
   .string()
@@ -31,11 +32,11 @@ export const getRoomIntegrationStatus = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: room, error: roomError } = await context.supabase
       .from("rooms")
-      .select("id, author_id")
+      .select("id, slug, author_id")
       .eq("slug", data.roomSlug)
       .maybeSingle();
     if (roomError) throw new Error(roomError.message);
-    if (!room || room.author_id !== context.userId)
+    if (!room || !(await canManageSanctuary(context.supabase, room, context.userId)))
       throw new Error("Only this room's author can manage integrations.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -70,11 +71,11 @@ export const saveRoomIntegration = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: room, error: roomError } = await context.supabase
       .from("rooms")
-      .select("id, author_id")
+      .select("id, slug, author_id")
       .eq("slug", data.roomSlug)
       .maybeSingle();
     if (roomError) throw new Error(roomError.message);
-    if (!room || room.author_id !== context.userId)
+    if (!room || !(await canManageSanctuary(context.supabase, room, context.userId)))
       throw new Error("Only this room's author can manage integrations.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -195,11 +196,11 @@ export const clearRoomIntegration = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: room, error: roomError } = await context.supabase
       .from("rooms")
-      .select("id, author_id")
+      .select("id, slug, author_id")
       .eq("slug", data.roomSlug)
       .maybeSingle();
     if (roomError) throw new Error(roomError.message);
-    if (!room || room.author_id !== context.userId)
+    if (!room || !(await canManageSanctuary(context.supabase, room, context.userId)))
       throw new Error("Only this room's author can manage integrations.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

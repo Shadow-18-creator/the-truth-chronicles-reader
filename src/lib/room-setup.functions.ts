@@ -144,3 +144,45 @@ export const assignSanctuaryOwner = createServerFn({ method: "POST" })
     if (error) throw new Error(`Could not assign sanctuary owner: ${error.message}`);
     return updated;
   });
+
+/** Registers "The Boy Who Saw The Truth" sanctuary under the current Super Admin's name and ID. */
+export const claimPrimarySanctuary = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdminOrSuperAdmin(
+      context.supabase,
+      context.userId,
+      "Forbidden: Super Admin access required.",
+    );
+    const db = await getAdminOrUserClient(context.supabase);
+    const { data: profile } = await context.supabase
+      .from("profiles")
+      .select("display_name, username")
+      .eq("id", context.userId)
+      .maybeSingle();
+
+    const ownerName = profile?.display_name?.trim() || profile?.username?.trim() || "Super Admin";
+
+    const { data: room, error } = await db
+      .from("rooms")
+      .upsert(
+        {
+          slug: "the-boy-who-saw-the-truth",
+          title: "The Boy Who Saw The Truth",
+          author_name: ownerName,
+          author_id: context.userId,
+          description:
+            "A serial novel of veils and shadows. Journey with the seeker through mystical halls, hidden lore, and forgotten truths.",
+          genre: "Mystic Lore",
+          tags: ["Mystic", "Dark Fantasy", "Veils", "Lore"],
+          is_featured: true,
+          status: "published",
+        },
+        { onConflict: "slug" },
+      )
+      .select("id, slug, author_id, author_name")
+      .single();
+
+    if (error) throw new Error(`Could not register primary sanctuary: ${error.message}`);
+    return room;
+  });

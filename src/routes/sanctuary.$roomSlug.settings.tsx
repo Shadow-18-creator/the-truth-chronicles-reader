@@ -29,7 +29,7 @@ export const Route = createFileRoute("/sanctuary/$roomSlug/settings")({
 
 function SanctuarySettingsPage() {
   const { roomSlug } = useParams({ from: "/sanctuary/$roomSlug/settings" });
-  const { user } = useAuth();
+  const { user, isSuperAdmin } = useAuth();
   const queryClient = useQueryClient();
   const saveIntegration = useServerFn(saveRoomIntegration);
   const clearIntegration = useServerFn(clearRoomIntegration);
@@ -40,7 +40,10 @@ function SanctuarySettingsPage() {
     queryFn: () => fetchRoomBySlug(roomSlug),
   });
 
-  const isOwner = Boolean(user && room?.author_id === user.id);
+  const isOwner = Boolean(
+    user &&
+    (room?.author_id === user.id || (isSuperAdmin && roomSlug === "the-boy-who-saw-the-truth")),
+  );
   const { data: integrationStatus, isLoading: checkingIntegrations } = useQuery({
     queryKey: ["room-integration-status", roomSlug],
     queryFn: () => fetchIntegrationStatus({ data: { roomSlug } }),

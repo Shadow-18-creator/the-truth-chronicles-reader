@@ -22,7 +22,7 @@ export const PRIMARY_ROOM_FALLBACK: Room = {
   id: "primary-room",
   slug: PRIMARY_ROOM_SLUG,
   title: "The Boy Who Saw The Truth",
-  author_name: "Truth Chronicles",
+  author_name: "Super Admin",
   author_id: null,
   description:
     "The original serialized dark-fantasy chronicle, complete with The Keeper, Community Halls, Character Personas, and The Scriptorium.",
