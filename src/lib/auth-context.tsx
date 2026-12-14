@@ -40,9 +40,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .select("role")
           .eq("user_id", s.user.id);
 
-        // Existing room admin automatically is recognized as super_admin of the platform
-        const hasAdmin = roles?.some((r) => r.role === "admin" || r.role === "super_admin");
-        const hasSuperAdmin = roles?.some((r) => r.role === "super_admin" || r.role === "admin");
+        // The current app role enum has no separate super_admin value; admins govern the platform.
+        const hasAdmin = roles?.some((r) => r.role === "admin") ?? false;
+        const hasSuperAdmin = hasAdmin;
 
         if (mounted) {
           setIsAdmin(!!hasAdmin);

@@ -1,0 +1,98 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+
+type RoomTable = {
+  Row: {
+    id: string;
+    slug: string;
+    title: string;
+    author_name: string;
+    author_id: string | null;
+    description: string | null;
+    genre: string | null;
+    tags: string[] | null;
+    cover_url: string | null;
+    banner_url: string | null;
+    is_featured: boolean | null;
+    status: string | null;
+    created_at: string | null;
+    updated_at: string | null;
+  };
+  Insert: {
+    id?: string;
+    slug: string;
+    title: string;
+    author_name: string;
+    author_id?: string | null;
+    description?: string | null;
+    genre?: string | null;
+    tags?: string[] | null;
+    cover_url?: string | null;
+    banner_url?: string | null;
+    is_featured?: boolean | null;
+    status?: string | null;
+    created_at?: string | null;
+    updated_at?: string | null;
+  };
+  Update: {
+    id?: string;
+    slug?: string;
+    title?: string;
+    author_name?: string;
+    author_id?: string | null;
+    description?: string | null;
+    genre?: string | null;
+    tags?: string[] | null;
+    cover_url?: string | null;
+    banner_url?: string | null;
+    is_featured?: boolean | null;
+    status?: string | null;
+    created_at?: string | null;
+    updated_at?: string | null;
+  };
+  Relationships: [];
+};
+
+type RoomIntegrationTable = {
+  Row: {
+    room_id: string;
+    config_ciphertext: string;
+    config_nonce: string;
+    key_version: number;
+    updated_at: string;
+  };
+  Insert: {
+    room_id: string;
+    config_ciphertext: string;
+    config_nonce: string;
+    key_version?: number;
+    updated_at?: string;
+  };
+  Update: {
+    room_id?: string;
+    config_ciphertext?: string;
+    config_nonce?: string;
+    key_version?: number;
+    updated_at?: string;
+  };
+  Relationships: [];
+};
+
+type PublicSchema = Database["public"];
+type RoomPlatformSchema = Omit<PublicSchema, "Tables"> & {
+  Tables: PublicSchema["Tables"] & {
+    rooms: RoomTable;
+    room_integrations: RoomIntegrationTable;
+  };
+};
+
+export type RoomPlatformDatabase = Omit<Database, "public"> & {
+  public: RoomPlatformSchema;
+};
+
+/** Adds the room tables defined by the project migrations to the generated client type. */
+export function asRoomPlatformClient(
+  client: SupabaseClient<Database>,
+): SupabaseClient<RoomPlatformDatabase> {
+  return client as unknown as SupabaseClient<RoomPlatformDatabase>;
+}
