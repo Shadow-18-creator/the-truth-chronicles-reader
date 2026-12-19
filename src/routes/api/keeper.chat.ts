@@ -15,6 +15,11 @@ import { getRoomDatabase, PRIMARY_ROOM_SLUG } from "@/lib/room-integrations.serv
 import { generateRoomReply } from "@/lib/room-ai.server";
 import { asRoomPlatformClient } from "@/lib/room-database.types";
 import { buildKeeperTranscriptMessage } from "@/lib/keeper-chat";
+import { filterChaptersForReader } from "@/lib/keeper-progress";
+import {
+  getCompletedChapterNumbersForReader,
+  resolveKeeperReaderKey,
+} from "@/lib/keeper-progress.server";
 
 // The Keeper: the public, lighter companion. It only knows published chapter summaries,
 // never the author's private notebook, lore or training images.
@@ -70,6 +75,7 @@ export const Route = createFileRoute("/api/keeper/chat")({
           const ipKey = await getKeeperIpRateLimitKey(clientIp);
           const visitorHeader = request.headers.get("x-keeper-visitor");
           const visitorKey = getKeeperVisitorRateLimitKey(visitorHeader, ipKey);
+          const readerKey = await resolveKeeperReaderKey(request, ipKey);
 
           if (ipKey) {
             const ipBurst = await checkRateLimit(
@@ -152,16 +158,21 @@ export const Route = createFileRoute("/api/keeper/chat")({
             .from("chapters")
             .select("number, title, summary")
             .not("published_at", "is", null);
-          const { data: chapters, error: chaptersError } = usesPlatformDatabase
-            ? await query.eq("room_id", room.id).order("number", { ascending: true })
-            : await query.order("number", { ascending: true });
+          const [{ data: chapters, error: chaptersError }, completedChapterNumbers] =
+            await Promise.all([
+              usesPlatformDatabase
+                ? query.eq("room_id", room.id).order("number", { ascending: true })
+                : query.order("number", { ascending: true }),
+              getCompletedChapterNumbersForReader(readerKey, room.id),
+            ]);
           if (chaptersError) {
             console.error("Keeper published-chapter read failed", chaptersError);
             return new Response("The Keeper cannot reach the published pages right now.", {
               status: 503,
             });
           }
-          const corpus = (chapters ?? [])
+          const readerChapters = filterChaptersForReader(chapters ?? [], completedChapterNumbers);
+          const corpus = readerChapters
             .map((c) => `Chapter ${c.number}: ${c.title}\n${c.summary ?? ""}`)
             .join("\n\n")
             .slice(0, 30000);
@@ -171,13 +182,25 @@ export const Route = createFileRoute("/api/keeper/chat")({
             request.signal,
             integration?.tinyfishApiKey,
           );
+          const readerProgressNote =
+            readerChapters.length === 0
+              ? "This seeker has not yet finished reading any chapter in this sanctuary. Do not spoil chapter events; gently invite them to finish reading Chapter 1 first."
+              : `This seeker has finished ${readerChapters.length} chapter(s) (chapters: ${readerChapters
+                  .map((c) => c.number)
+                  .join(
+                    ", ",
+                  )}). Only discuss events from those finished chapters; never spoil later chapters.`;
           const reply = await generateRoomReply(
             ai,
-            `${keeperPrompt(room.title)}\n\n# Published chapters\n${corpus || "(nothing published yet)"}\n\n${webResearch}`,
+            `${keeperPrompt(room.title)}\n\n# Reader Progress\n${readerProgressNote}\n\n# Chapters Unlocked For This Reader\n${corpus || "(no chapters finished by this reader yet)"}\n\n${webResearch}`,
             [buildKeeperTranscriptMessage(messages)],
             request.signal,
           );
-          return Response.json({ reply, remaining: daily.remaining });
+          return Response.json({
+            reply,
+            remaining: daily.remaining,
+            completedChaptersCount: readerChapters.length,
+          });
         } catch (e) {
           if (e instanceof TinyFishError)
             return Response.json(

@@ -19,6 +19,7 @@ import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { getChapterRatingStats } from "@/lib/chapter.functions";
+import { useReadingProgress } from "@/hooks/use-reading-progress";
 import { getTranslationLanguage, TRANSLATION_LANGUAGES } from "@/lib/translation-catalog";
 import type { Database } from "@/integrations/supabase/types";
 import {
@@ -144,6 +145,11 @@ function ChapterPage() {
       if (!data) throw notFound();
       return data;
     },
+  });
+
+  useReadingProgress({
+    chapterId: chapter?.id,
+    chapterNumber: chapter?.number,
   });
 
   const { data: bookmark } = useQuery({

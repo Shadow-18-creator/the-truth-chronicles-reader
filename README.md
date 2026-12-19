@@ -189,6 +189,12 @@ npm test && npx tsc --noEmit && npm run lint && npm run build
    - `QueryClient` ([src/router.tsx](./src/router.tsx)) uses a `60s` `staleTime`, `5m` `gcTime`, `refetchOnWindowFocus: false`, and `retry: 1` to eliminate redundant refetches and retry stalls.
    - `room-integrations.server.ts` caches decrypted sanctuary Vault configs and Supabase clients for `60s` (invalidated immediately on key updates) and supports per-sanctuary Vault overrides (AI, ElevenLabs, TinyFish) on the primary sanctuary as well as custom sanctuaries.
    - Reader chapter queries (`getRoomChapters`, `getRoomChapter`) read synced chapters from the Main DB first before falling back to external Author DB calls.
+7. **Watcher Lore Grounding & Speed**:
+   - `/api/watcher/chat` runs `watcher_config` lookup, draft-aware vector + keyword lore retrieval (`buildWatcherRetrievalQuery` + `searchWatcherLoreFallback`), chapter summary loading, and optional TinyFish web research in parallel.
+   - `consistency` and `polish` modes skip web research for faster author feedback and enforce structured continuity checks against canon lore.
+8. **Per-Reader Time-Gated Keeper Memory**:
+   - `useReadingProgress` tracks active reading duration (`>= 30s`), time-spaced scroll intervals (`>= 3` checkpoints spaced `>= 8s` apart), and scroll depth (`>= 85%`) via `/api/keeper/progress` into `keeper_reader_progress`.
+   - `/api/keeper/chat` filters published chapter summaries to only the chapters that specific reader (`user:<id>` or `visitor:<uuid>`) has finished reading, preventing spoilers and personalizing Keeper answers per reader.
 
 ## Architecture Diagram
 

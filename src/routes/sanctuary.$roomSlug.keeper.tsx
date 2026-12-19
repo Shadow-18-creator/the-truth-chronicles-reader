@@ -11,6 +11,8 @@ import { useState, useRef, useEffect } from "react";
 import { toast } from "sonner";
 import { VOICES } from "@/lib/watcher-voices";
 import { useTtsPlayer } from "@/hooks/use-tts-player";
+import { supabase } from "@/integrations/supabase/client";
+import { getOrCreateKeeperVisitorId } from "@/lib/keeper-progress";
 import {
   Select,
   SelectContent,
@@ -76,9 +78,17 @@ function SanctuaryKeeperPage() {
     setSending(true);
 
     try {
+      const visitorId = getOrCreateKeeperVisitorId();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (visitorId) headers["x-keeper-visitor"] = visitorId;
+      if (session?.access_token) headers["Authorization"] = `Bearer ${session.access_token}`;
+
       const res = await fetch("/api/keeper/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
           roomSlug,
           messages: next.slice(-10),

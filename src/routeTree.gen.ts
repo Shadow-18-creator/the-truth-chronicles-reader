@@ -40,6 +40,7 @@ import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as ApiAuthFirebaseExchangeRouteImport } from './routes/api/auth/firebase-exchange'
 import { Route as ApiKeeperChatRouteImport } from './routes/api/keeper.chat'
+import { Route as ApiKeeperProgressRouteImport } from './routes/api/keeper.progress'
 import { Route as ApiKeeperTtsRouteImport } from './routes/api/keeper.tts'
 import { Route as ApiProfileAvatarRouteImport } from './routes/api/profile/avatar'
 import { Route as ApiPublicTranslateRouteImport } from './routes/api/public/translate'
@@ -213,6 +214,11 @@ const ApiKeeperChatRoute = ApiKeeperChatRouteImport.update({
   path: '/api/keeper/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiKeeperProgressRoute = ApiKeeperProgressRouteImport.update({
+  id: '/api/keeper/progress',
+  path: '/api/keeper/progress',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiKeeperTtsRoute = ApiKeeperTtsRouteImport.update({
   id: '/api/keeper/tts',
   path: '/api/keeper/tts',
@@ -320,6 +326,7 @@ export interface FileRoutesByFullPath {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/auth/firebase-exchange': typeof ApiAuthFirebaseExchangeRoute
   '/api/keeper/chat': typeof ApiKeeperChatRoute
+  '/api/keeper/progress': typeof ApiKeeperProgressRoute
   '/api/keeper/tts': typeof ApiKeeperTtsRoute
   '/api/profile/avatar': typeof ApiProfileAvatarRoute
   '/api/public/translate': typeof ApiPublicTranslateRoute
@@ -364,6 +371,7 @@ export interface FileRoutesByTo {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/auth/firebase-exchange': typeof ApiAuthFirebaseExchangeRoute
   '/api/keeper/chat': typeof ApiKeeperChatRoute
+  '/api/keeper/progress': typeof ApiKeeperProgressRoute
   '/api/keeper/tts': typeof ApiKeeperTtsRoute
   '/api/profile/avatar': typeof ApiProfileAvatarRoute
   '/api/public/translate': typeof ApiPublicTranslateRoute
@@ -412,6 +420,7 @@ export interface FileRoutesById {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/auth/firebase-exchange': typeof ApiAuthFirebaseExchangeRoute
   '/api/keeper/chat': typeof ApiKeeperChatRoute
+  '/api/keeper/progress': typeof ApiKeeperProgressRoute
   '/api/keeper/tts': typeof ApiKeeperTtsRoute
   '/api/profile/avatar': typeof ApiProfileAvatarRoute
   '/api/public/translate': typeof ApiPublicTranslateRoute
@@ -461,6 +470,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/api/auth/firebase-exchange'
     | '/api/keeper/chat'
+    | '/api/keeper/progress'
     | '/api/keeper/tts'
     | '/api/profile/avatar'
     | '/api/public/translate'
@@ -505,6 +515,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/api/auth/firebase-exchange'
     | '/api/keeper/chat'
+    | '/api/keeper/progress'
     | '/api/keeper/tts'
     | '/api/profile/avatar'
     | '/api/public/translate'
@@ -552,6 +563,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/api/auth/firebase-exchange'
     | '/api/keeper/chat'
+    | '/api/keeper/progress'
     | '/api/keeper/tts'
     | '/api/profile/avatar'
     | '/api/public/translate'
@@ -592,6 +604,7 @@ export interface RootRouteChildren {
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiAuthFirebaseExchangeRoute: typeof ApiAuthFirebaseExchangeRoute
   ApiKeeperChatRoute: typeof ApiKeeperChatRoute
+  ApiKeeperProgressRoute: typeof ApiKeeperProgressRoute
   ApiKeeperTtsRoute: typeof ApiKeeperTtsRoute
   ApiProfileAvatarRoute: typeof ApiProfileAvatarRoute
   ApiPublicTranslateRoute: typeof ApiPublicTranslateRoute
@@ -819,6 +832,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiKeeperChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/keeper/progress': {
+      id: '/api/keeper/progress'
+      path: '/api/keeper/progress'
+      fullPath: '/api/keeper/progress'
+      preLoaderRoute: typeof ApiKeeperProgressRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/keeper/tts': {
       id: '/api/keeper/tts'
       path: '/api/keeper/tts'
@@ -1013,6 +1033,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiAuthFirebaseExchangeRoute: ApiAuthFirebaseExchangeRoute,
   ApiKeeperChatRoute: ApiKeeperChatRoute,
+  ApiKeeperProgressRoute: ApiKeeperProgressRoute,
   ApiKeeperTtsRoute: ApiKeeperTtsRoute,
   ApiProfileAvatarRoute: ApiProfileAvatarRoute,
   ApiPublicTranslateRoute: ApiPublicTranslateRoute,

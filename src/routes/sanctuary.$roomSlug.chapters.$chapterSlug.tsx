@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Bookmark, ArrowLeft, ArrowRight, Eye, Share2, Check } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useReadingProgress } from "@/hooks/use-reading-progress";
 
 export const Route = createFileRoute("/sanctuary/$roomSlug/chapters/$chapterSlug")({
   component: SanctuaryChapterReader,
@@ -35,6 +36,12 @@ function SanctuaryChapterReader() {
   const { data: chapter, isLoading } = useQuery({
     queryKey: ["sanctuary-chapter", roomSlug, chapterSlug],
     queryFn: () => fetchChapter({ data: { roomSlug, chapterSlug } }),
+  });
+
+  useReadingProgress({
+    roomSlug,
+    chapterId: chapter?.id,
+    chapterNumber: chapter?.number,
   });
 
   if (isLoading || !room) {
