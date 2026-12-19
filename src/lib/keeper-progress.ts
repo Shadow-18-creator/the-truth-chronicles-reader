@@ -103,6 +103,12 @@ export function getOrCreateKeeperVisitorId(): string | null {
     if (existing && /^[0-9a-f-]{36}$/i.test(existing)) {
       return existing;
     }
+    // Migrate legacy key used by /watcher if present
+    const legacy = window.localStorage.getItem("keeper-visitor-id");
+    if (legacy && /^[0-9a-f-]{36}$/i.test(legacy)) {
+      window.localStorage.setItem(KEEPER_VISITOR_STORAGE_KEY, legacy);
+      return legacy;
+    }
     const generated = crypto.randomUUID();
     window.localStorage.setItem(KEEPER_VISITOR_STORAGE_KEY, generated);
     return generated;

@@ -235,6 +235,7 @@ export async function listCompiledCharactersAsync(roomSlug?: string): Promise<Co
 
 export async function getCompiledCharacterAsync(
   characterId: string,
+  roomSlug?: string,
 ): Promise<CompiledCharacter | undefined> {
   const normalized = characterId.trim().toLowerCase();
   try {
@@ -250,6 +251,26 @@ export async function getCompiledCharacterAsync(
 
     if (!dedicatedErr && dedicatedRow) {
       return dedicatedRow;
+    }
+
+    if (roomSlug) {
+      const resolvedRoomId = await resolveRoomIdBySlug(roomSlug);
+      if (resolvedRoomId) {
+        const { getRoomDatabase } = await import("@/lib/room-integrations.server");
+        const roomDb = await getRoomDatabase(resolvedRoomId, roomSlug);
+        if (!roomDb.usesPlatformDatabase) {
+          const { data: authorRow, error: authorErr } = await (
+            roomDb.client as unknown as CharacterPersonasClient
+          )
+            .from("character_personas")
+            .select("*")
+            .eq("character_id", normalized)
+            .maybeSingle();
+          if (!authorErr && authorRow) {
+            return { ...authorRow, room_id: resolvedRoomId, room_slug: roomSlug };
+          }
+        }
+      }
     }
 
     const { data: sourceRow, error: sourceErr } = await supabaseAdmin

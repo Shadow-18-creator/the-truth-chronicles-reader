@@ -27,6 +27,13 @@ const requestSchema = z
       .max(40),
     mode: z.enum(["chat", "polish", "consistency"]).optional(),
     draft: z.string().max(60000).optional(),
+    roomSlug: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+      .optional(),
   })
   .strict();
 type Msg = z.infer<typeof requestSchema>["messages"][number];
@@ -69,17 +76,6 @@ export const Route = createFileRoute("/api/watcher/chat")({
             return new Response("Sign in to talk with the Watcher.", { status: 401 });
           }
 
-          const { data: isAdmin } = await authClient.rpc("has_role", {
-            _user_id: userId,
-            _role: "admin",
-          });
-          if (!isAdmin) {
-            return new Response(
-              "The Watcher answers only to the author. Readers can talk with The Keeper.",
-              { status: 403 },
-            );
-          }
-
           const rawBody: unknown = await request.json();
           const parsedBody = requestSchema.safeParse(rawBody);
           if (!parsedBody.success) return new Response("Invalid chat request.", { status: 400 });
@@ -87,6 +83,24 @@ export const Route = createFileRoute("/api/watcher/chat")({
           const { messages } = body;
           if (messages.at(-1)?.role !== "user")
             return new Response("A user message is required.", { status: 400 });
+
+          const { hasAdminRole, canManageSanctuary } = await import("@/lib/room-access.server");
+          const { asRoomPlatformClient } = await import("@/lib/room-database.types");
+          let authorized = await hasAdminRole(authClient, userId);
+          if (!authorized && body.roomSlug) {
+            const { data: room } = await asRoomPlatformClient(authClient)
+              .from("rooms")
+              .select("slug, author_id")
+              .eq("slug", body.roomSlug)
+              .maybeSingle();
+            authorized = await canManageSanctuary(authClient, room, userId);
+          }
+          if (!authorized) {
+            return new Response(
+              "The Watcher answers only to the author. Readers can talk with The Keeper.",
+              { status: 403 },
+            );
+          }
 
           const rate = await checkRateLimit(
             userId,

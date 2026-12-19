@@ -15,7 +15,9 @@ import {
 } from "@/components/ui/select";
 import { useServerFn } from "@tanstack/react-start";
 import { getPublicWatcherConfig } from "@/lib/watcher.functions";
-import { KEEPER_DAILY_LIMIT, KEEPER_NAME, isKeeperVisitorId } from "@/lib/keeper";
+import { KEEPER_DAILY_LIMIT, KEEPER_NAME } from "@/lib/keeper";
+import { getOrCreateKeeperVisitorId } from "@/lib/keeper-progress";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/watcher")({
   head: () => ({
@@ -40,18 +42,8 @@ export const Route = createFileRoute("/watcher")({
 
 type Msg = { role: "user" | "assistant"; content: string };
 
-const KEEPER_VISITOR_KEY = "keeper-visitor-id";
-
 function getKeeperVisitorId() {
-  try {
-    const existing = localStorage.getItem(KEEPER_VISITOR_KEY);
-    if (isKeeperVisitorId(existing)) return existing;
-    const visitorId = crypto.randomUUID();
-    localStorage.setItem(KEEPER_VISITOR_KEY, visitorId);
-    return visitorId;
-  } catch {
-    return crypto.randomUUID();
-  }
+  return getOrCreateKeeperVisitorId() ?? crypto.randomUUID();
 }
 
 function WatcherPage() {
@@ -101,9 +93,18 @@ function WatcherPage() {
     setMessages(next);
     setSending(true);
     try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        "X-Keeper-Visitor": getKeeperVisitorId(),
+      };
+      if (session?.access_token) headers["Authorization"] = `Bearer ${session.access_token}`;
+
       const res = await fetch("/api/keeper/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Keeper-Visitor": getKeeperVisitorId() },
+        headers,
         body: JSON.stringify({
           roomSlug: "the-boy-who-saw-the-truth",
           messages: next.slice(-20),

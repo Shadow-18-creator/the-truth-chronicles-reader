@@ -341,7 +341,7 @@ export const chatWithCharacter = createServerFn({ method: "POST" })
     }
 
     const { getCompiledCharacterAsync } = await import("@/lib/character-store.server");
-    const character = await getCompiledCharacterAsync(data.character_id);
+    const character = await getCompiledCharacterAsync(data.character_id, data.roomSlug);
     if (!character) {
       return {
         success: false,
