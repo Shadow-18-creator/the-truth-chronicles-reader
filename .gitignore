@@ -22,10 +22,9 @@ dist-ssr
 .nitro
 *.local
 
-# Wrangler / Cloudflare & Vercel
+# Wrangler / Cloudflare
 .wrangler/
 .dev.vars
-.vercel/
 
 # Editor directories and files
 .vscode/*
