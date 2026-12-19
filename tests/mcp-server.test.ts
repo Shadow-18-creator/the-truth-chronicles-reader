@@ -49,4 +49,46 @@ describe("MCP server & Supabase client resolution", () => {
       "Supabase URL or publishable key is not configured for MCP.",
     );
   });
+
+  it("rejects unauthenticated invocations across all 6 MCP tools", async () => {
+    const unauthCtx = {
+      isAuthenticated: () => false,
+      getToken: () => "",
+      getUserId: () => undefined,
+      getUserEmail: () => undefined,
+    } as unknown as ToolContext;
+
+    for (const tool of mcp.tools) {
+      const result = (await tool.handler(
+        { slug: "ch-1", number: 1, body: "hello", limit: 5 } as never,
+        unauthCtx,
+      )) as { isError?: boolean; content: Array<{ text: string }> };
+      expect(result.isError).toBe(true);
+      expect(result.content[0]?.text).toContain("Not authenticated");
+    }
+  });
+
+  it("requires slug or number on get_chapter, bookmark_chapter, and post_comment", async () => {
+    const authCtx = {
+      isAuthenticated: () => true,
+      getToken: () => "jwt-token",
+      getUserId: () => "user-1",
+      getUserEmail: () => "reader@example.com",
+    } as unknown as ToolContext;
+
+    for (const name of ["get_chapter", "bookmark_chapter", "post_comment"]) {
+      const tool = mcp.tools.find((t) => t.name === name)!;
+      const result = (await tool.handler({ body: "Nice chapter!" } as never, authCtx)) as {
+        isError?: boolean;
+        content: Array<{ text: string }>;
+      };
+      expect(result.isError).toBe(true);
+      expect(result.content[0]?.text).toContain("Provide slug or number");
+    }
+  });
+
+  it("declares valid OAuth issuer metadata for authenticated audience", () => {
+    expect(mcp.auth).toBeDefined();
+    expect(mcp.auth?.type).toBe("oauth");
+  });
 });

@@ -14,6 +14,33 @@ type FirebaseLookupResponse = {
   }>;
 };
 
+export function verifyFirebaseTokenProjectClaim(
+  idToken: string,
+  expectedProjectId?: string,
+): { valid: boolean; reason?: string } {
+  const projectId = expectedProjectId?.trim();
+  if (!projectId) return { valid: true };
+  const parts = idToken.split(".");
+  if (parts.length !== 3) return { valid: true }; // Non-JWT test tokens validated by lookup endpoint
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const payload = JSON.parse(atob(padded)) as { aud?: string; iss?: string; exp?: number };
+    if (payload.aud && payload.aud !== projectId) {
+      return { valid: false, reason: "Token belongs to a different Firebase project." };
+    }
+    if (payload.iss && payload.iss !== `https://securetoken.google.com/${projectId}`) {
+      return { valid: false, reason: "Token issuer does not match this Firebase project." };
+    }
+    if (typeof payload.exp === "number" && payload.exp * 1000 <= Date.now()) {
+      return { valid: false, reason: "Firebase token is expired." };
+    }
+    return { valid: true };
+  } catch {
+    return { valid: false, reason: "Malformed Firebase JWT." };
+  }
+}
+
 export const Route = createFileRoute("/api/auth/firebase-exchange")({
   server: {
     handlers: {
@@ -23,11 +50,32 @@ export const Route = createFileRoute("/api/auth/firebase-exchange")({
        */
       POST: async ({ request }) => {
         try {
-          const parsed = exchangeSchema.safeParse(await request.json());
+          let rawBody: unknown;
+          try {
+            rawBody = await request.json();
+          } catch {
+            return Response.json(
+              { bridged: false, error: "Invalid JSON payload." },
+              { status: 400 },
+            );
+          }
+
+          const parsed = exchangeSchema.safeParse(rawBody);
           if (!parsed.success) {
             return Response.json(
               { bridged: false, error: "Invalid token payload." },
               { status: 400 },
+            );
+          }
+
+          const claimCheck = verifyFirebaseTokenProjectClaim(
+            parsed.data.idToken,
+            process.env.VITE_FIREBASE_PROJECT_ID,
+          );
+          if (!claimCheck.valid) {
+            return Response.json(
+              { bridged: false, error: claimCheck.reason || "Invalid Firebase session." },
+              { status: 401 },
             );
           }
 

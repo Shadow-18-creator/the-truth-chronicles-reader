@@ -156,4 +156,28 @@ describe("Keeper Per-Reader Time-Gated Memory", () => {
     ]);
     expect(filterChaptersForReader(chapters, readerBCompleted)).toEqual([]);
   });
+
+  it("caps client-claimed elapsedDeltaSeconds against actual server wall-clock time", () => {
+    const t0 = 50_000;
+    const first = evaluateReadingProgress(
+      {
+        elapsedSeconds: 0,
+        scrollIntervals: 0,
+        maxScrollPercent: 0,
+        lastHeartbeatAtMs: 0,
+        completedAt: null,
+      },
+      { scrollPercent: 40, elapsedDeltaSeconds: 60, nowMs: t0 },
+    );
+    expect(first.elapsedSeconds).toBe(10);
+    expect(first.completed).toBe(false);
+
+    const forged = evaluateReadingProgress(
+      { ...first, lastHeartbeatAtMs: t0 },
+      { scrollPercent: 100, elapsedDeltaSeconds: 60, nowMs: t0 + 1000 },
+    );
+    expect(forged.elapsedSeconds).toBe(11);
+    expect(forged.scrollIntervals).toBe(1);
+    expect(forged.completed).toBe(false);
+  });
 });

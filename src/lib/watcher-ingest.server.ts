@@ -3,14 +3,16 @@
 export function chunkText(text: string, size = 1200, overlap = 150): string[] {
   const clean = text.replace(/\r\n/g, "\n").trim();
   if (!clean) return [];
+  const safeSize = Math.max(1, size);
+  const safeOverlap = Math.min(Math.max(0, overlap), safeSize - 1);
   const chunks: string[] = [];
   let i = 0;
   while (i < clean.length) {
-    const end = Math.min(i + size, clean.length);
+    const end = Math.min(i + safeSize, clean.length);
     const piece = clean.slice(i, end).trim();
     if (piece) chunks.push(piece);
     if (end >= clean.length) break;
-    i = end - overlap;
+    i = end - safeOverlap;
     if (i < 0) i = 0;
   }
   return chunks;

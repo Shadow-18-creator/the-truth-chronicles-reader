@@ -13,6 +13,7 @@ type CacheEntry<T> = {
 };
 
 const memoryCache = new Map<string, CacheEntry<unknown>>();
+const inFlightRequests = new Map<string, Promise<unknown>>();
 
 function evictIfNeeded(): void {
   if (memoryCache.size < MAX_CACHE_ENTRIES) return;
@@ -28,8 +29,9 @@ function evictIfNeeded(): void {
 }
 
 /**
- * Returns a cached value if fresh, or executes `fetcher` and caches the result
- * in temporary server memory for `ttlMs`.
+ * Returns a cached value if fresh, or executes `fetcher` (deduplicating concurrent
+ * in-flight requests for the same key) and caches the result for `ttlMs`.
+ * Failed fetches are never cached.
  */
 export async function getOrStreamFromMemory<T>(
   key: string,
@@ -41,10 +43,24 @@ export async function getOrStreamFromMemory<T>(
     return existing.value as T;
   }
 
-  const value = await fetcher();
-  evictIfNeeded();
-  memoryCache.set(key, { value, expiresAt: Date.now() + ttlMs });
-  return value;
+  const activeFlight = inFlightRequests.get(key);
+  if (activeFlight) {
+    return activeFlight as Promise<T>;
+  }
+
+  const promise = (async () => {
+    try {
+      const value = await fetcher();
+      evictIfNeeded();
+      memoryCache.set(key, { value, expiresAt: Date.now() + ttlMs });
+      return value;
+    } finally {
+      inFlightRequests.delete(key);
+    }
+  })();
+
+  inFlightRequests.set(key, promise);
+  return promise;
 }
 
 /** Invalidates all ephemeral cache entries associated with a sanctuary slug or ID. */
@@ -55,6 +71,12 @@ export function invalidateRoomMemoryCache(roomSlugOrId: string): void {
       memoryCache.delete(key);
     }
   }
+}
+
+/** Clears the entire ephemeral cache (primarily for isolated tests). */
+export function clearRoomMemoryCache(): void {
+  memoryCache.clear();
+  inFlightRequests.clear();
 }
 
 /** Returns current ephemeral cache entry count (useful for diagnostics/tests). */

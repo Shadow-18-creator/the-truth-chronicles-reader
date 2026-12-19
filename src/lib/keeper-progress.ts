@@ -42,10 +42,17 @@ export function evaluateReadingProgress(
   update: ReadingProgressUpdate,
 ): ReadingProgressEvaluation {
   const clampedScroll = Math.max(0, Math.min(100, Math.round(update.scrollPercent)));
-  const clampedDelta = Math.max(
+  const clientDelta = Math.max(
     0,
     Math.min(MAX_HEARTBEAT_DELTA_SECONDS, Math.round(update.elapsedDeltaSeconds)),
   );
+  // Server-side wall-clock validation: never trust client-reported elapsed time
+  // beyond the actual time elapsed since the last server-recorded heartbeat.
+  const serverDeltaCap =
+    prev.lastHeartbeatAtMs > 0
+      ? Math.max(0, Math.floor((update.nowMs - prev.lastHeartbeatAtMs) / 1000))
+      : 10;
+  const clampedDelta = Math.min(clientDelta, serverDeltaCap);
 
   const elapsedSeconds = prev.elapsedSeconds + clampedDelta;
   const maxScrollPercent = Math.max(prev.maxScrollPercent, clampedScroll);

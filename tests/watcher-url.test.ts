@@ -54,4 +54,11 @@ describe("Watcher public URL import boundary", () => {
     );
     expect(fetcher).toHaveBeenCalledTimes(6);
   });
+
+  it("rejects cloud metadata, IPv4-mapped IPv6, credentials, and unsupported protocols", () => {
+    expect(() => validatePublicHttpUrl("http://169.254.169.254/latest/meta-data/")).toThrow();
+    expect(() => validatePublicHttpUrl("http://[::ffff:127.0.0.1]/")).toThrow();
+    expect(() => validatePublicHttpUrl("https://user:pass@example.com/")).toThrow();
+    expect(() => validatePublicHttpUrl("file:///etc/passwd")).toThrow();
+  });
 });
