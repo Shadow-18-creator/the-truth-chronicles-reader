@@ -62,6 +62,25 @@ export const getRoomChapters = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     try {
       const room = await getPublishedRoom(data.roomSlug);
+      const publicClient = getPublicFallbackClient();
+      if (publicClient) {
+        const { data: synced, error: syncErr } = await asRoomPlatformClient(publicClient)
+          .from("chapters")
+          .select("id, number, slug, title, summary, published_at")
+          .eq("room_id", room.id)
+          .not("published_at", "is", null)
+          .order("number", { ascending: true });
+        if (!syncErr && synced && synced.length > 0) {
+          return synced.map((ch) => ({
+            ...ch,
+            room_slug: room.slug,
+            summary: ch.summary ?? "",
+            content: "",
+            published_at: ch.published_at ?? "",
+          }));
+        }
+      }
+
       const { client, usesPlatformDatabase } = await getRoomDatabase(room.id, room.slug);
       const query = client
         .from("chapters")
@@ -111,6 +130,25 @@ export const getRoomChapter = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     try {
       const room = await getPublishedRoom(data.roomSlug);
+      const publicClient = getPublicFallbackClient();
+      if (publicClient) {
+        const { data: synced, error: syncErr } = await asRoomPlatformClient(publicClient)
+          .from("chapters")
+          .select("id, number, slug, title, summary, content, published_at")
+          .eq("room_id", room.id)
+          .eq("slug", data.chapterSlug)
+          .not("published_at", "is", null)
+          .maybeSingle();
+        if (!syncErr && synced) {
+          return {
+            ...synced,
+            room_slug: room.slug,
+            summary: synced.summary ?? "",
+            published_at: synced.published_at ?? "",
+          };
+        }
+      }
+
       const { client, usesPlatformDatabase } = await getRoomDatabase(room.id, room.slug);
       const query = client
         .from("chapters")

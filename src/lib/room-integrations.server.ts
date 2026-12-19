@@ -94,7 +94,25 @@ export async function decryptRoomIntegration(
   return JSON.parse(decoder.decode(plaintext)) as RoomIntegrationConfig;
 }
 
+const CACHE_TTL_MS = 60_000;
+const integrationCache = new Map<
+  string,
+  { config: RoomIntegrationConfig | null; expiresAt: number }
+>();
+const clientCache = new Map<string, { client: SupabaseClient<Database>; expiresAt: number }>();
+
+/** Clears cached integration config and Supabase client for a sanctuary after key updates. */
+export function invalidateRoomIntegrationCache(roomId: string): void {
+  integrationCache.delete(roomId);
+  clientCache.delete(roomId);
+}
+
 export async function getRoomIntegration(roomId: string): Promise<RoomIntegrationConfig | null> {
+  const cached = integrationCache.get(roomId);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.config;
+  }
+
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await asRoomPlatformClient(supabaseAdmin)
     .from("room_integrations")
@@ -103,24 +121,39 @@ export async function getRoomIntegration(roomId: string): Promise<RoomIntegratio
     .maybeSingle();
 
   if (error) throw new Error(`Could not load room integration: ${error.message}`);
-  if (!data) return null;
-  return decryptRoomIntegration(data.config_ciphertext, data.config_nonce);
+  const config = data
+    ? await decryptRoomIntegration(data.config_ciphertext, data.config_nonce)
+    : null;
+  integrationCache.set(roomId, { config, expiresAt: Date.now() + CACHE_TTL_MS });
+  return config;
 }
 
 export async function getRoomDatabase(roomId: string, roomSlug: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  if (roomSlug === PRIMARY_ROOM_SLUG) {
+  const integration = await getRoomIntegration(roomId).catch(() => null);
+
+  if (roomSlug === PRIMARY_ROOM_SLUG && !integration?.supabase?.url) {
     return {
       client: asRoomPlatformClient(supabaseAdmin),
-      integration: null,
+      integration,
       usesPlatformDatabase: true,
     };
   }
 
-  const integration = await getRoomIntegration(roomId);
   if (!integration) throw new Error("This sanctuary has not connected its database yet.");
+  const cachedClient = clientCache.get(roomId);
+  if (cachedClient && cachedClient.expiresAt > Date.now()) {
+    return {
+      client: asRoomPlatformClient(cachedClient.client),
+      integration,
+      usesPlatformDatabase: false,
+    };
+  }
+
+  const roomClient = await createRoomSupabaseClient(integration.supabase);
+  clientCache.set(roomId, { client: roomClient, expiresAt: Date.now() + CACHE_TTL_MS });
   return {
-    client: asRoomPlatformClient(await createRoomSupabaseClient(integration.supabase)),
+    client: asRoomPlatformClient(roomClient),
     integration,
     usesPlatformDatabase: false,
   };

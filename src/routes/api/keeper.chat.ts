@@ -168,6 +168,7 @@ export const Route = createFileRoute("/api/keeper/chat")({
           const webResearch = await researchPublicWeb(
             messages.at(-1)?.content ?? "",
             request.signal,
+            integration?.tinyfishApiKey,
           );
           const reply = await generateRoomReply(
             ai,

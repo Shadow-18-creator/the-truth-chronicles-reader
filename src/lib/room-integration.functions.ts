@@ -88,8 +88,12 @@ export const saveRoomIntegration = createServerFn({ method: "POST" })
       .eq("room_id", room.id)
       .maybeSingle();
     if (existingError) throw new Error(existingError.message);
-    const { decryptRoomIntegration, createRoomSupabaseClient, encryptRoomIntegration } =
-      await import("@/lib/room-integrations.server");
+    const {
+      decryptRoomIntegration,
+      createRoomSupabaseClient,
+      encryptRoomIntegration,
+      invalidateRoomIntegrationCache,
+    } = await import("@/lib/room-integrations.server");
     const previous = existingRecord
       ? await decryptRoomIntegration(existingRecord.config_ciphertext, existingRecord.config_nonce)
       : null;
@@ -177,6 +181,7 @@ export const saveRoomIntegration = createServerFn({ method: "POST" })
       key_version: 1,
     });
     if (error) throw new Error(`Could not save room integrations: ${error.message}`);
+    invalidateRoomIntegrationCache(room.id);
 
     const { error: publishError } = await roomAdmin
       .from("rooms")
@@ -218,5 +223,7 @@ export const clearRoomIntegration = createServerFn({ method: "POST" })
     const { error } = await roomAdmin.from("room_integrations").delete().eq("room_id", room.id);
     if (error)
       throw new Error(`Room unpublished, but integrations could not be cleared: ${error.message}`);
+    const { invalidateRoomIntegrationCache } = await import("@/lib/room-integrations.server");
+    invalidateRoomIntegrationCache(room.id);
     return { connected: false };
   });

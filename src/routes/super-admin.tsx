@@ -117,6 +117,7 @@ function SuperAdminPage() {
       setCreateOpen(false);
       await queryClient.invalidateQueries({ queryKey: ["super-admin-rooms"] });
       await refetch();
+      navigate({ to: "/admin/vault", search: { room: finalSlug } });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not create sanctuary.");
     } finally {
@@ -375,8 +376,8 @@ function SuperAdminPage() {
                       </Link>
                     </Button>
                     <Button asChild size="sm" variant="outline">
-                      <Link to="/sanctuary/$roomSlug/settings" params={{ roomSlug: room.slug }}>
-                        <KeyRound className="h-4 w-4 mr-1.5 text-primary" /> Host Keys
+                      <Link to="/admin/vault" search={{ room: room.slug }}>
+                        <KeyRound className="h-4 w-4 mr-1.5 text-primary" /> Vault &amp; Keys
                       </Link>
                     </Button>
                     <Button

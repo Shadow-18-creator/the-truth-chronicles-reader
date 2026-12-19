@@ -106,7 +106,7 @@ export const Route = createFileRoute("/api/keeper/tts")({
           const { integration, usesPlatformDatabase } = await getRoomDatabase(room.id, roomSlug);
           let voiceId = integration?.voice?.voiceId;
           let key = integration?.voice?.apiKey;
-          if (usesPlatformDatabase) {
+          if (usesPlatformDatabase && !key) {
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
             const { data: config, error } = await supabaseAdmin
               .from("watcher_config")
@@ -114,7 +114,7 @@ export const Route = createFileRoute("/api/keeper/tts")({
               .eq("id", true)
               .maybeSingle();
             if (error) throw new Error(`Could not load Keeper voice settings: ${error.message}`);
-            voiceId = config?.voice_id ?? undefined;
+            voiceId = voiceId ?? config?.voice_id ?? undefined;
             key = process.env.ELEVENLABS_API_KEY;
           }
           if (!key)

@@ -36,6 +36,9 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/admin/vault")({
+  validateSearch: (s: { room?: unknown }): { room?: string } => ({
+    room: typeof s.room === "string" ? s.room : undefined,
+  }),
   head: () => ({
     meta: [{ title: "Admin Vault & Provisioning" }, { name: "robots", content: "noindex" }],
   }),
@@ -43,6 +46,7 @@ export const Route = createFileRoute("/admin/vault")({
 });
 
 function AdminVaultPage() {
+  const { room: initialRoomSlug } = Route.useSearch();
   const { user, loading } = useAuth();
   const qc = useQueryClient();
   const overviewFn = useServerFn(getVaultOverview);
@@ -71,10 +75,12 @@ function AdminVaultPage() {
 
   useEffect(() => {
     if (!selectedSlug && rooms.length > 0) {
-      setSelectedSlug(rooms[0].slug);
-      setAiProvider(rooms[0].aiProvider);
+      const target =
+        (initialRoomSlug ? rooms.find((r) => r.slug === initialRoomSlug) : undefined) ?? rooms[0];
+      setSelectedSlug(target.slug);
+      setAiProvider(target.aiProvider);
     }
-  }, [rooms, selectedSlug]);
+  }, [rooms, selectedSlug, initialRoomSlug]);
 
   const activeRoom = rooms.find((r) => r.slug === selectedSlug);
 

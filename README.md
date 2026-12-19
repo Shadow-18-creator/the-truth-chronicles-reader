@@ -176,3 +176,7 @@ npm test && npx tsc --noEmit && npm run lint && npm run build
    - **Super Admin's Main DB** serves readers (published chapters, deployed character personas, bookmarks, ratings, whispers, and halls).
    - A task-based provisioning agent (`provisionSanctuaryFromVault`) validates connections, encrypts keys, bootstraps the author dataset, and activates the sanctuary.
    - `syncSanctuaryToPlatform` batch-syncs only published chapters (`published_at IS NOT NULL`) and deployed personas (`deployment_status = 'deployed'`) via app hooks or HMAC-signed webhooks (`POST /api/sanctuary/sync`).
+6. **Caching & Low-Latency Reader Path**:
+   - `QueryClient` ([router.tsx](file:///C:/Users/devan/OneDrive/Desktop/rag%20folder/truth-chronicles-reader-multiverse/src/router.tsx)) uses a `60s` `staleTime`, `5m` `gcTime`, `refetchOnWindowFocus: false`, and `retry: 1` to eliminate redundant refetches and retry stalls.
+   - `room-integrations.server.ts` caches decrypted sanctuary Vault configs and Supabase clients for `60s` (invalidated immediately on key updates) and supports per-sanctuary Vault overrides (AI, ElevenLabs, TinyFish) on the primary sanctuary as well as custom sanctuaries.
+   - Reader chapter queries (`getRoomChapters`, `getRoomChapter`) read synced chapters from the Main DB first before falling back to external Author DB calls.

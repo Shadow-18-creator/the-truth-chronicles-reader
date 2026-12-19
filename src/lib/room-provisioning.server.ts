@@ -4,6 +4,7 @@ import { asRoomPlatformClient } from "@/lib/room-database.types";
 import {
   createRoomSupabaseClient,
   encryptRoomIntegration,
+  invalidateRoomIntegrationCache,
   type RoomIntegrationConfig,
 } from "@/lib/room-integrations.server";
 import { generateWebhookSecret, syncSanctuaryToPlatform } from "@/lib/room-sync.server";
@@ -75,6 +76,7 @@ export async function provisionSanctuaryFromVault(params: {
       key_version: 1,
     });
     if (vaultErr) throw new Error(`Vault write failed: ${vaultErr.message}`);
+    invalidateRoomIntegrationCache(params.roomId);
     steps.push({
       key: "vault",
       label: "Encrypt & store secrets in Vault",
