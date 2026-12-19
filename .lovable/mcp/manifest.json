@@ -5,7 +5,9 @@
   "auth": {
     "type": "oauth",
     "issuer": "https://ucqlyleprcdctnlggihc.supabase.co/auth/v1",
-    "accepted_audiences": ["authenticated"]
+    "accepted_audiences": [
+      "authenticated"
+    ]
   },
   "mcp": {
     "server": {
@@ -133,7 +135,9 @@
               "maxLength": 2000
             }
           },
-          "required": ["body"]
+          "required": [
+            "body"
+          ]
         },
         "outputSchema": null
       },
