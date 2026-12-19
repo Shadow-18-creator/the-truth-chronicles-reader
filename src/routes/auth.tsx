@@ -147,6 +147,24 @@ function AuthPage() {
     setLoading(true);
     try {
       const cred = await signInWithFirebaseGoogle();
+      const idToken = await cred.user.getIdToken();
+      const exRes = await fetch("/api/auth/firebase-exchange", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+      });
+      const exData = (await exRes.json()) as {
+        bridged?: boolean;
+        tokenHash?: string;
+        email?: string;
+      };
+      if (exData.bridged && exData.tokenHash) {
+        const { error: otpErr } = await supabase.auth.verifyOtp({
+          token_hash: exData.tokenHash,
+          type: "magiclink",
+        });
+        if (otpErr) throw otpErr;
+      }
       toast.success(`Signed in with Firebase as ${cred.user.email || cred.user.displayName}.`);
       goNext();
     } catch (err) {

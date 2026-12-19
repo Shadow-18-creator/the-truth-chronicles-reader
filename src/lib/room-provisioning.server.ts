@@ -7,7 +7,9 @@ import {
   invalidateRoomIntegrationCache,
   type RoomIntegrationConfig,
 } from "@/lib/room-integrations.server";
-import { generateWebhookSecret, syncSanctuaryToPlatform } from "@/lib/room-sync.server";
+import { generateWebhookSecret } from "@/lib/room-sync.server";
+import { migratePlatformDataToAuthorDb } from "@/lib/room-migration.server";
+import { invalidateRoomMemoryCache } from "@/lib/room-memory-cache.server";
 
 export type ProvisioningStep = {
   key: "validate" | "vault" | "bootstrap" | "sync_activate";
@@ -119,14 +121,24 @@ export async function provisionSanctuaryFromVault(params: {
       detail: `Provisioned author-${params.roomSlug} hall and verified Watcher config.`,
     });
 
-    // Stage 4: Sync published content & activate sanctuary
-    const syncRes = await syncSanctuaryToPlatform(
-      params.roomId,
-      params.roomSlug,
-      params.mainClient,
-    );
-    syncedChapters = syncRes.syncedChapters;
-    syncedPersonas = syncRes.syncedPersonas;
+    // Stage 4: Migrate any existing platform data to Author DB & activate sanctuary
+    const isCustomAuthorDb =
+      Boolean(process.env.SUPABASE_URL) &&
+      new URL(params.config.supabase.url).origin !== new URL(process.env.SUPABASE_URL!).origin;
+
+    if (isCustomAuthorDb) {
+      const migration = await migratePlatformDataToAuthorDb({
+        roomId: params.roomId,
+        roomSlug: params.roomSlug,
+        mainClient: params.mainClient,
+        authorClient,
+      });
+      syncedChapters = migration.migratedChapters;
+      syncedPersonas = migration.migratedPersonas;
+    }
+
+    invalidateRoomMemoryCache(params.roomSlug);
+    invalidateRoomMemoryCache(params.roomId);
 
     const { error: pubErr } = await mainDb
       .from("rooms")
@@ -136,11 +148,11 @@ export async function provisionSanctuaryFromVault(params: {
 
     steps.push({
       key: "sync_activate",
-      label: "Sync published content & activate sanctuary",
+      label: "Migrate platform data & activate ephemeral streaming",
       status: "done",
-      detail: syncRes.skipped
-        ? "Sanctuary activated on platform database."
-        : `Synced ${syncedChapters} chapter(s) and ${syncedPersonas} persona(s); sanctuary published.`,
+      detail: isCustomAuthorDb
+        ? `Migrated ${syncedChapters} chapter(s) and ${syncedPersonas} persona(s) to Author DB; BYOK readers stream via temporary memory.`
+        : "Sanctuary activated on platform-allocated storage.",
     });
 
     try {

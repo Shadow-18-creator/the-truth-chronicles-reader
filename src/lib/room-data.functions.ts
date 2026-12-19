@@ -5,6 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { canManageSanctuary } from "@/lib/room-access.server";
 import { asRoomPlatformClient } from "@/lib/room-database.types";
+import { getOrStreamFromMemory, invalidateRoomMemoryCache } from "@/lib/room-memory-cache.server";
 import { getRoomDatabase, PRIMARY_ROOM_SLUG } from "@/lib/room-integrations.server";
 
 const roomSlugSchema = z
@@ -62,41 +63,24 @@ export const getRoomChapters = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     try {
       const room = await getPublishedRoom(data.roomSlug);
-      const publicClient = getPublicFallbackClient();
-      if (publicClient) {
-        const { data: synced, error: syncErr } = await asRoomPlatformClient(publicClient)
+      return await getOrStreamFromMemory(`room:${room.slug}:chapters`, async () => {
+        const { client, usesPlatformDatabase } = await getRoomDatabase(room.id, room.slug);
+        const query = client
           .from("chapters")
           .select("id, number, slug, title, summary, published_at")
-          .eq("room_id", room.id)
-          .not("published_at", "is", null)
-          .order("number", { ascending: true });
-        if (!syncErr && synced && synced.length > 0) {
-          return synced.map((ch) => ({
-            ...ch,
-            room_slug: room.slug,
-            summary: ch.summary ?? "",
-            content: "",
-            published_at: ch.published_at ?? "",
-          }));
-        }
-      }
-
-      const { client, usesPlatformDatabase } = await getRoomDatabase(room.id, room.slug);
-      const query = client
-        .from("chapters")
-        .select("id, number, slug, title, summary, published_at")
-        .not("published_at", "is", null);
-      const { data: chapters, error } = usesPlatformDatabase
-        ? await query.eq("room_id", room.id).order("number", { ascending: true })
-        : await query.order("number", { ascending: true });
-      if (error) throw new Error(`Could not load sanctuary chapters: ${error.message}`);
-      return (chapters ?? []).map((ch) => ({
-        ...ch,
-        room_slug: room.slug,
-        summary: ch.summary ?? "",
-        content: "",
-        published_at: ch.published_at ?? "",
-      }));
+          .not("published_at", "is", null);
+        const { data: chapters, error } = usesPlatformDatabase
+          ? await query.eq("room_id", room.id).order("number", { ascending: true })
+          : await query.order("number", { ascending: true });
+        if (error) throw new Error(`Could not load sanctuary chapters: ${error.message}`);
+        return (chapters ?? []).map((ch) => ({
+          ...ch,
+          room_slug: room.slug,
+          summary: ch.summary ?? "",
+          content: "",
+          published_at: ch.published_at ?? "",
+        }));
+      });
     } catch (err) {
       if (data.roomSlug === PRIMARY_ROOM_SLUG) {
         const publicClient = getPublicFallbackClient();
@@ -130,42 +114,28 @@ export const getRoomChapter = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     try {
       const room = await getPublishedRoom(data.roomSlug);
-      const publicClient = getPublicFallbackClient();
-      if (publicClient) {
-        const { data: synced, error: syncErr } = await asRoomPlatformClient(publicClient)
-          .from("chapters")
-          .select("id, number, slug, title, summary, content, published_at")
-          .eq("room_id", room.id)
-          .eq("slug", data.chapterSlug)
-          .not("published_at", "is", null)
-          .maybeSingle();
-        if (!syncErr && synced) {
+      return await getOrStreamFromMemory(
+        `room:${room.slug}:chapter:${data.chapterSlug}`,
+        async () => {
+          const { client, usesPlatformDatabase } = await getRoomDatabase(room.id, room.slug);
+          const query = client
+            .from("chapters")
+            .select("id, number, slug, title, summary, content, published_at")
+            .eq("slug", data.chapterSlug)
+            .not("published_at", "is", null);
+          const { data: chapter, error } = usesPlatformDatabase
+            ? await query.eq("room_id", room.id).maybeSingle()
+            : await query.maybeSingle();
+          if (error) throw new Error(`Could not load sanctuary chapter: ${error.message}`);
+          if (!chapter) return null;
           return {
-            ...synced,
+            ...chapter,
             room_slug: room.slug,
-            summary: synced.summary ?? "",
-            published_at: synced.published_at ?? "",
+            summary: chapter.summary ?? "",
+            published_at: chapter.published_at ?? "",
           };
-        }
-      }
-
-      const { client, usesPlatformDatabase } = await getRoomDatabase(room.id, room.slug);
-      const query = client
-        .from("chapters")
-        .select("id, number, slug, title, summary, content, published_at")
-        .eq("slug", data.chapterSlug)
-        .not("published_at", "is", null);
-      const { data: chapter, error } = usesPlatformDatabase
-        ? await query.eq("room_id", room.id).maybeSingle()
-        : await query.maybeSingle();
-      if (error) throw new Error(`Could not load sanctuary chapter: ${error.message}`);
-      if (!chapter) return null;
-      return {
-        ...chapter,
-        room_slug: room.slug,
-        summary: chapter.summary ?? "",
-        published_at: chapter.published_at ?? "",
-      };
+        },
+      );
     } catch (err) {
       if (data.roomSlug === PRIMARY_ROOM_SLUG) {
         const publicClient = getPublicFallbackClient();
@@ -237,12 +207,7 @@ export const createRoomChapter = createServerFn({ method: "POST" })
           .single()
       : await client.from("chapters").insert(chapterValues).select("id").single();
     if (error) throw new Error(`Could not publish chapter: ${error.message}`);
-    if (!usesPlatformDatabase) {
-      const { syncSanctuaryToPlatform } = await import("@/lib/room-sync.server");
-      await syncSanctuaryToPlatform(room.id, data.roomSlug, context.supabase).catch(
-        () => undefined,
-      );
-    }
+    invalidateRoomMemoryCache(data.roomSlug);
     return chapter;
   });
 
@@ -264,11 +229,6 @@ export const deleteRoomChapter = createServerFn({ method: "POST" })
     const query = client.from("chapters").delete().eq("id", data.chapterId);
     const { error } = usesPlatformDatabase ? await query.eq("room_id", room.id) : await query;
     if (error) throw new Error(`Could not delete chapter: ${error.message}`);
-    if (!usesPlatformDatabase) {
-      const { syncSanctuaryToPlatform } = await import("@/lib/room-sync.server");
-      await syncSanctuaryToPlatform(room.id, data.roomSlug, context.supabase).catch(
-        () => undefined,
-      );
-    }
+    invalidateRoomMemoryCache(data.roomSlug);
     return { deleted: true };
   });

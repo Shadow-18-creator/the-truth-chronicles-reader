@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+export const PLATFORM_WATCHER_CHUNK_LIMIT = 200;
+
 export type WatcherSource = {
   id: string;
   title: string;
@@ -89,6 +91,14 @@ export const addWatcherSource = createServerFn({ method: "POST" })
     try {
       const chunks = chunkText(raw);
       if (chunks.length === 0) throw new Error("No text to index");
+      const { count: existingChunks } = await supabaseAdmin
+        .from("watcher_chunks")
+        .select("id", { count: "exact", head: true });
+      if ((existingChunks ?? 0) + chunks.length > PLATFORM_WATCHER_CHUNK_LIMIT) {
+        throw new Error(
+          `Platform Watcher lore quota (${PLATFORM_WATCHER_CHUNK_LIMIT} chunks) reached. Connect your own Supabase in /admin/vault for unlimited lore.`,
+        );
+      }
       const vectors = await embedTexts(chunks);
       const rows = chunks.map((content, i) => ({
         source_id: sourceId,

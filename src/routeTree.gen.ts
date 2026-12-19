@@ -38,6 +38,7 @@ import { Route as SanctuaryRoomSlugRouteImport } from './routes/sanctuary.$roomS
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
+import { Route as ApiAuthFirebaseExchangeRouteImport } from './routes/api/auth/firebase-exchange'
 import { Route as ApiKeeperChatRouteImport } from './routes/api/keeper.chat'
 import { Route as ApiKeeperTtsRouteImport } from './routes/api/keeper.tts'
 import { Route as ApiProfileAvatarRouteImport } from './routes/api/profile/avatar'
@@ -202,6 +203,11 @@ const Char91DotmcpChar93InvokeToolToolRoute =
     path: '/.mcp/invoke-tool/$tool',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAuthFirebaseExchangeRoute = ApiAuthFirebaseExchangeRouteImport.update({
+  id: '/api/auth/firebase-exchange',
+  path: '/api/auth/firebase-exchange',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiKeeperChatRoute = ApiKeeperChatRouteImport.update({
   id: '/api/keeper/chat',
   path: '/api/keeper/chat',
@@ -312,6 +318,7 @@ export interface FileRoutesByFullPath {
   '/chapters/': typeof ChaptersIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/api/auth/firebase-exchange': typeof ApiAuthFirebaseExchangeRoute
   '/api/keeper/chat': typeof ApiKeeperChatRoute
   '/api/keeper/tts': typeof ApiKeeperTtsRoute
   '/api/profile/avatar': typeof ApiProfileAvatarRoute
@@ -355,6 +362,7 @@ export interface FileRoutesByTo {
   '/chapters': typeof ChaptersIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/api/auth/firebase-exchange': typeof ApiAuthFirebaseExchangeRoute
   '/api/keeper/chat': typeof ApiKeeperChatRoute
   '/api/keeper/tts': typeof ApiKeeperTtsRoute
   '/api/profile/avatar': typeof ApiProfileAvatarRoute
@@ -402,6 +410,7 @@ export interface FileRoutesById {
   '/chapters/': typeof ChaptersIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/api/auth/firebase-exchange': typeof ApiAuthFirebaseExchangeRoute
   '/api/keeper/chat': typeof ApiKeeperChatRoute
   '/api/keeper/tts': typeof ApiKeeperTtsRoute
   '/api/profile/avatar': typeof ApiProfileAvatarRoute
@@ -450,6 +459,7 @@ export interface FileRouteTypes {
     | '/chapters/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/api/auth/firebase-exchange'
     | '/api/keeper/chat'
     | '/api/keeper/tts'
     | '/api/profile/avatar'
@@ -493,6 +503,7 @@ export interface FileRouteTypes {
     | '/chapters'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/api/auth/firebase-exchange'
     | '/api/keeper/chat'
     | '/api/keeper/tts'
     | '/api/profile/avatar'
@@ -539,6 +550,7 @@ export interface FileRouteTypes {
     | '/chapters/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/api/auth/firebase-exchange'
     | '/api/keeper/chat'
     | '/api/keeper/tts'
     | '/api/profile/avatar'
@@ -578,6 +590,7 @@ export interface RootRouteChildren {
   UUsernameRoute: typeof UUsernameRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
+  ApiAuthFirebaseExchangeRoute: typeof ApiAuthFirebaseExchangeRoute
   ApiKeeperChatRoute: typeof ApiKeeperChatRoute
   ApiKeeperTtsRoute: typeof ApiKeeperTtsRoute
   ApiProfileAvatarRoute: typeof ApiProfileAvatarRoute
@@ -792,6 +805,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/firebase-exchange': {
+      id: '/api/auth/firebase-exchange'
+      path: '/api/auth/firebase-exchange'
+      fullPath: '/api/auth/firebase-exchange'
+      preLoaderRoute: typeof ApiAuthFirebaseExchangeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/keeper/chat': {
       id: '/api/keeper/chat'
       path: '/api/keeper/chat'
@@ -991,6 +1011,7 @@ const rootRouteChildren: RootRouteChildren = {
   UUsernameRoute: UUsernameRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
+  ApiAuthFirebaseExchangeRoute: ApiAuthFirebaseExchangeRoute,
   ApiKeeperChatRoute: ApiKeeperChatRoute,
   ApiKeeperTtsRoute: ApiKeeperTtsRoute,
   ApiProfileAvatarRoute: ApiProfileAvatarRoute,

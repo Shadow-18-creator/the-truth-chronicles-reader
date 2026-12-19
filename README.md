@@ -171,11 +171,11 @@ npm test && npx tsc --noEmit && npm run lint && npm run build
 2. **Keeper Safeguards**: The Keeper is accessible to anonymous readers using published chapter summaries only, enforced with per-visitor UUID checks and hashed IP rate limits.
 3. **Research Boundary**: TinyFish research only receives generic, abstracted public topics from the latest question—never drafts, lore, or chat history—and treats web results as untrusted non-canonical evidence.
 4. **Single `.env` + Encrypted Multi-Author Vault (`room_integrations`)**: Instead of maintaining separate `.env` files per author, all per-sanctuary keys (Author Supabase, OpenAI/Gemini, ElevenLabs, optional webhook secret) are encrypted server-side with AES-256-GCM (`ROOM_CREDENTIALS_MASTER_KEY`) in `room_integrations` keyed by `room_id`. Super Admins and authors inspect key status per sanctuary in `/admin/vault` without ever exposing plaintext secrets.
-5. **Deterministic Provisioning & Efficient Author → Main DB Sync**:
-   - **Author's Supabase** stores private chapter drafts, Watcher RAG chunks/sources, and raw persona notes.
-   - **Super Admin's Main DB** serves readers (published chapters, deployed character personas, bookmarks, ratings, whispers, and halls).
-   - A task-based provisioning agent (`provisionSanctuaryFromVault`) validates connections, encrypts keys, bootstraps the author dataset, and activates the sanctuary.
-   - `syncSanctuaryToPlatform` batch-syncs only published chapters (`published_at IS NOT NULL`) and deployed personas (`deployment_status = 'deployed'`) via app hooks or HMAC-signed webhooks (`POST /api/sanctuary/sync`).
+5. **Firebase Auth + Platform Storage + Ephemeral BYOK Streaming**:
+   - **Firebase → Supabase Bridge (`/api/auth/firebase-exchange`)**: Users sign in with Firebase (Google or Email/Password) and automatically receive a linked Supabase session (`auth.uid()`).
+   - **Platform-Allocated Storage (Zero-Key Quick Start)**: New sanctuaries start immediately on platform storage (with a `200`-chunk Watcher lore quota to keep Main DB compact).
+   - **Seamless BYOK Migration (`migratePlatformDataToAuthorDb`)**: When an author connects their own Supabase in `/admin/vault`, existing chapters, Watcher data, and character personas are automatically migrated to their DB and cleaned from the Main DB.
+   - **Ephemeral In-Memory Reader Streaming (`room-memory-cache.server.ts`)**: BYOK chapters and personas are **never** permanently stored on the Main DB—they are streamed directly from the Author's Supabase through a bounded, TTL-cached temporary server memory layer (`invalidateRoomMemoryCache` via `/api/sanctuary/sync`).
 6. **Caching & Low-Latency Reader Path**:
    - `QueryClient` ([router.tsx](file:///C:/Users/devan/OneDrive/Desktop/rag%20folder/truth-chronicles-reader-multiverse/src/router.tsx)) uses a `60s` `staleTime`, `5m` `gcTime`, `refetchOnWindowFocus: false`, and `retry: 1` to eliminate redundant refetches and retry stalls.
    - `room-integrations.server.ts` caches decrypted sanctuary Vault configs and Supabase clients for `60s` (invalidated immediately on key updates) and supports per-sanctuary Vault overrides (AI, ElevenLabs, TinyFish) on the primary sanctuary as well as custom sanctuaries.

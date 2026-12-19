@@ -71,7 +71,45 @@ function AdminVaultPage() {
 
   const [provisioning, setProvisioning] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [showByokDb, setShowByokDb] = useState(false);
+  const [pasteSnippet, setPasteSnippet] = useState("");
   const [steps, setSteps] = useState<ProvisioningStep[] | null>(null);
+
+  const applyPastedConfig = (raw: string) => {
+    setPasteSnippet(raw);
+    if (!raw.trim()) return;
+    const findVal = (keys: string[]) => {
+      for (const k of keys) {
+        const envMatch = raw.match(new RegExp(`^${k}\\s*=\\s*["']?([^"'\\r\\n]+)["']?`, "m"));
+        if (envMatch?.[1]) return envMatch[1].trim();
+        const jsonMatch = raw.match(new RegExp(`"${k}"\\s*:\\s*"([^"]+)"`, "i"));
+        if (jsonMatch?.[1]) return jsonMatch[1].trim();
+      }
+      return "";
+    };
+    const u = findVal(["SUPABASE_URL", "VITE_SUPABASE_URL"]);
+    const p = findVal(["SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY", "ANON_KEY"]);
+    const s = findVal(["SUPABASE_SERVICE_ROLE_KEY", "SERVICE_ROLE_KEY"]);
+    const o = findVal(["OPENAI_API_KEY", "GEMINI_API_KEY", "AI_API_KEY"]);
+    const e = findVal(["ELEVENLABS_API_KEY"]);
+    const v = findVal(["ELEVENLABS_VOICE_ID"]);
+    if (u) {
+      setSupabaseUrl(u);
+      setShowByokDb(true);
+    }
+    if (p) {
+      setSupabasePublishableKey(p);
+      setShowByokDb(true);
+    }
+    if (s) {
+      setSupabaseServiceRoleKey(s);
+      setShowByokDb(true);
+    }
+    if (o) setAiApiKey(o);
+    if (e) setElevenLabsApiKey(e);
+    if (v) setElevenLabsVoiceId(v);
+    if (u || p || s || o || e) toast.success("Parsed keys into form fields.");
+  };
 
   useEffect(() => {
     if (!selectedSlug && rooms.length > 0) {
@@ -272,42 +310,73 @@ function AdminVaultPage() {
                 onSubmit={handleProvision}
                 className="rounded-2xl border border-border/50 bg-card/40 p-6 space-y-6"
               >
+                <div className="rounded-lg border border-border/40 bg-muted/20 p-3 space-y-1.5">
+                  <Label className="text-xs">Quick Import (Paste .env or JSON snippet)</Label>
+                  <Input
+                    value={pasteSnippet}
+                    onChange={(e) => applyPastedConfig(e.target.value)}
+                    placeholder="Paste SUPABASE_URL=... OPENAI_API_KEY=... ELEVENLABS_API_KEY=..."
+                    className="font-mono text-xs bg-background/60"
+                  />
+                </div>
+
                 <div className="space-y-3">
-                  <div className="flex items-center gap-2 font-display text-lg">
-                    <Database className="h-4 w-4 text-primary" />
-                    <span>Author Supabase Dataset (Optional)</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-display text-lg">
+                      <Database className="h-4 w-4 text-primary" />
+                      <span>Author Storage Mode</span>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-xs h-7"
+                      onClick={() => setShowByokDb((v) => !v)}
+                    >
+                      {showByokDb ? "Hide BYOK Database" : "Host on My Own Supabase (BYOK)"}
+                    </Button>
                   </div>
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    <div className="sm:col-span-2">
-                      <Label className="text-xs">Author Supabase URL</Label>
-                      <Input
-                        value={supabaseUrl}
-                        onChange={(e) => setSupabaseUrl(e.target.value)}
-                        placeholder="https://your-author-project.supabase.co"
-                        className="mt-1 font-mono text-xs"
-                      />
+                  {!showByokDb && (
+                    <p className="text-xs text-muted-foreground">
+                      Using <strong>Platform-Allocated Storage</strong> (Zero-Key Quick Start).
+                      Toggle BYOK above anytime to migrate your data to your own Supabase project;
+                      readers stream via ephemeral server memory without permanent storage on our
+                      DB.
+                    </p>
+                  )}
+                  {showByokDb && (
+                    <div className="grid sm:grid-cols-2 gap-3 pt-1">
+                      <div className="sm:col-span-2">
+                        <Label className="text-xs">Author Supabase URL</Label>
+                        <Input
+                          value={supabaseUrl}
+                          onChange={(e) => setSupabaseUrl(e.target.value)}
+                          placeholder="https://your-author-project.supabase.co"
+                          className="mt-1 font-mono text-xs"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Publishable / Anon Key</Label>
+                        <Input
+                          type="password"
+                          value={supabasePublishableKey}
+                          onChange={(e) => setSupabasePublishableKey(e.target.value)}
+                          placeholder="eyJ... or sb_publishable_..."
+                          className="mt-1 font-mono text-xs"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Service Role Key</Label>
+                        <Input
+                          type="password"
+                          value={supabaseServiceRoleKey}
+                          onChange={(e) => setSupabaseServiceRoleKey(e.target.value)}
+                          placeholder="eyJ... or sb_secret_..."
+                          className="mt-1 font-mono text-xs"
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <Label className="text-xs">Publishable / Anon Key</Label>
-                      <Input
-                        type="password"
-                        value={supabasePublishableKey}
-                        onChange={(e) => setSupabasePublishableKey(e.target.value)}
-                        placeholder="eyJ... or sb_publishable_..."
-                        className="mt-1 font-mono text-xs"
-                      />
-                    </div>
-                    <div>
-                      <Label className="text-xs">Service Role Key</Label>
-                      <Input
-                        type="password"
-                        value={supabaseServiceRoleKey}
-                        onChange={(e) => setSupabaseServiceRoleKey(e.target.value)}
-                        placeholder="eyJ... or sb_secret_..."
-                        className="mt-1 font-mono text-xs"
-                      />
-                    </div>
-                  </div>
+                  )}
                 </div>
 
                 <div className="space-y-3 pt-4 border-t border-border/40">

@@ -1,14 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { asRoomPlatformClient } from "@/lib/room-database.types";
 import { getRoomIntegration } from "@/lib/room-integrations.server";
-import { syncSanctuaryToPlatform, verifySyncWebhookSignature } from "@/lib/room-sync.server";
+import { invalidateRoomMemoryCache } from "@/lib/room-memory-cache.server";
+import { verifySyncWebhookSignature } from "@/lib/room-sync.server";
 
 export const Route = createFileRoute("/api/sanctuary/sync")({
   server: {
     handlers: {
       /**
-       * HMAC-SHA256 verified webhook receiver for syncing published chapters and
-       * deployed character personas from an Author's Supabase to the Main DB.
+       * HMAC-SHA256 verified webhook receiver for BYOK Author DBs.
+       * Invalidates ephemeral server memory cache so readers immediately stream
+       * fresh content from the Author's Supabase with zero permanent Main DB storage.
        */
       POST: async ({ request }) => {
         try {
@@ -50,10 +52,11 @@ export const Route = createFileRoute("/api/sanctuary/sync")({
             return new Response("Invalid webhook signature.", { status: 401 });
           }
 
-          const result = await syncSanctuaryToPlatform(room.id, room.slug);
-          return Response.json({ ok: true, roomSlug: room.slug, ...result });
+          invalidateRoomMemoryCache(room.slug);
+          invalidateRoomMemoryCache(room.id);
+          return Response.json({ ok: true, roomSlug: room.slug, cacheInvalidated: true });
         } catch (err) {
-          console.error("Sanctuary sync webhook failed:", err);
+          console.error("Sanctuary cache invalidation webhook failed:", err);
           return new Response("Sanctuary sync failed.", { status: 500 });
         }
       },

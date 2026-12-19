@@ -5,7 +5,7 @@ import { canManageSanctuary, getAdminOrUserClient, hasAdminRole } from "@/lib/ro
 import { asRoomPlatformClient } from "@/lib/room-database.types";
 import { decryptRoomIntegration, type RoomIntegrationConfig } from "@/lib/room-integrations.server";
 import { provisionSanctuaryFromVault } from "@/lib/room-provisioning.server";
-import { syncSanctuaryToPlatform } from "@/lib/room-sync.server";
+import { invalidateRoomMemoryCache } from "@/lib/room-memory-cache.server";
 
 const provisionSchema = z
   .object({
@@ -216,5 +216,7 @@ export const triggerSanctuarySync = createServerFn({ method: "POST" })
       throw new Error("Only the sanctuary owner or Super Admin can sync this sanctuary.");
     }
 
-    return syncSanctuaryToPlatform(room.id, room.slug, mainClient);
+    invalidateRoomMemoryCache(room.slug);
+    invalidateRoomMemoryCache(room.id);
+    return { skipped: false, syncedChapters: 0, removedChapters: 0, syncedPersonas: 0 };
   });
