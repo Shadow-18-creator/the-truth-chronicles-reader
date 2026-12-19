@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { signOutFirebase } from "@/integrations/firebase/client";
 
 type AuthState = {
   user: User | null;
@@ -72,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    await Promise.all([supabase.auth.signOut(), signOutFirebase().catch(() => undefined)]);
   };
 
   return (

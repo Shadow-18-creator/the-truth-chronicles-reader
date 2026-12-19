@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { updateFirebasePassword } from "@/integrations/firebase/client";
 import {
   MessageCircle,
   Star,
@@ -16,6 +17,7 @@ import {
   WandSparkles,
   Loader2,
   RefreshCw,
+  KeyRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AVATAR_STYLES, SeekerAvatar, type AvatarStyle } from "@/components/SeekerAvatar";
@@ -112,6 +114,35 @@ function ProfilePage() {
   const [generatedAvatarFinal, setGeneratedAvatarFinal] = useState(false);
   const [generatingAvatar, setGeneratingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
+
+  const changePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      toast.error("Password must be at least 6 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error("Passwords do not match.");
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      await updateFirebasePassword(newPassword).catch(() => undefined);
+      if (error) {
+        toast.error(error.message);
+      } else {
+        toast.success("Password updated successfully.");
+        setNewPassword("");
+        setConfirmPassword("");
+      }
+    } finally {
+      setChangingPassword(false);
+    }
+  };
 
   useEffect(() => {
     if (search.edit) setEditing(true);
@@ -588,6 +619,52 @@ function ProfilePage() {
             </Link>
           </p>
         )}
+      </section>
+
+      <section className="rounded-lg border border-border/40 bg-card/40 p-6 mt-6">
+        <div className="flex items-center gap-2 mb-4">
+          <KeyRound className="h-5 w-5 text-primary" />
+          <h2 className="font-display text-2xl">Security &amp; Password</h2>
+        </div>
+        <form onSubmit={changePassword} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="text-xs font-sans uppercase tracking-widest text-muted-foreground">
+              New Password
+            </label>
+            <Input
+              type="password"
+              minLength={6}
+              required
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="At least 6 characters"
+              className="mt-1 bg-input/40 border-border/40"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-sans uppercase tracking-widest text-muted-foreground">
+              Confirm New Password
+            </label>
+            <Input
+              type="password"
+              minLength={6}
+              required
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter new password"
+              className="mt-1 bg-input/40 border-border/40"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <Button
+              type="submit"
+              disabled={changingPassword}
+              className="bg-gold-gradient text-gold-foreground"
+            >
+              {changingPassword ? "Updating…" : "Change Password"}
+            </Button>
+          </div>
+        </form>
       </section>
 
       {!isAdmin && (
