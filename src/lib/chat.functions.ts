@@ -5,14 +5,14 @@ import { checkRateLimit } from "@/lib/rate-limit.server";
 const CHAT_RATE = { limit: 20, windowMinutes: 1 };
 
 export const getChatMessages = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: { roomId: string; limit: number }) => {
     if (!input?.roomId?.trim()) throw new Error("Room ID required");
     const limit = Math.max(1, Math.min(250, Math.round(input.limit || 50)));
     return { roomId: input.roomId.trim(), limit };
   })
-  .handler(async ({ data }) => {
-    const { supabase } = await import("@/integrations/supabase/client");
-    const { data: rows, error } = await supabase
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await context.supabase
       .from("chat_messages")
       .select(
         "id, body, user_id, created_at, profiles:user_id(username, display_name, avatar_url, avatar_style)",
@@ -56,16 +56,16 @@ export const getBlockedUserIds = createServerFn({ method: "GET" })
   });
 
 export const getMessageLikes = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: { messageIds: string[] }) => {
     const ids = Array.isArray(input?.messageIds)
       ? input.messageIds.filter(Boolean).slice(0, 250)
       : [];
     return { messageIds: ids };
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     if (data.messageIds.length === 0) return [] as Array<{ message_id: string; liker_id: string }>;
-    const { supabase } = await import("@/integrations/supabase/client");
-    const { data: rows, error } = await supabase
+    const { data: rows, error } = await context.supabase
       .from("message_likes")
       .select("message_id, liker_id")
       .in("message_id", data.messageIds);

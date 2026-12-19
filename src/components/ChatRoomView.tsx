@@ -77,6 +77,7 @@ export function ChatRoomView({
 
   const { data: messages } = useQuery({
     queryKey: ["messages", room.id, pageCount],
+    enabled: !!user,
     queryFn: () => fetchMessages({ data: { roomId: room.id, limit: pageCount * PAGE_SIZE } }),
   });
 
@@ -97,7 +98,7 @@ export function ChatRoomView({
   const messageIds = (messages ?? []).map((m: ChatMessageRow) => m.id);
   const { data: likes } = useQuery({
     queryKey: ["message-likes", room.id, messageIds.join(",")],
-    enabled: messageIds.length > 0,
+    enabled: !!user && messageIds.length > 0,
     queryFn: () => fetchLikes({ data: { messageIds } }),
   });
 
