@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   getKeeperIpRateLimitKey,
+  getKeeperVisitorRateLimitKey,
   isKeeperVisitorId,
   KEEPER_ANONYMOUS_BURST_LIMIT,
   KEEPER_DAILY_LIMIT,
@@ -24,6 +25,16 @@ describe("The Keeper public companion safeguards", () => {
     expect(isKeeperVisitorId("not-a-visitor-id")).toBe(false);
     expect(isKeeperVisitorId("")).toBe(false);
     expect(isKeeperVisitorId(null)).toBe(false);
+  });
+
+  it("does not trust a visitor ID when the server has no network identity", () => {
+    expect(
+      getKeeperVisitorRateLimitKey("87b330e9-dcb3-4a28-a74e-9ab6c4331234", null),
+    ).toBe("keeper_unidentified");
+    expect(
+      getKeeperVisitorRateLimitKey("87b330e9-dcb3-4a28-a74e-9ab6c4331234", "keeper_ip_hash"),
+    ).toBe("keeper_visitor_87b330e9-dcb3-4a28-a74e-9ab6c4331234");
+    expect(getKeeperVisitorRateLimitKey("invalid", "keeper_ip_hash")).toBe("keeper_ip_hash");
   });
 
   it("hashes IP addresses into deterministic non-reversible rate-limit keys", async () => {

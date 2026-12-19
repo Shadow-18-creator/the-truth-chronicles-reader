@@ -155,6 +155,11 @@ function TranslationReviewPage() {
       )
     )
       return;
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData.session?.access_token) {
+      toast.error("Your author session expired. Sign in again before regenerating.");
+      return;
+    }
     setBusyId(translation.id);
     const { error: deleteError } = await supabase
       .from("chapter_translations")
@@ -167,7 +172,10 @@ function TranslationReviewPage() {
     }
     const response = await fetch("/api/public/translate", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${sessionData.session.access_token}`,
+      },
       body: JSON.stringify({
         chapterId: translation.chapter_id,
         languageCode: translation.language_code,

@@ -12,6 +12,17 @@ export function isKeeperVisitorId(value: string | null): value is string {
   );
 }
 
+/** Uses the client ID only when a server-provided network identity is available. */
+export function getKeeperVisitorRateLimitKey(
+  visitorId: string | null,
+  networkKey: string | null,
+): string {
+  if (!networkKey) return "keeper_unidentified";
+  return isKeeperVisitorId(visitorId)
+    ? `keeper_visitor_${visitorId.toLowerCase()}`
+    : networkKey;
+}
+
 export async function getKeeperIpRateLimitKey(ipAddress: string | null): Promise<string | null> {
   const address = ipAddress?.trim();
   if (!address) return null;

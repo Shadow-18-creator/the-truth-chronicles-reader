@@ -1,13 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { TRANSLATION_LANGUAGES } from "@/lib/translation-catalog";
 import { checkRateLimit } from "@/lib/rate-limit.server";
-
-type TranslationBody = {
-  chapterId?: string;
-  languageCode?: string;
-};
+import { getTranslationWriteAction } from "@/lib/translation-security";
 
 type TranslationResult = {
   translatedTitle: string;
@@ -31,6 +28,14 @@ async function hashContent(content: string) {
     .join("");
 }
 
+async function hashNetworkIdentity(value: string | null): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value?.trim() || "unknown"),
+  );
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 function jsonError(message: string, status: number) {
   return Response.json({ error: message }, { status });
 }
@@ -40,9 +45,19 @@ export const Route = createFileRoute("/api/public/translate")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const body = (await request.json()) as TranslationBody;
-          if (!body.chapterId || !body.languageCode)
+          let rawBody: unknown;
+          try {
+            rawBody = await request.json();
+          } catch {
             return jsonError("Chapter and language are required.", 400);
+          }
+          const parsedBody = z
+            .object({ chapterId: z.string().uuid(), languageCode: z.string().min(1).max(12) })
+            .strict()
+            .safeParse(rawBody);
+          if (!parsedBody.success)
+            return jsonError("Chapter and language are required.", 400);
+          const body = parsedBody.data;
           if (!languageCodes.has(body.languageCode))
             return jsonError("That language is not supported.", 400);
 
@@ -112,14 +127,51 @@ export const Route = createFileRoute("/api/public/translate")({
             });
           }
 
-          const rate = await checkRateLimit(
-            request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown",
+          const authHeader = request.headers.get("authorization");
+          if (!authHeader?.startsWith("Bearer "))
+            return jsonError("Sign in to create a new translation. Saved translations remain public.", 401);
+          const token = authHeader.slice("Bearer ".length).trim();
+          if (!token) return jsonError("Sign in to create a new translation.", 401);
+          const authClient = createClient<Database>(supabaseUrl, publishableKey, {
+            global: { headers: { Authorization: `Bearer ${token}` } },
+            auth: { persistSession: false, autoRefreshToken: false },
+          });
+          const { data: userData, error: userError } = await authClient.auth.getUser(token);
+          const userId = userData.user?.id;
+          if (userError || !userId) return jsonError("Sign in to create a new translation.", 401);
+
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data: existingTranslation, error: existingError } = await supabaseAdmin
+            .from("chapter_translations")
+            .select("reviewed")
+            .eq("chapter_id", chapter.id)
+            .eq("language_code", body.languageCode)
+            .maybeSingle();
+          if (existingError) {
+            console.error("Translation status read error", existingError);
+            return jsonError("Saved translations are temporarily unavailable.", 503);
+          }
+          const writeAction = getTranslationWriteAction(existingTranslation?.reviewed ?? null);
+          if (writeAction === "preserve_reviewed")
+            return jsonError("This author-reviewed translation is protected from automatic replacement.", 409);
+
+          const networkHash = await hashNetworkIdentity(request.headers.get("cf-connecting-ip"));
+          const networkRate = await checkRateLimit(
+            `chapter_translation_network_${networkHash}`,
             "chapter_translation",
             8,
             1,
           );
-          if (!rate.allowed)
+          if (!networkRate.allowed)
             return jsonError("Translations are briefly rate limited. Try again in a moment.", 429);
+          const userRate = await checkRateLimit(
+            `chapter_translation_user_${userId}`,
+            "chapter_translation_user",
+            8,
+            1,
+          );
+          if (!userRate.allowed)
+            return jsonError("Your translations are briefly rate limited. Try again shortly.", 429);
 
           const lovableApiKey = process.env["LOVABLE_API_KEY"];
           if (!lovableApiKey) return jsonError("Translation service is not configured.", 503);
@@ -207,24 +259,36 @@ export const Route = createFileRoute("/api/public/translate")({
             );
           }
 
-          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { error: saveError } = await supabaseAdmin.from("chapter_translations").upsert(
-            {
-              chapter_id: chapter.id,
-              language_code: body.languageCode,
-              translated_title: translation.translatedTitle,
-              translated_summary: translation.translatedSummary ?? null,
-              translated_paragraphs: translation.translatedParagraphs,
-              source_content_hash: sourceContentHash,
-              status: "ready",
-              model: "openai/gpt-5.6-sol",
-              reviewed: false,
-            },
-            { onConflict: "chapter_id,language_code" },
-          );
-          if (saveError) {
-            console.error("Translation save error", saveError);
-            return jsonError("The translation was created but could not be saved.", 500);
+          const translationRow = {
+            chapter_id: chapter.id,
+            language_code: body.languageCode,
+            translated_title: translation.translatedTitle,
+            translated_summary: translation.translatedSummary ?? null,
+            translated_paragraphs: translation.translatedParagraphs,
+            source_content_hash: sourceContentHash,
+            status: "ready",
+            model: "openai/gpt-5.6-sol",
+            reviewed: false,
+          };
+          if (writeAction === "insert") {
+            const { error: saveError } = await supabaseAdmin
+              .from("chapter_translations")
+              .insert(translationRow);
+            if (saveError && saveError.code !== "23505") {
+              console.error("Translation save error", saveError);
+              return jsonError("The translation was created but could not be saved.", 500);
+            }
+          } else {
+            const { error: saveError } = await supabaseAdmin
+              .from("chapter_translations")
+              .update(translationRow)
+              .eq("chapter_id", chapter.id)
+              .eq("language_code", body.languageCode)
+              .eq("reviewed", false);
+            if (saveError) {
+              console.error("Translation save error", saveError);
+              return jsonError("The translation was created but could not be saved.", 500);
+            }
           }
           return Response.json({ sourceContentHash, reviewed: false, translation });
         } catch (error) {

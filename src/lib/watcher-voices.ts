@@ -13,3 +13,14 @@ export const VOICES = [
 ];
 
 export const VOICE_PREF_KEY = "watcher-voice-preference";
+
+/** Accepts shipped voices plus the author-configured default only. */
+export function isAllowedWatcherVoiceId(
+  voiceId: string,
+  configuredVoiceId?: string | null,
+): boolean {
+  return (
+    VOICES.some((voice) => voice.id === voiceId) ||
+    Boolean(configuredVoiceId && voiceId === configuredVoiceId)
+  );
+}

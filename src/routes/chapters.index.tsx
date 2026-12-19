@@ -5,12 +5,14 @@ import { format } from "date-fns";
 import { BookOpen, Star } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { getAllChapterRatings } from "@/lib/chapter.functions";
+import { useAuth } from "@/lib/auth-context";
 
 export const Route = createFileRoute("/chapters/")({
   component: ChaptersPage,
 });
 
 function ChaptersPage() {
+  const { user, loading: authLoading } = useAuth();
   const fetchRatings = useServerFn(getAllChapterRatings);
   const { data, isLoading } = useQuery({
     queryKey: ["chapters", "all"],
@@ -26,7 +28,8 @@ function ChaptersPage() {
   });
 
   const { data: ratings } = useQuery({
-    queryKey: ["chapter-ratings", "all"],
+    queryKey: ["chapter-ratings", "all", user?.id],
+    enabled: !authLoading && !!user,
     queryFn: async () => {
       const obj = await fetchRatings();
       return new Map(
@@ -57,7 +60,7 @@ function ChaptersPage() {
       <div className="space-y-3">
         {data?.map((chapter) => {
           const aggregate = ratings?.get(chapter.id);
-          const average = aggregate && aggregate.count ? aggregate.sum / aggregate.count : 0;
+          const average = aggregate?.count ? aggregate.sum / aggregate.count : null;
           return (
             <Link
               key={chapter.id}
@@ -90,13 +93,17 @@ function ChaptersPage() {
                   <div className="flex items-center gap-1 text-primary">
                     <Star className="h-4 w-4 fill-current" />
                     <span className="font-sans text-sm">
-                      {aggregate ? average.toFixed(1) : "—"}
+                      {!user ? "—" : average == null ? "—" : average.toFixed(1)}
                     </span>
                   </div>
                   <span className="mt-0.5 font-sans text-[10px] uppercase tracking-widest text-muted-foreground/70">
-                    {aggregate
-                      ? `${aggregate.count} rating${aggregate.count === 1 ? "" : "s"}`
-                      : "no ratings"}
+                    {!user
+                      ? "Sign in to view ratings"
+                      : aggregate
+                        ? `${aggregate.count} rating${aggregate.count === 1 ? "" : "s"}`
+                        : ratings
+                          ? "no ratings"
+                          : "Loading ratings"}
                   </span>
                 </div>
               </div>

@@ -199,8 +199,8 @@ function ChapterPage() {
   });
 
   const { data: ratingStats } = useQuery({
-    queryKey: ["chapter-rating-stats", chapter?.id],
-    enabled: !!chapter,
+    queryKey: ["chapter-rating-stats", chapter?.id, user?.id],
+    enabled: !!chapter && !!user,
     queryFn: async () => {
       return fetchStats({ data: { chapterId: chapter!.id } });
     },
@@ -216,9 +216,13 @@ function ChapterPage() {
     staleTime: Infinity,
     queryFn: async () => {
       if (!chapter || languageCode === "en") return null;
+      const { data: sessionData } = await supabase.auth.getSession();
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (sessionData.session?.access_token)
+        headers.Authorization = `Bearer ${sessionData.session.access_token}`;
       const response = await fetch("/api/public/translate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ chapterId: chapter.id, languageCode }),
       });
       const payload = (await response.json()) as {
@@ -519,7 +523,7 @@ function ChapterPage() {
             </button>
           ))}
         </div>
-        {ratingStats && (
+        {ratingStats ? (
           <p className="mt-3 font-sans text-xs tracking-widest uppercase text-muted-foreground">
             {ratingStats.count > 0 ? (
               <>
@@ -530,7 +534,11 @@ function ChapterPage() {
               <>No ratings yet — be the first</>
             )}
           </p>
-        )}
+        ) : !user ? (
+          <p className="mt-3 font-sans text-xs tracking-widest uppercase text-muted-foreground">
+            Sign in to view community ratings.
+          </p>
+        ) : null}
       </header>
 
       <div

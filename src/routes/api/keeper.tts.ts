@@ -3,7 +3,7 @@ import { z } from "zod";
 import { checkRateLimit } from "@/lib/rate-limit.server";
 import {
   getKeeperIpRateLimitKey,
-  isKeeperVisitorId,
+  getKeeperVisitorRateLimitKey,
   KEEPER_DAILY_LIMIT,
   KEEPER_IP_BURST_LIMIT,
   KEEPER_IP_DAILY_LIMIT,
@@ -73,9 +73,7 @@ export const Route = createFileRoute("/api/keeper/tts")({
           }
 
           const visitorHeader = request.headers.get("x-keeper-visitor");
-          const visitorKey = isKeeperVisitorId(visitorHeader)
-            ? `keeper_visitor_${visitorHeader.toLowerCase()}`
-            : (ipKey ?? "keeper_unidentified");
+          const visitorKey = getKeeperVisitorRateLimitKey(visitorHeader, ipKey);
           const daily = await checkRateLimit(
             visitorKey,
             "keeper_voice_daily",

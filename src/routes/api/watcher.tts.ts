@@ -1,14 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { checkRateLimit } from "@/lib/rate-limit.server";
+import { isAllowedWatcherVoiceId } from "@/lib/watcher-voices";
 
 const RATE_LIMIT = { limit: 10, windowMinutes: 1 };
-
-type Body = {
-  text?: string;
-  voiceId?: string;
-};
+const bodySchema = z
+  .object({
+    text: z.string().trim().min(1).max(2500),
+    voiceId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+  })
+  .strict();
 
 export const Route = createFileRoute("/api/watcher/tts")({
   server: {
@@ -34,16 +37,24 @@ export const Route = createFileRoute("/api/watcher/tts")({
           if (userError || typeof userId !== "string" || !userId)
             return new Response("Sign in to hear the Watcher's voice.", { status: 401 });
 
-          const body = (await request.json()) as Body;
-          const { text, voiceId } = body;
-          if (
-            typeof text !== "string" ||
-            !text.trim() ||
-            typeof voiceId !== "string" ||
-            !/^[A-Za-z0-9_-]{1,128}$/.test(voiceId)
-          ) {
+          const { data: isAdmin, error: roleError } = await authClient.rpc("has_role", {
+            _user_id: userId,
+            _role: "admin",
+          });
+          if (roleError || isAdmin !== true)
+            return new Response("The Watcher's voice is author-only.", { status: 403 });
+
+          let rawBody: unknown;
+          try {
+            rawBody = await request.json();
+          } catch {
             return new Response("A valid text and voice are required.", { status: 400 });
           }
+          const parsed = bodySchema.safeParse(rawBody);
+          if (!parsed.success) {
+            return new Response("A valid text and voice are required.", { status: 400 });
+          }
+          const { text, voiceId } = parsed.data;
 
           const rate = await checkRateLimit(
             userId,
@@ -58,10 +69,22 @@ export const Route = createFileRoute("/api/watcher/tts")({
             );
           }
 
+          const { data: config, error: configError } = await authClient
+            .from("watcher_config")
+            .select("voice_id")
+            .eq("id", true)
+            .maybeSingle();
+          if (configError) {
+            console.error("Watcher voice settings unavailable", configError.message);
+            return new Response("The Watcher's voice is temporarily unavailable.", { status: 503 });
+          }
+          if (!isAllowedWatcherVoiceId(voiceId, config?.voice_id))
+            return new Response("That Watcher voice is not available.", { status: 400 });
+
           const key = process.env.ELEVENLABS_API_KEY;
           if (!key) return new Response("ElevenLabs not connected", { status: 500 });
 
-          const trimmed = text.trim().slice(0, 2500);
+          const trimmed = text;
 
           const res = await fetch(
             `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,

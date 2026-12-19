@@ -49,7 +49,8 @@ export const addWatcherSource = createServerFn({ method: "POST" })
       if (input.kind === "url") {
         if (!input.url) throw new Error("URL is required");
         const u = new URL(input.url);
-        if (!/^https?:$/.test(u.protocol)) throw new Error("Only http(s) URLs are allowed");
+        if (!/^https?:$/.test(u.protocol) || u.username || u.password)
+          throw new Error("Only public HTTP(S) URLs can be imported");
       } else if (!input.text?.trim()) {
         throw new Error("Text is required");
       }
@@ -63,7 +64,8 @@ export const addWatcherSource = createServerFn({ method: "POST" })
 
     let raw = data.text?.trim() ?? "";
     if (data.kind === "url") {
-      const res = await fetch(data.url!, { headers: { "User-Agent": "WatcherBot/1.0" } });
+      const { fetchPublicPage } = await import("./watcher-url.server");
+      const res = await fetchPublicPage(data.url!);
       if (!res.ok) throw new Error(`Could not fetch that page (${res.status})`);
       raw = stripHtml(await res.text());
       if (!raw) throw new Error("That page had no readable text");
