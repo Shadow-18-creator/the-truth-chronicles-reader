@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Sparkles, Bot, Loader2, CheckCircle2, KeyRound, Copy, Scroll } from "lucide-react";
+import { Sparkles, Bot, Loader2, CheckCircle2, Copy, Scroll } from "lucide-react";
 import {
   saveCharacterPersona,
   type CompiledCharacter,
@@ -70,7 +70,6 @@ export function AdminPersonaDrawer({
   const [characterName, setCharacterName] = useState("");
   const [rawPersonality, setRawPersonality] = useState("");
   const [eventContext, setEventContext] = useState("");
-  const [geminiApiKey, setGeminiApiKey] = useState("");
   const [isCompiling, setIsCompiling] = useState(false);
   const [result, setResult] = useState<SavePersonaResult | null>(null);
 
@@ -116,7 +115,6 @@ export function AdminPersonaDrawer({
           character_name: characterName.trim(),
           raw_personality: rawPersonality.trim(),
           event_context: eventContext.trim(),
-          gemini_api_key: geminiApiKey.trim() || undefined,
           roomSlug,
         },
       });
@@ -265,20 +263,6 @@ export function AdminPersonaDrawer({
               onChange={(e) => setEventContext(e.target.value)}
               className="bg-input/40 border-border/40 font-body text-sm"
               required
-            />
-          </div>
-
-          <div className="space-y-1.5 p-3 rounded-md border border-border/40 bg-muted/20">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-sans mb-1">
-              <KeyRound className="h-3.5 w-3.5 text-primary" />
-              <span>Optional Gemini API Key (Override)</span>
-            </div>
-            <Input
-              type="password"
-              placeholder="Leave blank to use Sanctuary Host Keys or Lovable AI Gateway"
-              value={geminiApiKey}
-              onChange={(e) => setGeminiApiKey(e.target.value)}
-              className="bg-input/30 border-border/30 text-xs font-mono"
             />
           </div>
 

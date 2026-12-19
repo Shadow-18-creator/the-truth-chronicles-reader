@@ -4,6 +4,75 @@ import { checkRateLimit } from "@/lib/rate-limit.server";
 
 const CHAT_RATE = { limit: 20, windowMinutes: 1 };
 
+export const getChatMessages = createServerFn({ method: "GET" })
+  .inputValidator((input: { roomId: string; limit: number }) => {
+    if (!input?.roomId?.trim()) throw new Error("Room ID required");
+    const limit = Math.max(1, Math.min(250, Math.round(input.limit || 50)));
+    return { roomId: input.roomId.trim(), limit };
+  })
+  .handler(async ({ data }) => {
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { data: rows, error } = await supabase
+      .from("chat_messages")
+      .select(
+        "id, body, user_id, created_at, profiles:user_id(username, display_name, avatar_url, avatar_style)",
+      )
+      .eq("room_id", data.roomId)
+      .order("created_at", { ascending: false })
+      .limit(data.limit);
+    if (error) throw new Error(error.message);
+    return (rows ?? []).reverse();
+  });
+
+export const getChatAdminIds = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("user_roles")
+      .select("user_id")
+      .eq("role", "admin");
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((r: { user_id: string }) => r.user_id);
+  });
+
+export const getBlockedUserIds = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: isAdmin } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (!isAdmin) return [] as string[];
+    const { data } = await (
+      context.supabase as unknown as {
+        from: (t: "blocked_users") => {
+          select: (cols: string) => Promise<{ data: Array<{ user_id: string }> | null }>;
+        };
+      }
+    )
+      .from("blocked_users")
+      .select("user_id");
+    return (data ?? []).map((r) => r.user_id);
+  });
+
+export const getMessageLikes = createServerFn({ method: "GET" })
+  .inputValidator((input: { messageIds: string[] }) => {
+    const ids = Array.isArray(input?.messageIds)
+      ? input.messageIds.filter(Boolean).slice(0, 250)
+      : [];
+    return { messageIds: ids };
+  })
+  .handler(async ({ data }) => {
+    if (data.messageIds.length === 0) return [] as Array<{ message_id: string; liker_id: string }>;
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { data: rows, error } = await supabase
+      .from("message_likes")
+      .select("message_id, liker_id")
+      .in("message_id", data.messageIds);
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
 export const sendChatMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { roomId: string; body: string }) => {

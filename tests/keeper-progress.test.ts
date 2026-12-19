@@ -1,24 +1,30 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   evaluateReadingProgress,
   filterChaptersForReader,
+  MAX_HEARTBEAT_DELTA_SECONDS,
   MIN_INTERVAL_GAP_MS,
   MIN_READING_DURATION_SECONDS,
   MIN_SCROLL_INTERVALS,
   MIN_SCROLL_PERCENT,
 } from "@/lib/keeper-progress";
 import {
+  createMemoryKeeperProgressStore,
   getCompletedChapterNumbersForReader,
   recordReaderProgressHeartbeat,
-  resetMemoryKeeperProgress,
+  setKeeperProgressStoreForTests,
 } from "@/lib/keeper-progress.server";
 
-describe("Keeper Per-Reader Time-Gated Memory", () => {
+describe("Keeper Per-Reader Server-Anchored Time-Gated Memory", () => {
   beforeEach(() => {
-    resetMemoryKeeperProgress();
+    setKeeperProgressStoreForTests(createMemoryKeeperProgressStore());
   });
 
-  it("does NOT unlock a chapter when a reader scrolls straight to 100% without enough time or intervals", () => {
+  afterEach(() => {
+    setKeeperProgressStoreForTests(null);
+  });
+
+  it("does NOT unlock a chapter when a reader scrolls straight to 100% on the first heartbeat", () => {
     const fastJump = evaluateReadingProgress(
       {
         elapsedSeconds: 0,
@@ -27,9 +33,11 @@ describe("Keeper Per-Reader Time-Gated Memory", () => {
         lastHeartbeatAtMs: 0,
         completedAt: null,
       },
-      { scrollPercent: 100, elapsedDeltaSeconds: 2, nowMs: 10_000 },
+      { scrollPercent: 100, elapsedDeltaSeconds: 60, nowMs: 10_000 },
     );
 
+    // First heartbeat anchors at 0s elapsed — ignores client-claimed 60s
+    expect(fastJump.elapsedSeconds).toBe(0);
     expect(fastJump.maxScrollPercent).toBe(100);
     expect(fastJump.scrollIntervals).toBe(1);
     expect(fastJump.completed).toBe(false);
@@ -48,6 +56,7 @@ describe("Keeper Per-Reader Time-Gated Memory", () => {
       { scrollPercent: 40, elapsedDeltaSeconds: 10, nowMs: 10_000 },
     );
     expect(s1.scrollIntervals).toBe(1);
+    expect(s1.elapsedSeconds).toBe(0);
 
     // Too soon (only 2s later, below MIN_INTERVAL_GAP_MS) — interval count must not advance
     const tooSoon = evaluateReadingProgress(
@@ -58,13 +67,14 @@ describe("Keeper Per-Reader Time-Gated Memory", () => {
         lastHeartbeatAtMs: 10_000,
         completedAt: s1.completedAt,
       },
-      { scrollPercent: 75, elapsedDeltaSeconds: 2, nowMs: 12_000 },
+      { scrollPercent: 75, elapsedDeltaSeconds: 50, nowMs: 12_000 },
     );
+    expect(tooSoon.elapsedSeconds).toBe(2); // Server delta = 2s, client 50s ignored
     expect(tooSoon.scrollIntervals).toBe(1);
     expect(tooSoon.completed).toBe(false);
   });
 
-  it("unlocks chapter summary in Keeper memory once duration, intervals, and scroll depth are met", () => {
+  it("unlocks chapter summary in Keeper memory once server duration, intervals, and scroll depth are met", () => {
     const t0 = 100_000;
     const step1 = evaluateReadingProgress(
       {
@@ -74,19 +84,17 @@ describe("Keeper Per-Reader Time-Gated Memory", () => {
         lastHeartbeatAtMs: 0,
         completedAt: null,
       },
-      { scrollPercent: 35, elapsedDeltaSeconds: 10, nowMs: t0 },
+      { scrollPercent: 35, nowMs: t0 },
     );
+    const t1 = t0 + MIN_INTERVAL_GAP_MS + 7_000; // +15s
     const step2 = evaluateReadingProgress(
       { ...step1, lastHeartbeatAtMs: t0 },
-      { scrollPercent: 65, elapsedDeltaSeconds: 10, nowMs: t0 + MIN_INTERVAL_GAP_MS + 2000 },
+      { scrollPercent: 65, nowMs: t1 },
     );
+    const t2 = t1 + MIN_INTERVAL_GAP_MS + 7_000; // +15s (total 30s)
     const step3 = evaluateReadingProgress(
-      { ...step2, lastHeartbeatAtMs: t0 + MIN_INTERVAL_GAP_MS + 2000 },
-      {
-        scrollPercent: MIN_SCROLL_PERCENT,
-        elapsedDeltaSeconds: MIN_READING_DURATION_SECONDS - 20,
-        nowMs: t0 + (MIN_INTERVAL_GAP_MS + 2000) * 2,
-      },
+      { ...step2, lastHeartbeatAtMs: t1 },
+      { scrollPercent: MIN_SCROLL_PERCENT, nowMs: t2 },
     );
 
     expect(step3.elapsedSeconds).toBeGreaterThanOrEqual(MIN_READING_DURATION_SECONDS);
@@ -95,7 +103,30 @@ describe("Keeper Per-Reader Time-Gated Memory", () => {
     expect(step3.newlyCompleted).toBe(true);
   });
 
-  it("isolates Keeper chapter memory per reader so readers do not get identical corpora", async () => {
+  it("enforces MAX_HEARTBEAT_DELTA_SECONDS even when a long wall-clock gap occurs", () => {
+    const t0 = 10_000;
+    const step1 = evaluateReadingProgress(
+      {
+        elapsedSeconds: 0,
+        scrollIntervals: 0,
+        maxScrollPercent: 0,
+        lastHeartbeatAtMs: 0,
+        completedAt: null,
+      },
+      { scrollPercent: 20, nowMs: t0 },
+    );
+
+    // Reader returns 2 hours later — single heartbeat must cap at MAX_HEARTBEAT_DELTA_SECONDS
+    const afterLongIdle = evaluateReadingProgress(
+      { ...step1, lastHeartbeatAtMs: t0 },
+      { scrollPercent: 95, elapsedDeltaSeconds: 7200, nowMs: t0 + 7_200_000 },
+    );
+    expect(afterLongIdle.elapsedSeconds).toBe(MAX_HEARTBEAT_DELTA_SECONDS);
+    expect(afterLongIdle.scrollIntervals).toBe(2);
+    expect(afterLongIdle.completed).toBe(false);
+  });
+
+  it("isolates Keeper chapter memory per reader via the injected test adapter", async () => {
     const roomId = "room-1";
     const chapters = [
       { number: 1, title: "The Mirror" },
@@ -103,7 +134,7 @@ describe("Keeper Per-Reader Time-Gated Memory", () => {
       { number: 3, title: "The Vault" },
     ];
 
-    // Reader A finishes Chapter 1 and Chapter 2
+    // Reader A finishes Chapter 1 and Chapter 2 across 40s server-anchored intervals
     for (const [chId, chNum] of [
       ["ch-1", 1],
       ["ch-2", 2],
@@ -114,7 +145,7 @@ describe("Keeper Per-Reader Time-Gated Memory", () => {
         chapterId: chId,
         chapterNumber: chNum,
         scrollPercent: 30,
-        elapsedDeltaSeconds: 10,
+        elapsedDeltaSeconds: 0,
         nowMs: 1_000,
       });
       await recordReaderProgressHeartbeat({
@@ -123,8 +154,8 @@ describe("Keeper Per-Reader Time-Gated Memory", () => {
         chapterId: chId,
         chapterNumber: chNum,
         scrollPercent: 65,
-        elapsedDeltaSeconds: 10,
-        nowMs: 11_000,
+        elapsedDeltaSeconds: 15,
+        nowMs: 16_000,
       });
       await recordReaderProgressHeartbeat({
         readerKey: "user:reader-a",
@@ -132,19 +163,19 @@ describe("Keeper Per-Reader Time-Gated Memory", () => {
         chapterId: chId,
         chapterNumber: chNum,
         scrollPercent: 95,
-        elapsedDeltaSeconds: 15,
-        nowMs: 21_000,
+        elapsedDeltaSeconds: 20,
+        nowMs: 36_000,
       });
     }
 
-    // Reader B only skims Chapter 1 in 2 seconds (not completed)
+    // Reader B attempts forged jump claiming 60s elapsed on first heartbeat
     await recordReaderProgressHeartbeat({
       readerKey: "user:reader-b",
       roomId,
       chapterId: "ch-1",
       chapterNumber: 1,
       scrollPercent: 100,
-      elapsedDeltaSeconds: 2,
+      elapsedDeltaSeconds: 60,
       nowMs: 1_000,
     });
 
@@ -155,29 +186,5 @@ describe("Keeper Per-Reader Time-Gated Memory", () => {
       1, 2,
     ]);
     expect(filterChaptersForReader(chapters, readerBCompleted)).toEqual([]);
-  });
-
-  it("caps client-claimed elapsedDeltaSeconds against actual server wall-clock time", () => {
-    const t0 = 50_000;
-    const first = evaluateReadingProgress(
-      {
-        elapsedSeconds: 0,
-        scrollIntervals: 0,
-        maxScrollPercent: 0,
-        lastHeartbeatAtMs: 0,
-        completedAt: null,
-      },
-      { scrollPercent: 40, elapsedDeltaSeconds: 60, nowMs: t0 },
-    );
-    expect(first.elapsedSeconds).toBe(10);
-    expect(first.completed).toBe(false);
-
-    const forged = evaluateReadingProgress(
-      { ...first, lastHeartbeatAtMs: t0 },
-      { scrollPercent: 100, elapsedDeltaSeconds: 60, nowMs: t0 + 1000 },
-    );
-    expect(forged.elapsedSeconds).toBe(11);
-    expect(forged.scrollIntervals).toBe(1);
-    expect(forged.completed).toBe(false);
   });
 });

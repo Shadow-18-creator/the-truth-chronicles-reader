@@ -15,8 +15,11 @@ export interface ReadingProgressState {
 }
 
 export interface ReadingProgressUpdate {
+  /** Advisory scroll depth reported by the client (0–100). */
   scrollPercent: number;
-  elapsedDeltaSeconds: number;
+  /** Advisory elapsed seconds reported by the client — ignored in favor of server timestamps. */
+  elapsedDeltaSeconds?: number;
+  /** Server-anchored timestamp in milliseconds (`Date.now()`). */
   nowMs: number;
 }
 
@@ -30,31 +33,33 @@ export interface ReadingProgressEvaluation {
 }
 
 /**
- * Evaluates whether a reader has genuinely read a chapter based on:
- * 1) Total active reading duration (>= 30s)
- * 2) Multiple time-spaced scroll/reading intervals (>= 3 checkpoints >= 8s apart)
- * 3) Reaching near the end of the chapter (>= 85% scroll depth)
+ * Evaluates whether a reader has completed a chapter for Keeper spoiler-protection:
+ * 1) Total server-measured elapsed duration (>= 30s), capped at `MAX_HEARTBEAT_DELTA_SECONDS` per heartbeat
+ * 2) Multiple time-spaced server checkpoints (>= 3 checkpoints >= 8s apart)
+ * 3) Advisory scroll depth reaching near the end of the chapter (>= 85%)
  *
- * Instant scrolling from top to bottom in one jump will NOT satisfy condition (1) or (2).
+ * Client-reported `elapsedDeltaSeconds` is treated as advisory only; elapsed time is anchored
+ * strictly to server wall-clock deltas between `prev.lastHeartbeatAtMs` and `update.nowMs`.
+ * The first heartbeat registers a checkpoint at `0s` elapsed so instant jumps never unlock a chapter.
  */
 export function evaluateReadingProgress(
   prev: ReadingProgressState,
   update: ReadingProgressUpdate,
 ): ReadingProgressEvaluation {
   const clampedScroll = Math.max(0, Math.min(100, Math.round(update.scrollPercent)));
-  const clientDelta = Math.max(
-    0,
-    Math.min(MAX_HEARTBEAT_DELTA_SECONDS, Math.round(update.elapsedDeltaSeconds)),
-  );
-  // Server-side wall-clock validation: never trust client-reported elapsed time
-  // beyond the actual time elapsed since the last server-recorded heartbeat.
-  const serverDeltaCap =
-    prev.lastHeartbeatAtMs > 0
-      ? Math.max(0, Math.floor((update.nowMs - prev.lastHeartbeatAtMs) / 1000))
-      : 10;
-  const clampedDelta = Math.min(clientDelta, serverDeltaCap);
 
-  const elapsedSeconds = prev.elapsedSeconds + clampedDelta;
+  const serverElapsedDelta =
+    prev.lastHeartbeatAtMs > 0
+      ? Math.max(
+          0,
+          Math.min(
+            MAX_HEARTBEAT_DELTA_SECONDS,
+            Math.floor((update.nowMs - prev.lastHeartbeatAtMs) / 1000),
+          ),
+        )
+      : 0;
+
+  const elapsedSeconds = prev.elapsedSeconds + serverElapsedDelta;
   const maxScrollPercent = Math.max(prev.maxScrollPercent, clampedScroll);
 
   const gapMs =

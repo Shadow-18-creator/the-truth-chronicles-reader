@@ -40,7 +40,7 @@ describe("Security & End-to-End Journey Regression Tests", () => {
     expect(skim.completed).toBe(false);
     expect(filterChaptersForReader(published, new Set())).toEqual([]);
 
-    // Legitimate 3-interval reading over 30s unlocks Chapter 1 only
+    // Legitimate 3-interval reading over 35s server-anchored timestamps unlocks Chapter 1 only
     const s1 = evaluateReadingProgress(
       {
         elapsedSeconds: 0,
@@ -49,15 +49,15 @@ describe("Security & End-to-End Journey Regression Tests", () => {
         lastHeartbeatAtMs: 0,
         completedAt: null,
       },
-      { scrollPercent: 30, elapsedDeltaSeconds: 10, nowMs: 10_000 },
+      { scrollPercent: 30, nowMs: 10_000 },
     );
     const s2 = evaluateReadingProgress(
       { ...s1, lastHeartbeatAtMs: 10_000 },
-      { scrollPercent: 65, elapsedDeltaSeconds: 10, nowMs: 20_000 },
+      { scrollPercent: 65, nowMs: 25_000 },
     );
     const s3 = evaluateReadingProgress(
-      { ...s2, lastHeartbeatAtMs: 20_000 },
-      { scrollPercent: 95, elapsedDeltaSeconds: 15, nowMs: 35_000 },
+      { ...s2, lastHeartbeatAtMs: 25_000 },
+      { scrollPercent: 95, nowMs: 45_000 },
     );
 
     expect(s3.completed).toBe(true);

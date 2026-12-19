@@ -10,16 +10,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import {
-  Bot,
-  Send,
-  Loader2,
-  Sparkles,
-  AlertCircle,
-  KeyRound,
-  RotateCcw,
-  MessagesSquare,
-} from "lucide-react";
+import { Bot, Send, Loader2, Sparkles, AlertCircle, RotateCcw, MessagesSquare } from "lucide-react";
 import {
   chatWithCharacter,
   getAvailableCharacters,
@@ -79,8 +70,6 @@ export function CharacterChatWidget({
   const [messages, setMessages] = useState<Msg[]>([]);
   const [inputQuery, setInputQuery] = useState("");
   const [isSending, setIsSending] = useState(false);
-  const [geminiApiKey, setGeminiApiKey] = useState("");
-  const [showKeyOverride, setShowKeyOverride] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -137,7 +126,6 @@ export function CharacterChatWidget({
         data: {
           character_id: charId,
           user_query: query,
-          gemini_api_key: geminiApiKey.trim() || undefined,
           roomSlug,
         },
       });
@@ -323,28 +311,6 @@ export function CharacterChatWidget({
         <div ref={messagesEndRef} />
       </div>
 
-      {showKeyOverride && (
-        <div className="px-4 py-2 border-t border-border/40 bg-muted/40 flex items-center gap-2 text-xs">
-          <KeyRound className="h-3.5 w-3.5 text-primary shrink-0" />
-          <Input
-            type="password"
-            placeholder="Personal Gemini API key override (optional)..."
-            value={geminiApiKey}
-            onChange={(e) => setGeminiApiKey(e.target.value)}
-            className="h-7 text-xs bg-input/40 border-border/40 font-mono"
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowKeyOverride(false)}
-            className="h-7 px-2 text-[11px]"
-          >
-            Hide
-          </Button>
-        </div>
-      )}
-
       {isQuotaExhausted && (
         <div className="px-4 py-2 bg-amber-500/10 border-t border-amber-500/20 text-amber-300 text-xs flex items-center justify-between font-sans">
           <span className="flex items-center gap-1.5">
@@ -359,17 +325,6 @@ export function CharacterChatWidget({
         onSubmit={handleSend}
         className="p-3 sm:p-4 border-t border-border/40 bg-card/90 flex items-center gap-2"
       >
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-10 w-10 p-0 text-muted-foreground hover:text-primary shrink-0"
-          title="Toggle Gemini API Key Override"
-          onClick={() => setShowKeyOverride(!showKeyOverride)}
-        >
-          <KeyRound className="h-4 w-4" />
-        </Button>
-
         <Input
           placeholder={
             isQuotaExhausted

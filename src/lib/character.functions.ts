@@ -11,14 +11,12 @@ export interface SavePersonaInput {
   character_name: string;
   raw_personality: string;
   event_context: string;
-  gemini_api_key?: string;
   roomSlug?: string;
 }
 
 export interface ChatCharacterInput {
   character_id: string;
   user_query: string;
-  gemini_api_key?: string;
   roomSlug?: string;
 }
 
@@ -215,13 +213,9 @@ async function callGeminiDirect(
 async function generateCharacterAI(
   systemPrompt: string,
   userPrompt: string,
-  geminiOverride?: string,
   roomSlug?: string,
 ): Promise<string> {
-  if (geminiOverride?.trim()) {
-    return callGeminiDirect(geminiOverride.trim(), systemPrompt, userPrompt);
-  }
-
+  // 1. Per-sanctuary encrypted Vault AI key (OpenAI or Gemini)
   if (roomSlug) {
     try {
       const { getRoomDatabase } = await import("@/lib/room-integrations.server");
@@ -241,10 +235,17 @@ async function generateCharacterAI(
         }
       }
     } catch {
-      // Fall through to platform AI gateway
+      // Fall through to server-side Gemini key / platform AI gateway
     }
   }
 
+  // 2. Server-side GEMINI_API_KEY fallback (never supplied by clients)
+  const serverGeminiKey = process.env.GEMINI_API_KEY?.trim();
+  if (serverGeminiKey) {
+    return callGeminiDirect(serverGeminiKey, systemPrompt, userPrompt);
+  }
+
+  // 3. Platform AI Gateway fallback (LOVABLE_API_KEY)
   return callLovableCloudGateway(systemPrompt, userPrompt);
 }
 
@@ -278,7 +279,6 @@ export const saveCharacterPersona = createServerFn({ method: "POST" })
     const compiledPrompt = await generateCharacterAI(
       PERSONA_COMPILER_SYSTEM_PROMPT,
       userPrompt,
-      data.gemini_api_key,
       data.roomSlug,
     );
 
@@ -354,7 +354,6 @@ export const chatWithCharacter = createServerFn({ method: "POST" })
     const reply = await generateCharacterAI(
       character.compiled_system_prompt,
       data.user_query.trim(),
-      data.gemini_api_key,
       data.roomSlug ?? character.room_slug,
     );
 

@@ -4,10 +4,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { Ban, ChevronUp, Heart, Send, Trash2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
+import { useChatRealtime } from "@/hooks/use-chat-realtime";
 import {
   deleteChatMessage,
+  getBlockedUserIds,
+  getChatAdminIds,
+  getChatMessages,
+  getMessageLikes,
   sendChatMessage,
   toggleMessageLike,
   toggleUserBlock,
@@ -62,6 +66,10 @@ export function ChatRoomView({
   const [pageCount, setPageCount] = useState(1);
   const endRef = useRef<HTMLDivElement>(null);
 
+  const fetchMessages = useServerFn(getChatMessages);
+  const fetchAdminIds = useServerFn(getChatAdminIds);
+  const fetchBlockedIds = useServerFn(getBlockedUserIds);
+  const fetchLikes = useServerFn(getMessageLikes);
   const sendMsg = useServerFn(sendChatMessage);
   const toggleLikeFn = useServerFn(toggleMessageLike);
   const deleteMsgFn = useServerFn(deleteChatMessage);
@@ -69,18 +77,7 @@ export function ChatRoomView({
 
   const { data: messages } = useQuery({
     queryKey: ["messages", room.id, pageCount],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("chat_messages")
-        .select(
-          "id, body, user_id, created_at, profiles:user_id(username, display_name, avatar_url, avatar_style)",
-        )
-        .eq("room_id", room.id)
-        .order("created_at", { ascending: false })
-        .limit(pageCount * PAGE_SIZE);
-      if (error) throw error;
-      return (data ?? []).reverse();
-    },
+    queryFn: () => fetchMessages({ data: { roomId: room.id, limit: pageCount * PAGE_SIZE } }),
   });
 
   const hasMore = (messages?.length ?? 0) >= pageCount * PAGE_SIZE;
@@ -88,40 +85,20 @@ export function ChatRoomView({
   const { data: admins } = useQuery({
     queryKey: ["admin-ids"],
     enabled: !!user,
-    queryFn: async () => {
-      const { data } = await supabase.from("user_roles").select("user_id").eq("role", "admin");
-      return new Set((data ?? []).map((r: { user_id: string }) => r.user_id));
-    },
+    queryFn: async () => new Set(await fetchAdminIds()),
   });
 
   const { data: blockedSet } = useQuery({
     queryKey: ["blocked-users", isAdmin],
     enabled: !!isAdmin,
-    queryFn: async () => {
-      const { data } = await (
-        supabase as unknown as {
-          from: (t: "blocked_users") => {
-            select: (cols: string) => Promise<{ data: Array<{ user_id: string }> | null }>;
-          };
-        }
-      )
-        .from("blocked_users")
-        .select("user_id");
-      return new Set((data ?? []).map((r) => r.user_id));
-    },
+    queryFn: async () => new Set(await fetchBlockedIds()),
   });
 
   const messageIds = (messages ?? []).map((m: ChatMessageRow) => m.id);
   const { data: likes } = useQuery({
     queryKey: ["message-likes", room.id, messageIds.join(",")],
     enabled: messageIds.length > 0,
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("message_likes")
-        .select("message_id, liker_id")
-        .in("message_id", messageIds);
-      return data ?? [];
-    },
+    queryFn: () => fetchLikes({ data: { messageIds } }),
   });
 
   const likeCounts = new Map<string, number>();
@@ -131,22 +108,7 @@ export function ChatRoomView({
     if (user && l.liker_id === user.id) likedByMe.add(l.message_id);
   }
 
-  useEffect(() => {
-    const ch = supabase
-      .channel(`room-${room.id}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "chat_messages", filter: `room_id=eq.${room.id}` },
-        () => qc.invalidateQueries({ queryKey: ["messages", room.id] }),
-      )
-      .on("postgres_changes", { event: "*", schema: "public", table: "message_likes" }, () =>
-        qc.invalidateQueries({ queryKey: ["message-likes", room.id] }),
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(ch);
-    };
-  }, [room.id, qc]);
+  useChatRealtime(room.id);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });

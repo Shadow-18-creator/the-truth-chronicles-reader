@@ -1,7 +1,8 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/lib/auth-context";
-import { supabase } from "@/integrations/supabase/client";
+import { getHeaderProfile } from "@/lib/profile.functions";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -40,19 +41,12 @@ const navItems = [
 
 export function SiteHeader() {
   const { user, isAdmin, isSuperAdmin, signOut } = useAuth();
+  const fetchHeaderProfile = useServerFn(getHeaderProfile);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { data: profile } = useQuery({
     queryKey: ["header-profile", user?.id],
     enabled: !!user,
-    queryFn: async () => {
-      if (!user) return null;
-      const { data } = await supabase
-        .from("profiles")
-        .select("avatar_url, avatar_style")
-        .eq("id", user.id)
-        .maybeSingle();
-      return data;
-    },
+    queryFn: () => fetchHeaderProfile(),
   });
 
   return (
