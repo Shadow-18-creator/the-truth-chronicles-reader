@@ -32,7 +32,10 @@ async function getPublishedRoom(slug: string) {
     .eq("slug", slug)
     .eq("status", "published")
     .maybeSingle();
-  if (error) throw new Error(`Could not resolve sanctuary: ${error.message}`);
+  if (error) {
+    console.error("Could not resolve sanctuary:", error.message);
+    throw new Error("Could not open this sanctuary right now.");
+  }
   if (!room) throw new Error("This sanctuary is not published.");
   return room;
 }
@@ -48,7 +51,10 @@ async function assertRoomManager(
     .select("id, slug, author_id")
     .eq("slug", slug)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error("Could not verify sanctuary manager:", error.message);
+    throw new Error("Could not verify sanctuary permissions.");
+  }
   if (!room || !(await canManageSanctuary(supabase, room, userId))) {
     throw new Error(forbiddenMessage);
   }
@@ -72,7 +78,10 @@ export const getRoomChapters = createServerFn({ method: "GET" })
         const { data: chapters, error } = usesPlatformDatabase
           ? await query.eq("room_id", room.id).order("number", { ascending: true })
           : await query.order("number", { ascending: true });
-        if (error) throw new Error(`Could not load sanctuary chapters: ${error.message}`);
+        if (error) {
+          console.error("Could not load sanctuary chapters:", error.message);
+          throw new Error("Could not load sanctuary chapters right now.");
+        }
         return (chapters ?? []).map((ch) => ({
           ...ch,
           room_slug: room.slug,

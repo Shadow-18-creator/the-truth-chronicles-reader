@@ -20,7 +20,10 @@ export const getChatMessages = createServerFn({ method: "GET" })
       .eq("room_id", data.roomId)
       .order("created_at", { ascending: false })
       .limit(data.limit);
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("Chat messages read failed:", error.message);
+      throw new Error("Could not load chat messages right now.");
+    }
     return (rows ?? []).reverse();
   });
 
@@ -31,7 +34,10 @@ export const getChatAdminIds = createServerFn({ method: "GET" })
       .from("user_roles")
       .select("user_id")
       .eq("role", "admin");
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("Chat admin list failed:", error.message);
+      throw new Error("Could not load chat roles right now.");
+    }
     return (data ?? []).map((r: { user_id: string }) => r.user_id);
   });
 
@@ -69,7 +75,10 @@ export const getMessageLikes = createServerFn({ method: "GET" })
       .from("message_likes")
       .select("message_id, liker_id")
       .in("message_id", data.messageIds);
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("Chat message likes read failed:", error.message);
+      throw new Error("Could not load message reactions right now.");
+    }
     return rows ?? [];
   });
 
@@ -94,7 +103,10 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       user_id: context.userId,
       body: data.body.trim(),
     });
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("Chat message insert failed:", error.message);
+      throw new Error("Could not send your message. Please try again.");
+    }
     return { ok: true };
   });
 
@@ -143,7 +155,10 @@ export const deleteChatMessage = createServerFn({ method: "POST" })
       .from("chat_messages")
       .delete()
       .eq("id", data.messageId);
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("Chat message insert failed:", error.message);
+      throw new Error("Could not send your message. Please try again.");
+    }
     return { ok: true };
   });
 

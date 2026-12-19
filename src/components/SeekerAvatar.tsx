@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 
 export const AVATAR_STYLES = [
@@ -28,8 +29,18 @@ export function SeekerAvatar({
   className,
   glyphClassName,
 }: SeekerAvatarProps) {
-  if (imageUrl) {
-    return <img src={imageUrl} alt={alt} className={cn("rounded-full object-cover", className)} />;
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+
+  if (imageUrl && imageUrl !== failedUrl) {
+    return (
+      <img
+        src={imageUrl}
+        alt={alt}
+        loading="lazy"
+        onError={() => setFailedUrl(imageUrl)}
+        className={cn("rounded-full object-cover", className)}
+      />
+    );
   }
 
   const avatar = AVATAR_STYLES.find((item) => item.id === style) ?? AVATAR_STYLES[0];

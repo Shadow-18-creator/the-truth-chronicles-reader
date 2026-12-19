@@ -52,7 +52,10 @@ export const createRoomForAuthor = createServerFn({ method: "POST" })
       .select("id, slug")
       .single();
 
-    if (error) throw new Error(`Could not create sanctuary: ${error.message}`);
+    if (error) {
+      console.error("Could not create sanctuary:", error.message);
+      throw new Error("Could not create sanctuary. That slug may already be in use.");
+    }
     return room;
   });
 
@@ -69,7 +72,10 @@ export const listRegisteredUsers = createServerFn({ method: "GET" })
       .from("profiles")
       .select("id, username, display_name")
       .order("username", { ascending: true });
-    if (error) throw new Error(`Could not load users: ${error.message}`);
+    if (error) {
+      console.error("Could not load users:", error.message);
+      throw new Error("Could not load registered users right now.");
+    }
     return data ?? [];
   });
 

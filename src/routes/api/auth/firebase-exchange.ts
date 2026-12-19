@@ -105,10 +105,20 @@ export const Route = createFileRoute("/api/auth/firebase-exchange")({
 
           const lookupData = (await lookupRes.json()) as FirebaseLookupResponse;
           const fbUser = lookupData.users?.[0];
-          if (!fbUser?.email) {
+          if (!fbUser?.email || !fbUser.localId) {
             return Response.json(
-              { bridged: false, error: "Firebase account has no verified email." },
+              { bridged: false, error: "Firebase account has no valid identity." },
               { status: 400 },
+            );
+          }
+
+          if (fbUser.emailVerified !== true) {
+            return Response.json(
+              {
+                bridged: false,
+                error: "Please verify your email address in Firebase before signing in.",
+              },
+              { status: 403 },
             );
           }
 
@@ -139,10 +149,21 @@ export const Route = createFileRoute("/api/auth/firebase-exchange")({
             email: fbUser.email,
           });
 
+          const existingFbUid = (
+            linkData?.user?.user_metadata as { firebase_uid?: string } | undefined
+          )?.firebase_uid;
+          if (existingFbUid && existingFbUid !== fbUser.localId) {
+            return Response.json(
+              { bridged: false, error: "This email is already linked to another account." },
+              { status: 403 },
+            );
+          }
+
           const tokenHash = linkData?.properties?.hashed_token;
           if (linkErr || !tokenHash) {
+            console.error("Supabase magiclink generation failed:", linkErr?.message);
             return Response.json(
-              { bridged: false, error: linkErr?.message || "Could not mint Supabase session." },
+              { bridged: false, error: "Could not mint Supabase session." },
               { status: 500 },
             );
           }

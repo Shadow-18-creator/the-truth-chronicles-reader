@@ -125,8 +125,13 @@ async function enforceCharacterChatRateLimit(
     }
 
     return { allowed: true, remaining: daily.remaining };
-  } catch {
-    return { allowed: true, remaining: CHARACTER_CHAT_DAILY_LIMIT };
+  } catch (err) {
+    console.error("Character chat rate limit check failed (failing closed):", err);
+    return {
+      allowed: false,
+      remaining: 0,
+      error: "Character communion is temporarily unavailable. Please try again shortly.",
+    };
   }
 }
 
@@ -367,10 +372,10 @@ export const chatWithCharacter = createServerFn({ method: "POST" })
 
     const { getCompiledCharacterAsync } = await import("@/lib/character-store.server");
     const character = await getCompiledCharacterAsync(data.character_id, data.roomSlug);
-    if (!character) {
+    if (!character || (character.deployment_status ?? "").toLowerCase() !== "deployed") {
       return {
         success: false,
-        reply: `No compiled persona found for "${data.character_id}". An author must compile this character first.`,
+        reply: `No deployed persona found for "${data.character_id}". An author must deploy this character first.`,
         character_id: data.character_id,
         notFound: true,
       } satisfies ChatCharacterResult;
