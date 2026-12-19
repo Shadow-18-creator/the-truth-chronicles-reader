@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Database } from "@/integrations/supabase/types";
+import { assertAdminOrSuperAdmin } from "@/lib/room-access.server";
 
 export const PLATFORM_WATCHER_CHUNK_LIMIT = 200;
 
@@ -16,14 +18,10 @@ export type WatcherSource = {
   raw_text: string;
 };
 
-type AuthContext = { supabase: SupabaseClient; userId: string };
+type AuthContext = { supabase: SupabaseClient<Database>; userId: string };
 
 async function assertAdmin(context: AuthContext) {
-  const { data, error } = await context.supabase.rpc("has_role", {
-    _user_id: context.userId,
-    _role: "admin",
-  });
-  if (error || !data) throw new Error("Forbidden: author access only");
+  await assertAdminOrSuperAdmin(context.supabase, context.userId, "Forbidden: author access only");
 }
 
 export const listWatcherSources = createServerFn({ method: "GET" })

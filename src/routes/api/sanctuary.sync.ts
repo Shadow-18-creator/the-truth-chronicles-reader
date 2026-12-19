@@ -54,6 +54,24 @@ export const Route = createFileRoute("/api/sanctuary/sync")({
 
           invalidateRoomMemoryCache(room.slug);
           invalidateRoomMemoryCache(room.id);
+
+          try {
+            await db.from("sanctuary_provisioning_runs").insert({
+              room_id: room.id,
+              status: "succeeded",
+              steps_json: [
+                {
+                  key: "sync_activate",
+                  label: "Webhook cache invalidation",
+                  status: "done",
+                  detail: `Refreshed ephemeral stream cache for ${room.slug}.`,
+                },
+              ],
+            });
+          } catch {
+            // Audit table migration may not be applied yet
+          }
+
           return Response.json({ ok: true, roomSlug: room.slug, cacheInvalidated: true });
         } catch (err) {
           console.error("Sanctuary cache invalidation webhook failed:", err);

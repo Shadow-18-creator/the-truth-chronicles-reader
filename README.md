@@ -116,18 +116,27 @@ npm run dev
 
 See [`.env.example`](./.env.example) for the full template. Never commit `.env` or expose server-only keys with a `VITE_` prefix.
 
-| Variable                        | Scope       | Description                                                   |
-| ------------------------------- | ----------- | ------------------------------------------------------------- |
-| `SUPABASE_PROJECT_ID`           | Server      | Supabase project reference ID                                 |
-| `SUPABASE_URL`                  | Server      | Supabase project URL                                          |
-| `SUPABASE_PUBLISHABLE_KEY`      | Server      | Supabase publishable/anon key                                 |
-| `VITE_SUPABASE_PROJECT_ID`      | Client      | Public Supabase project ID for browser client                 |
-| `VITE_SUPABASE_URL`             | Client      | Public Supabase URL for browser client                        |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Client      | Public Supabase anon key for browser client                   |
-| `SUPABASE_SERVICE_ROLE_KEY`     | Server-only | Elevated Supabase service-role key                            |
-| `ROOM_CREDENTIALS_MASTER_KEY`   | Server-only | Base64-encoded 32-byte AES-GCM key for `room_integrations`    |
-| `LOVABLE_API_KEY`               | Server-only | AI Gateway key for Watcher embeddings, chat, and translations |
-| `TINYFISH_API_KEY`              | Server-only | Optional API key for TinyFish public-web research             |
+| Variable                              | Scope       | Description                                                      |
+| ------------------------------------- | ----------- | ---------------------------------------------------------------- |
+| `SUPABASE_PROJECT_ID`                 | Server      | Supabase project reference ID                                    |
+| `SUPABASE_URL`                        | Server      | Supabase project URL                                             |
+| `SUPABASE_PUBLISHABLE_KEY`            | Server      | Supabase publishable/anon key                                    |
+| `VITE_SUPABASE_PROJECT_ID`            | Client      | Public Supabase project ID for browser client                    |
+| `VITE_SUPABASE_URL`                   | Client      | Public Supabase URL for browser client                           |
+| `VITE_SUPABASE_PUBLISHABLE_KEY`       | Client      | Public Supabase anon key for browser client                      |
+| `SUPABASE_SERVICE_ROLE_KEY`           | Server-only | Elevated Supabase service-role key                               |
+| `ROOM_CREDENTIALS_MASTER_KEY`         | Server-only | Base64-encoded 32-byte AES-GCM key for `room_integrations`       |
+| `ROOM_CREDENTIALS_ACTIVE_KEY_VERSION` | Server-only | Active key version integer (`1`, `2`, ...) for Vault rotation    |
+| `ROOM_CREDENTIALS_MASTER_KEY_V*`      | Server-only | Versioned AES-GCM keys (`_V2`, `_V3`, ...) for seamless rotation |
+| `LOVABLE_API_KEY`                     | Server-only | AI Gateway key for Watcher embeddings, chat, and translations    |
+| `ELEVENLABS_API_KEY`                  | Server-only | Optional ElevenLabs key for Watcher voice synthesis (TTS)        |
+| `TINYFISH_API_KEY`                    | Server-only | Optional API key for TinyFish public-web research                |
+| `VITE_FIREBASE_API_KEY`               | Client      | Firebase Web API key for Firebase Authentication                 |
+| `VITE_FIREBASE_AUTH_DOMAIN`           | Client      | Firebase Auth domain for sign-in and password reset flows        |
+| `VITE_FIREBASE_PROJECT_ID`            | Client      | Firebase project ID                                              |
+| `VITE_FIREBASE_STORAGE_BUCKET`        | Client      | Firebase storage bucket                                          |
+| `VITE_FIREBASE_MESSAGING_SENDER_ID`   | Client      | Firebase messaging sender ID                                     |
+| `VITE_FIREBASE_APP_ID`                | Client      | Firebase web app ID                                              |
 
 ---
 
@@ -180,3 +189,27 @@ npm test && npx tsc --noEmit && npm run lint && npm run build
    - `QueryClient` ([src/router.tsx](./src/router.tsx)) uses a `60s` `staleTime`, `5m` `gcTime`, `refetchOnWindowFocus: false`, and `retry: 1` to eliminate redundant refetches and retry stalls.
    - `room-integrations.server.ts` caches decrypted sanctuary Vault configs and Supabase clients for `60s` (invalidated immediately on key updates) and supports per-sanctuary Vault overrides (AI, ElevenLabs, TinyFish) on the primary sanctuary as well as custom sanctuaries.
    - Reader chapter queries (`getRoomChapters`, `getRoomChapter`) read synced chapters from the Main DB first before falling back to external Author DB calls.
+
+## Architecture Diagram
+
+```mermaid
+flowchart LR
+  Reader["Reader / Author Browser"] -->|Firebase Auth & UI| App["TanStack Start App"]
+  App -->|Read Synced Chapters & Personas| MainDB["Main Supabase DB"]
+  App -->|Encrypted Keys AES-GCM| Vault["Sanctuary Vault (room_integrations)"]
+  App -->|Author Drafts & BYOK Sync| AuthorDB["External Author Supabase DB"]
+  App -->|Watcher / Keeper / TTS| AI["AI Gateway & ElevenLabs & TinyFish"]
+  MainDB -->|Audit & Health| Monitor["Provisioning & Sync Runs"]
+```
+
+## Screenshots
+
+UI screenshots and verification captures can be placed under `docs/screenshots/` (for example, `docs/screenshots/sanctuary-hall.png` and `docs/screenshots/admin-vault.png`) and linked here as they are added.
+
+## Contributing
+
+Contributions are welcome! Please read [CONTRIBUTING.md](./CONTRIBUTING.md) for local setup, coding standards, and pull request verification steps.
+
+## License
+
+This project is licensed under the MIT License — see [LICENSE](./LICENSE) for details.

@@ -21,6 +21,7 @@ import type { ProvisioningStep } from "@/lib/room-provisioning.server";
 import {
   getVaultOverview,
   provisionSanctuaryVault,
+  rotateVaultMasterKeys,
   triggerSanctuarySync,
 } from "@/lib/room-vault.functions";
 import { Badge } from "@/components/ui/badge";
@@ -47,11 +48,12 @@ export const Route = createFileRoute("/admin/vault")({
 
 function AdminVaultPage() {
   const { room: initialRoomSlug } = Route.useSearch();
-  const { user, loading } = useAuth();
+  const { user, isSuperAdmin, loading } = useAuth();
   const qc = useQueryClient();
   const overviewFn = useServerFn(getVaultOverview);
   const provisionFn = useServerFn(provisionSanctuaryVault);
   const syncFn = useServerFn(triggerSanctuarySync);
+  const rotateFn = useServerFn(rotateVaultMasterKeys);
 
   const { data: rooms = [], isLoading: loadingRooms } = useQuery({
     queryKey: ["admin-vault-overview", user?.id],
@@ -71,7 +73,29 @@ function AdminVaultPage() {
 
   const [provisioning, setProvisioning] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [rotating, setRotating] = useState(false);
   const [showByokDb, setShowByokDb] = useState(false);
+
+  const handleRotateKeys = async () => {
+    setRotating(true);
+    try {
+      const res = await rotateFn();
+      await qc.invalidateQueries({ queryKey: ["admin-vault-overview"] });
+      if (res.failed.length > 0) {
+        toast.error(
+          `Rotated ${res.rotated} row(s) to v${res.activeVersion}, ${res.failed.length} failed.`,
+        );
+      } else {
+        toast.success(
+          `Key rotation complete (v${res.activeVersion}): ${res.rotated} rotated, ${res.skipped} already up-to-date.`,
+        );
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Key rotation failed."));
+    } finally {
+      setRotating(false);
+    }
+  };
   const [pasteSnippet, setPasteSnippet] = useState("");
   const [steps, setSteps] = useState<ProvisioningStep[] | null>(null);
 
@@ -214,9 +238,23 @@ function AdminVaultPage() {
             sanctuary.
           </p>
         </div>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/admin">Back to Scriptorium</Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          {isSuperAdmin && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={rotating}
+              onClick={() => void handleRotateKeys()}
+            >
+              <KeyRound className="h-3.5 w-3.5 mr-1.5 text-primary" />
+              {rotating ? "Rotating…" : "Rotate Master Keys"}
+            </Button>
+          )}
+          <Button asChild variant="outline" size="sm">
+            <Link to="/admin">Back to Scriptorium</Link>
+          </Button>
+        </div>
       </header>
 
       {rooms.length === 0 ? (
@@ -305,6 +343,36 @@ function AdminVaultPage() {
                   </Button>
                 </div>
               </div>
+
+              {activeRoom.lastRun && (
+                <div className="rounded-xl border border-border/50 bg-card/40 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-sans uppercase tracking-widest text-muted-foreground">
+                        Last Provisioning / Sync Run
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className={
+                          activeRoom.lastRun.status === "succeeded"
+                            ? "border-emerald-500/40 text-emerald-400"
+                            : "border-destructive/40 text-destructive"
+                        }
+                      >
+                        {activeRoom.lastRun.status}
+                      </Badge>
+                    </div>
+                    <p className="text-muted-foreground">
+                      Synced {activeRoom.lastRun.synced_chapters} chapter(s) &amp;{" "}
+                      {activeRoom.lastRun.synced_personas} persona(s) &bull;{" "}
+                      {new Date(activeRoom.lastRun.created_at).toLocaleString()}
+                    </p>
+                    {activeRoom.lastRun.error_message && (
+                      <p className="text-destructive">{activeRoom.lastRun.error_message}</p>
+                    )}
+                  </div>
+                </div>
+              )}
 
               <form
                 onSubmit={handleProvision}
