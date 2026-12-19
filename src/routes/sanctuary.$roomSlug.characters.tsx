@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { fetchRoomBySlug } from "@/lib/rooms";
-import { getAvailableCharacters } from "@/lib/character.functions";
+import { getAvailableCharacters, getManageableCharacters } from "@/lib/character.functions";
 import { useAuth } from "@/lib/auth-context";
 import { CharacterChatWidget } from "@/components/CharacterChatWidget";
 import { AdminPersonaDrawer } from "@/components/AdminPersonaDrawer";
@@ -18,6 +18,7 @@ function SanctuaryCharactersPage() {
   const { roomSlug } = useParams({ from: "/sanctuary/$roomSlug/characters" });
   const { user, isAdmin } = useAuth();
   const getCharsFn = useServerFn(getAvailableCharacters);
+  const getManageableCharsFn = useServerFn(getManageableCharacters);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
 
   const { data: room } = useQuery({
@@ -30,9 +31,15 @@ function SanctuaryCharactersPage() {
     queryFn: () => getCharsFn({ data: { roomSlug } }),
   });
 
-  if (!room) return null;
+  const canTrain = Boolean(isAdmin || (user && room && room.author_id === user.id));
 
-  const canTrain = Boolean(isAdmin || (user && room.author_id === user.id));
+  const { data: manageableCharacters = [] } = useQuery({
+    queryKey: ["manageable-characters", roomSlug],
+    enabled: canTrain,
+    queryFn: () => getManageableCharsFn({ data: { roomSlug } }),
+  });
+
+  if (!room) return null;
 
   return (
     <div className="container mx-auto px-4 py-10 max-w-5xl space-y-8">
@@ -50,7 +57,9 @@ function SanctuaryCharactersPage() {
           </p>
         </div>
 
-        {canTrain && <AdminPersonaDrawer roomSlug={roomSlug} existingCharacters={characters} />}
+        {canTrain && (
+          <AdminPersonaDrawer roomSlug={roomSlug} existingCharacters={manageableCharacters} />
+        )}
       </header>
 
       {characters.length > 0 && (

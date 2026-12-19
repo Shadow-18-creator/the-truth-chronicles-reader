@@ -121,6 +121,7 @@ export function AdminPersonaDrawer({
 
       setResult(res);
       void qc.invalidateQueries({ queryKey: ["available-characters"] });
+      void qc.invalidateQueries({ queryKey: ["manageable-characters"] });
       toast.success(`Persona for "${res.character_name}" compiled & deployed!`);
       if (onPersonaCompiled) onPersonaCompiled(res);
     } catch (err) {

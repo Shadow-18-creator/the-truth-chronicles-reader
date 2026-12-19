@@ -13,6 +13,28 @@ export interface CompiledCharacter {
   room_id?: string | null;
 }
 
+/** Public-safe projection exposed to unauthenticated readers (no private notes or system prompt). */
+export interface PublicCharacter {
+  character_id: string;
+  character_name: string;
+  event_context: string;
+  updated_at: string;
+  room_slug?: string;
+  room_id?: string | null;
+}
+
+/** Strips private author notes and compiled system prompts from a character persona record. */
+export function toPublicCharacter(character: CompiledCharacter): PublicCharacter {
+  return {
+    character_id: character.character_id,
+    character_name: character.character_name,
+    event_context: character.event_context,
+    updated_at: character.updated_at,
+    ...(character.room_slug ? { room_slug: character.room_slug } : {}),
+    ...(character.room_id !== undefined ? { room_id: character.room_id } : {}),
+  };
+}
+
 const PERSONA_SOURCE_KIND = "character_persona";
 
 const DEFAULT_DARIUS_PROMPT =
@@ -231,6 +253,17 @@ export async function listCompiledCharactersAsync(roomSlug?: string): Promise<Co
     }
     return !c.room_slug || c.room_slug === roomSlug;
   });
+}
+
+/**
+ * Returns only deployed characters projected to public-safe fields, so private
+ * `raw_personality` notes and `compiled_system_prompt` instructions are never exposed.
+ */
+export async function listPublicCharactersAsync(roomSlug?: string): Promise<PublicCharacter[]> {
+  const all = await listCompiledCharactersAsync(roomSlug);
+  return all
+    .filter((c) => (c.deployment_status ?? "").toLowerCase() === "deployed")
+    .map(toPublicCharacter);
 }
 
 export async function getCompiledCharacterAsync(

@@ -14,7 +14,7 @@ import { Bot, Send, Loader2, Sparkles, AlertCircle, RotateCcw, MessagesSquare } 
 import {
   chatWithCharacter,
   getAvailableCharacters,
-  type CompiledCharacter,
+  type PublicCharacter,
 } from "@/lib/character.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
@@ -90,7 +90,7 @@ export function CharacterChatWidget({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const activeCharRecord: CompiledCharacter | undefined = availableCharacters?.find(
+  const activeCharRecord: PublicCharacter | undefined = availableCharacters?.find(
     (c) => c.character_id.toLowerCase() === selectedCharId.toLowerCase(),
   );
 

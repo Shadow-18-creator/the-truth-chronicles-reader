@@ -4,7 +4,7 @@ import { requireCharacterAdministrator } from "@/lib/character-authorization";
 import type { CompiledCharacter } from "@/lib/character-store.server";
 import { asRoomPlatformClient } from "@/lib/room-database.types";
 
-export type { CompiledCharacter } from "@/lib/character-store.server";
+export type { CompiledCharacter, PublicCharacter } from "@/lib/character-store.server";
 
 export interface SavePersonaInput {
   character_id: string;
@@ -305,9 +305,34 @@ export const saveCharacterPersona = createServerFn({ method: "POST" })
     } satisfies SavePersonaResult;
   });
 
+/** Public-safe character listing: returns deployed personas without private notes or system prompts. */
 export const getAvailableCharacters = createServerFn({ method: "GET" })
   .inputValidator((input?: { roomSlug?: string }) => input ?? {})
   .handler(async ({ data }) => {
+    const { listPublicCharactersAsync } = await import("@/lib/character-store.server");
+    return listPublicCharactersAsync(data.roomSlug);
+  });
+
+/** Privileged character listing for authenticated admins and sanctuary owners to edit personas. */
+export const getManageableCharacters = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input?: { roomSlug?: string }) => input ?? {})
+  .handler(async ({ data, context }) => {
+    const { hasAdminRole, canManageSanctuary } = await import("@/lib/room-access.server");
+    const isAdmin = await hasAdminRole(context.supabase, context.userId);
+    if (!isAdmin) {
+      if (!data.roomSlug) {
+        throw new Error("Forbidden: admin access required.");
+      }
+      const { data: room } = await asRoomPlatformClient(context.supabase)
+        .from("rooms")
+        .select("slug, author_id")
+        .eq("slug", data.roomSlug)
+        .maybeSingle();
+      if (!(await canManageSanctuary(context.supabase, room, context.userId))) {
+        throw new Error("Forbidden: sanctuary owner or admin access required.");
+      }
+    }
     const { listCompiledCharactersAsync } = await import("@/lib/character-store.server");
     return listCompiledCharactersAsync(data.roomSlug);
   });
