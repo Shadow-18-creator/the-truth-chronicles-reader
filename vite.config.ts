@@ -43,5 +43,10 @@ export default defineConfig({
   vite: {
     define: supabaseDefines,
     plugins: [windowsSafeMcpPlugin],
+    build: {
+      rollupOptions: {
+        external: ["cloudflare:workers"],
+      },
+    },
   },
 });
