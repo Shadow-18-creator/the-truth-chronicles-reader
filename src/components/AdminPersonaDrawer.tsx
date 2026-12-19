@@ -14,12 +14,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Sparkles, Bot, Loader2, CheckCircle2, KeyRound, Copy, Scroll } from "lucide-react";
-import { saveCharacterPersona, type SavePersonaResult } from "@/lib/character.functions";
+import {
+  saveCharacterPersona,
+  type CompiledCharacter,
+  type SavePersonaResult,
+} from "@/lib/character.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 
 interface AdminPersonaDrawerProps {
   roomSlug?: string;
+  existingCharacters?: CompiledCharacter[];
   trigger?: React.ReactNode;
   onPersonaCompiled?: (result: SavePersonaResult) => void;
 }
@@ -56,6 +61,7 @@ const PRESET_TEMPLATES = [
 
 export function AdminPersonaDrawer({
   roomSlug,
+  existingCharacters = [],
   trigger,
   onPersonaCompiled,
 }: AdminPersonaDrawerProps) {
@@ -77,6 +83,15 @@ export function AdminPersonaDrawer({
     setRawPersonality(tpl.personality);
     setEventContext(tpl.context);
     toast.info(`Pre-filled template: ${tpl.label}`);
+  };
+
+  const loadExistingCharacter = (char: CompiledCharacter) => {
+    setCharacterId(char.character_id);
+    setCharacterName(char.character_name);
+    setRawPersonality(char.raw_personality);
+    setEventContext(char.event_context);
+    setResult(null);
+    toast.info(`Loaded existing persona: ${char.character_name}`);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -146,23 +161,46 @@ export function AdminPersonaDrawer({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="mb-6">
-          <p className="text-xs font-sans uppercase tracking-widest text-muted-foreground mb-2">
-            Quick Templates
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {PRESET_TEMPLATES.map((tpl) => (
-              <Button
-                key={tpl.id}
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => applyTemplate(tpl)}
-                className="text-xs h-7"
-              >
-                {tpl.label}
-              </Button>
-            ))}
+        <div className="mb-6 space-y-3">
+          {existingCharacters.length > 0 && (
+            <div>
+              <p className="text-xs font-sans uppercase tracking-widest text-muted-foreground mb-2">
+                Update Existing Character
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {existingCharacters.map((char) => (
+                  <Button
+                    key={char.character_id}
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => loadExistingCharacter(char)}
+                    className="text-xs h-7"
+                  >
+                    {char.character_name}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div>
+            <p className="text-xs font-sans uppercase tracking-widest text-muted-foreground mb-2">
+              Quick Templates
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {PRESET_TEMPLATES.map((tpl) => (
+                <Button
+                  key={tpl.id}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => applyTemplate(tpl)}
+                  className="text-xs h-7"
+                >
+                  {tpl.label}
+                </Button>
+              ))}
+            </div>
           </div>
         </div>
 

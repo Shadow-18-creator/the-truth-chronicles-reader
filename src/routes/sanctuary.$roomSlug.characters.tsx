@@ -50,7 +50,7 @@ function SanctuaryCharactersPage() {
           </p>
         </div>
 
-        {canTrain && <AdminPersonaDrawer roomSlug={roomSlug} />}
+        {canTrain && <AdminPersonaDrawer roomSlug={roomSlug} existingCharacters={characters} />}
       </header>
 
       {characters.length > 0 && (

@@ -258,13 +258,20 @@ export const saveCharacterPersona = createServerFn({ method: "POST" })
     return input;
   })
   .handler(async ({ data, context }) => {
+    const { hasAdminRole, canManageSanctuary } = await import("@/lib/room-access.server");
     await requireCharacterAdministrator(context.userId, async (userId) => {
-      const { data: isAdmin, error } = await context.supabase.rpc("has_role", {
-        _user_id: userId,
-        _role: "admin",
-      });
-      if (error) throw new Error(error.message);
-      return isAdmin === true;
+      if (await hasAdminRole(context.supabase, userId)) {
+        return true;
+      }
+      if (data.roomSlug) {
+        const { data: room } = await asRoomPlatformClient(context.supabase)
+          .from("rooms")
+          .select("slug, author_id")
+          .eq("slug", data.roomSlug)
+          .maybeSingle();
+        return canManageSanctuary(context.supabase, room, userId);
+      }
+      return false;
     });
 
     const userPrompt = `Character Name: ${data.character_name}\nRaw Personality: ${data.raw_personality}\nCurrent Story Event Context: ${data.event_context}`;

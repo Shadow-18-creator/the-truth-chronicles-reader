@@ -10,6 +10,7 @@ export interface CompiledCharacter {
   deployment_status: string;
   updated_at: string;
   room_slug?: string;
+  room_id?: string | null;
 }
 
 const PERSONA_SOURCE_KIND = "character_persona";
@@ -131,14 +132,62 @@ type CharacterPersonasClient = {
   };
 };
 
+function mergeIfNewer(
+  merged: Map<string, CompiledCharacter>,
+  candidate: CompiledCharacter | null | undefined,
+): void {
+  if (!candidate?.character_id) return;
+  const key = candidate.character_id.toLowerCase();
+  const existing = merged.get(key);
+  if (!existing) {
+    merged.set(key, { ...candidate, character_id: key });
+    return;
+  }
+  const existingTime = Date.parse(existing.updated_at || "") || 0;
+  const candidateTime = Date.parse(candidate.updated_at || "") || 0;
+  if (candidateTime >= existingTime) {
+    merged.set(key, { ...candidate, character_id: key });
+  }
+}
+
+async function resolveRoomIdBySlug(roomSlug?: string): Promise<string | null> {
+  if (!roomSlug) return null;
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { asRoomPlatformClient } = await import("@/lib/room-database.types");
+    const { data } = await asRoomPlatformClient(supabaseAdmin)
+      .from("rooms")
+      .select("id")
+      .eq("slug", roomSlug)
+      .maybeSingle();
+    return data?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function listCompiledCharactersAsync(roomSlug?: string): Promise<CompiledCharacter[]> {
   const merged = new Map<string, CompiledCharacter>();
   for (const item of readLocalStore()) {
     merged.set(item.character_id.toLowerCase(), item);
   }
 
+  let resolvedRoomId: string | null = null;
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    resolvedRoomId = await resolveRoomIdBySlug(roomSlug);
+
+    const { data: sourceRows, error: sourceErr } = await supabaseAdmin
+      .from("watcher_sources")
+      .select("title, source_url, raw_text, updated_at")
+      .eq("kind", PERSONA_SOURCE_KIND)
+      .order("updated_at", { ascending: false });
+
+    if (!sourceErr && Array.isArray(sourceRows)) {
+      for (const row of sourceRows) {
+        mergeIfNewer(merged, parsePersonaFromWatcherRow(row));
+      }
+    }
 
     const { data: dedicatedRows, error: dedicatedErr } = await (
       supabaseAdmin as unknown as CharacterPersonasClient
@@ -149,23 +198,24 @@ export async function listCompiledCharactersAsync(roomSlug?: string): Promise<Co
 
     if (!dedicatedErr && Array.isArray(dedicatedRows)) {
       for (const row of dedicatedRows) {
-        if (row?.character_id) {
-          merged.set(row.character_id.toLowerCase(), row);
-        }
+        mergeIfNewer(merged, row);
       }
     }
 
-    const { data: sourceRows, error: sourceErr } = await supabaseAdmin
-      .from("watcher_sources")
-      .select("title, source_url, raw_text, updated_at")
-      .eq("kind", PERSONA_SOURCE_KIND)
-      .order("updated_at", { ascending: false });
-
-    if (!sourceErr && Array.isArray(sourceRows)) {
-      for (const row of sourceRows) {
-        const parsed = parsePersonaFromWatcherRow(row);
-        if (parsed) {
-          merged.set(parsed.character_id.toLowerCase(), parsed);
+    if (roomSlug && resolvedRoomId) {
+      const { getRoomDatabase } = await import("@/lib/room-integrations.server");
+      const roomDb = await getRoomDatabase(resolvedRoomId, roomSlug);
+      if (!roomDb.usesPlatformDatabase) {
+        const { data: authorRows, error: authorErr } = await (
+          roomDb.client as unknown as CharacterPersonasClient
+        )
+          .from("character_personas")
+          .select("*")
+          .order("updated_at", { ascending: false });
+        if (!authorErr && Array.isArray(authorRows)) {
+          for (const row of authorRows) {
+            mergeIfNewer(merged, { ...row, room_id: resolvedRoomId, room_slug: roomSlug });
+          }
         }
       }
     }
@@ -175,7 +225,12 @@ export async function listCompiledCharactersAsync(roomSlug?: string): Promise<Co
 
   const all = Array.from(merged.values());
   if (!roomSlug) return all;
-  return all.filter((c) => !c.room_slug || c.room_slug === roomSlug);
+  return all.filter((c) => {
+    if (resolvedRoomId && c.room_id) {
+      return c.room_id === resolvedRoomId;
+    }
+    return !c.room_slug || c.room_slug === roomSlug;
+  });
 }
 
 export async function getCompiledCharacterAsync(
@@ -214,78 +269,119 @@ export async function getCompiledCharacterAsync(
   return getCompiledCharacter(normalized);
 }
 
+async function upsertPersonaRow(
+  client: CharacterPersonasClient,
+  row: Omit<CompiledCharacter, "room_slug">,
+): Promise<{ error: { message: string } | null }> {
+  const firstAttempt = await client
+    .from("character_personas")
+    .upsert(row, { onConflict: "character_id" });
+  if (!firstAttempt.error) return firstAttempt;
+
+  // Fallback for schemas that do not yet have the optional room_id column
+  if ("room_id" in row && firstAttempt.error.message.includes("room_id")) {
+    const { room_id: _omitted, ...withoutRoomId } = row;
+    return client.from("character_personas").upsert(withoutRoomId, { onConflict: "character_id" });
+  }
+  return firstAttempt;
+}
+
 export async function saveCompiledCharacterAsync(
   character: CompiledCharacter,
 ): Promise<CompiledCharacter[]> {
   const normalizedId = character.character_id.trim().toLowerCase();
+  const updatedAt = new Date().toISOString();
+  const resolvedRoomId =
+    character.room_id ?? (await resolveRoomIdBySlug(character.room_slug)) ?? null;
+
   const entry: CompiledCharacter = {
     ...character,
     character_id: normalizedId,
-    updated_at: new Date().toISOString(),
+    room_id: resolvedRoomId,
+    updated_at: updatedAt,
   };
 
   const list = saveCompiledCharacter(entry);
 
-  try {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const baseRow: Omit<CompiledCharacter, "room_slug"> = {
+    character_id: normalizedId,
+    character_name: entry.character_name,
+    raw_personality: entry.raw_personality,
+    event_context: entry.event_context,
+    compiled_system_prompt: entry.compiled_system_prompt ?? "",
+    deployment_status: entry.deployment_status ?? "deployed",
+    updated_at: updatedAt,
+    ...(resolvedRoomId ? { room_id: resolvedRoomId } : {}),
+  };
 
-    const { error: dedicatedErr } = await (supabaseAdmin as unknown as CharacterPersonasClient)
-      .from("character_personas")
-      .upsert(
-        {
-          character_id: normalizedId,
-          character_name: entry.character_name,
-          raw_personality: entry.raw_personality,
-          event_context: entry.event_context,
-          compiled_system_prompt: entry.compiled_system_prompt ?? "",
-          deployment_status: entry.deployment_status ?? "deployed",
-          updated_at: entry.updated_at,
-        },
-        { onConflict: "character_id" },
-      );
-
-    if (!dedicatedErr) {
-      return list;
+  // If this sanctuary uses an external Author Supabase DB, persist there as well
+  if (character.room_slug && resolvedRoomId) {
+    try {
+      const { getRoomDatabase } = await import("@/lib/room-integrations.server");
+      const roomDb = await getRoomDatabase(resolvedRoomId, character.room_slug);
+      if (!roomDb.usesPlatformDatabase) {
+        const { error: authorErr } = await upsertPersonaRow(
+          roomDb.client as unknown as CharacterPersonasClient,
+          baseRow,
+        );
+        if (authorErr) {
+          throw new Error(`Author Supabase character_personas upsert failed: ${authorErr.message}`);
+        }
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith("Author Supabase")) {
+        throw err;
+      }
     }
+  }
 
-    const { data: existingRow, error: findErr } = await supabaseAdmin
+  const { error: dedicatedErr } = await upsertPersonaRow(
+    supabaseAdmin as unknown as CharacterPersonasClient,
+    baseRow,
+  );
+
+  // Sync or fall back to watcher_sources
+  const { data: existingRow, error: findErr } = await supabaseAdmin
+    .from("watcher_sources")
+    .select("id")
+    .eq("kind", PERSONA_SOURCE_KIND)
+    .eq("source_url", normalizedId)
+    .maybeSingle();
+
+  const serialized = JSON.stringify(entry);
+  let watcherFallbackErr: string | null = null;
+
+  if (existingRow?.id) {
+    const { error: updateErr } = await supabaseAdmin
       .from("watcher_sources")
-      .select("id")
-      .eq("kind", PERSONA_SOURCE_KIND)
-      .eq("source_url", normalizedId)
-      .maybeSingle();
-
-    if (findErr) {
-      console.error("Failed checking existing persona in watcher_sources:", findErr);
-      return list;
-    }
-
-    const serialized = JSON.stringify(entry);
-    if (existingRow?.id) {
-      const { error: updateErr } = await supabaseAdmin
-        .from("watcher_sources")
-        .update({
-          title: entry.character_name,
-          raw_text: serialized,
-          status: "ready",
-          updated_at: entry.updated_at,
-        })
-        .eq("id", existingRow.id);
-      if (updateErr) console.error("Failed updating character persona in Supabase:", updateErr);
-    } else {
-      const { error: insertErr } = await supabaseAdmin.from("watcher_sources").insert({
+      .update({
         title: entry.character_name,
-        kind: PERSONA_SOURCE_KIND,
-        source_url: normalizedId,
         raw_text: serialized,
         status: "ready",
-        chunk_count: 0,
-        updated_at: entry.updated_at,
-      });
-      if (insertErr) console.error("Failed inserting character persona in Supabase:", insertErr);
-    }
-  } catch (err) {
-    console.error("Unexpected error persisting character persona to Supabase:", err);
+        updated_at: updatedAt,
+      })
+      .eq("id", existingRow.id);
+    if (updateErr) watcherFallbackErr = updateErr.message;
+  } else if (dedicatedErr && !findErr) {
+    const { error: insertErr } = await supabaseAdmin.from("watcher_sources").insert({
+      title: entry.character_name,
+      kind: PERSONA_SOURCE_KIND,
+      source_url: normalizedId,
+      raw_text: serialized,
+      status: "ready",
+      chunk_count: 0,
+      updated_at: updatedAt,
+    });
+    if (insertErr) watcherFallbackErr = insertErr.message;
+  } else if (findErr) {
+    watcherFallbackErr = findErr.message;
+  }
+
+  if (dedicatedErr && watcherFallbackErr) {
+    throw new Error(
+      `Failed to persist character persona to Supabase (character_personas: ${dedicatedErr.message}; watcher_sources: ${watcherFallbackErr})`,
+    );
   }
 
   return list;

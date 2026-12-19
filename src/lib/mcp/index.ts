@@ -6,7 +6,10 @@ import bookmarkChapter from "./tools/bookmark-chapter";
 import postComment from "./tools/post-comment";
 import whoami from "./tools/whoami";
 
-const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unset";
+const projectRef =
+  process.env.SUPABASE_PROJECT_ID ||
+  import.meta.env.VITE_SUPABASE_PROJECT_ID ||
+  "project-ref-unset";
 
 export default defineMcp({
   name: "boy-who-saw-the-truth-mcp",
