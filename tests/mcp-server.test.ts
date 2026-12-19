@@ -1,7 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ToolContext } from "@lovable.dev/mcp-js";
-import mcp from "@/lib/mcp/index";
-import { supabaseForUser } from "@/lib/mcp/supabase";
+import { getMcpProjectRef, supabaseForUser } from "@/lib/mcp/supabase";
+
+let mcp: typeof import("@/lib/mcp/index").default;
+
+beforeAll(async () => {
+  process.env.SUPABASE_PROJECT_ID = process.env.SUPABASE_PROJECT_ID || "test-project-ref";
+  mcp = (await import("@/lib/mcp/index")).default;
+});
 
 describe("MCP server & Supabase client resolution", () => {
   const originalEnv = { ...process.env };
@@ -85,6 +91,11 @@ describe("MCP server & Supabase client resolution", () => {
       expect(result.isError).toBe(true);
       expect(result.content[0]?.text).toContain("Provide slug or number");
     }
+  });
+
+  it("fails fast when SUPABASE_PROJECT_ID is missing", () => {
+    expect(() => getMcpProjectRef({})).toThrow("SUPABASE_PROJECT_ID");
+    expect(getMcpProjectRef({ SUPABASE_PROJECT_ID: "abc123" })).toBe("abc123");
   });
 
   it("declares valid OAuth issuer metadata for authenticated audience", () => {

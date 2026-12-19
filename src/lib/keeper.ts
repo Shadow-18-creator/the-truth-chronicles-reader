@@ -12,12 +12,18 @@ export function isKeeperVisitorId(value: string | null): value is string {
   );
 }
 
-/** Uses the client ID only when a server-provided network identity is available. */
+/**
+ * Resolves a rate-limit bucket key for The Keeper.
+ * Never collapses unidentified visitors into a single shared bucket: returns `null`
+ * when neither a trusted network identity nor a valid visitor UUID is available.
+ */
 export function getKeeperVisitorRateLimitKey(
   visitorId: string | null,
   networkKey: string | null,
-): string {
-  if (!networkKey) return "keeper_unidentified";
+): string | null {
+  if (!networkKey) {
+    return isKeeperVisitorId(visitorId) ? `keeper_session_${visitorId.toLowerCase()}` : null;
+  }
   return isKeeperVisitorId(visitorId) ? `keeper_visitor_${visitorId.toLowerCase()}` : networkKey;
 }
 

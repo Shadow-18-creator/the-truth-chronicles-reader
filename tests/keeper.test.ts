@@ -28,10 +28,12 @@ describe("The Keeper public companion safeguards", () => {
     expect(isKeeperVisitorId(null)).toBe(false);
   });
 
-  it("does not trust a visitor ID when the server has no network identity", () => {
+  it("never collapses unidentified visitors into a single shared rate-limit bucket", () => {
     expect(getKeeperVisitorRateLimitKey("87b330e9-dcb3-4a28-a74e-9ab6c4331234", null)).toBe(
-      "keeper_unidentified",
+      "keeper_session_87b330e9-dcb3-4a28-a74e-9ab6c4331234",
     );
+    expect(getKeeperVisitorRateLimitKey(null, null)).toBeNull();
+    expect(getKeeperVisitorRateLimitKey("invalid", null)).toBeNull();
     expect(
       getKeeperVisitorRateLimitKey("87b330e9-dcb3-4a28-a74e-9ab6c4331234", "keeper_ip_hash"),
     ).toBe("keeper_visitor_87b330e9-dcb3-4a28-a74e-9ab6c4331234");

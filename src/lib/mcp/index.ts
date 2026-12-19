@@ -1,4 +1,5 @@
 import { auth, defineMcp } from "@lovable.dev/mcp-js";
+import { getMcpProjectRef } from "./supabase";
 import listChapters from "./tools/list-chapters";
 import getChapter from "./tools/get-chapter";
 import listBookmarks from "./tools/list-bookmarks";
@@ -6,10 +7,7 @@ import bookmarkChapter from "./tools/bookmark-chapter";
 import postComment from "./tools/post-comment";
 import whoami from "./tools/whoami";
 
-const projectRef =
-  process.env.SUPABASE_PROJECT_ID ||
-  import.meta.env.VITE_SUPABASE_PROJECT_ID ||
-  "project-ref-unset";
+const projectRef = getMcpProjectRef();
 
 export default defineMcp({
   name: "boy-who-saw-the-truth-mcp",

@@ -75,6 +75,11 @@ export const Route = createFileRoute("/api/keeper/tts")({
 
           const visitorHeader = request.headers.get("x-keeper-visitor");
           const visitorKey = getKeeperVisitorRateLimitKey(visitorHeader, ipKey);
+          if (!visitorKey) {
+            return new Response("A valid visitor session is required to hear The Keeper.", {
+              status: 400,
+            });
+          }
           const daily = await checkRateLimit(
             visitorKey,
             "keeper_voice_daily",

@@ -75,6 +75,11 @@ export const Route = createFileRoute("/api/keeper/chat")({
           const ipKey = await getKeeperIpRateLimitKey(clientIp);
           const visitorHeader = request.headers.get("x-keeper-visitor");
           const visitorKey = getKeeperVisitorRateLimitKey(visitorHeader, ipKey);
+          if (!visitorKey) {
+            return new Response("A valid visitor session is required to speak with The Keeper.", {
+              status: 400,
+            });
+          }
           const readerKey = await resolveKeeperReaderKey(request, ipKey);
 
           if (ipKey) {

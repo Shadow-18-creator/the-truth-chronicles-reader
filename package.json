@@ -1,5 +1,6 @@
 {
-  "name": "tanstack_start_ts",
+  "name": "the-truth-chronicles",
+  "description": "The Truth Chronicles Reader — multi-sanctuary serialized fiction platform with AI companions, encrypted author Vaults, and MCP integration.",
   "private": true,
   "sideEffects": false,
   "type": "module",
