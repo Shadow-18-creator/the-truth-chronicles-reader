@@ -170,4 +170,9 @@ npm test && npx tsc --noEmit && npm run lint && npm run build
 1. **Public vs. Author Isolation**: Public Watcher profile reads use an anonymous publishable-key client with safe column projections; training data and Watcher chat/voice remain author-only.
 2. **Keeper Safeguards**: The Keeper is accessible to anonymous readers using published chapter summaries only, enforced with per-visitor UUID checks and hashed IP rate limits.
 3. **Research Boundary**: TinyFish research only receives generic, abstracted public topics from the latest question—never drafts, lore, or chat history—and treats web results as untrusted non-canonical evidence.
-4. **Encrypted Sanctuary Credentials**: Per-room Supabase, AI, and voice keys are encrypted server-side in `room_integrations` and never stored in `localStorage` or `VITE_` variables.
+4. **Single `.env` + Encrypted Multi-Author Vault (`room_integrations`)**: Instead of maintaining separate `.env` files per author, all per-sanctuary keys (Author Supabase, OpenAI/Gemini, ElevenLabs, optional webhook secret) are encrypted server-side with AES-256-GCM (`ROOM_CREDENTIALS_MASTER_KEY`) in `room_integrations` keyed by `room_id`. Super Admins and authors inspect key status per sanctuary in `/admin/vault` without ever exposing plaintext secrets.
+5. **Deterministic Provisioning & Efficient Author → Main DB Sync**:
+   - **Author's Supabase** stores private chapter drafts, Watcher RAG chunks/sources, and raw persona notes.
+   - **Super Admin's Main DB** serves readers (published chapters, deployed character personas, bookmarks, ratings, whispers, and halls).
+   - A task-based provisioning agent (`provisionSanctuaryFromVault`) validates connections, encrypts keys, bootstraps the author dataset, and activates the sanctuary.
+   - `syncSanctuaryToPlatform` batch-syncs only published chapters (`published_at IS NOT NULL`) and deployed personas (`deployment_status = 'deployed'`) via app hooks or HMAC-signed webhooks (`POST /api/sanctuary/sync`).

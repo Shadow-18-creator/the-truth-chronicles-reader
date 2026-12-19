@@ -702,6 +702,9 @@ function ProfilePage() {
             <Button asChild variant="outline">
               <Link to="/admin">Enter the Scriptorium</Link>
             </Button>
+            <Button asChild variant="outline">
+              <Link to="/admin/vault">Admin Vault &amp; Keys</Link>
+            </Button>
           </div>
         </section>
       )}

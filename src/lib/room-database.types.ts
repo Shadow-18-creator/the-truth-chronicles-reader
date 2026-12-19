@@ -80,9 +80,42 @@ type RoomIntegrationTable = {
 
 type ChapterTable = PublicSchema["Tables"]["chapters"];
 type RoomChapterTable = Omit<ChapterTable, "Row" | "Insert" | "Update"> & {
-  Row: ChapterTable["Row"] & { room_id: string | null };
-  Insert: ChapterTable["Insert"] & { room_id?: string | null };
-  Update: ChapterTable["Update"] & { room_id?: string | null };
+  Row: ChapterTable["Row"] & { room_id: string | null; source_chapter_id?: string | null };
+  Insert: ChapterTable["Insert"] & { room_id?: string | null; source_chapter_id?: string | null };
+  Update: ChapterTable["Update"] & { room_id?: string | null; source_chapter_id?: string | null };
+};
+
+type ProvisioningRunTable = {
+  Row: {
+    id: string;
+    room_id: string;
+    triggered_by: string | null;
+    status: "running" | "succeeded" | "failed";
+    steps_json: unknown;
+    synced_chapters: number;
+    synced_personas: number;
+    error_message: string | null;
+    created_at: string;
+  };
+  Insert: {
+    id?: string;
+    room_id: string;
+    triggered_by?: string | null;
+    status: "running" | "succeeded" | "failed";
+    steps_json?: unknown;
+    synced_chapters?: number;
+    synced_personas?: number;
+    error_message?: string | null;
+    created_at?: string;
+  };
+  Update: {
+    status?: "running" | "succeeded" | "failed";
+    steps_json?: unknown;
+    synced_chapters?: number;
+    synced_personas?: number;
+    error_message?: string | null;
+  };
+  Relationships: [];
 };
 
 type PublicSchema = Database["public"];
@@ -91,6 +124,7 @@ type RoomPlatformSchema = Omit<PublicSchema, "Tables"> & {
     chapters: RoomChapterTable;
     rooms: RoomTable;
     room_integrations: RoomIntegrationTable;
+    sanctuary_provisioning_runs: ProvisioningRunTable;
   };
 };
 

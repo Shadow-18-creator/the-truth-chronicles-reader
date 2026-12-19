@@ -199,6 +199,12 @@ export const createRoomChapter = createServerFn({ method: "POST" })
           .single()
       : await client.from("chapters").insert(chapterValues).select("id").single();
     if (error) throw new Error(`Could not publish chapter: ${error.message}`);
+    if (!usesPlatformDatabase) {
+      const { syncSanctuaryToPlatform } = await import("@/lib/room-sync.server");
+      await syncSanctuaryToPlatform(room.id, data.roomSlug, context.supabase).catch(
+        () => undefined,
+      );
+    }
     return chapter;
   });
 
@@ -220,5 +226,11 @@ export const deleteRoomChapter = createServerFn({ method: "POST" })
     const query = client.from("chapters").delete().eq("id", data.chapterId);
     const { error } = usesPlatformDatabase ? await query.eq("room_id", room.id) : await query;
     if (error) throw new Error(`Could not delete chapter: ${error.message}`);
+    if (!usesPlatformDatabase) {
+      const { syncSanctuaryToPlatform } = await import("@/lib/room-sync.server");
+      await syncSanctuaryToPlatform(room.id, data.roomSlug, context.supabase).catch(
+        () => undefined,
+      );
+    }
     return { deleted: true };
   });

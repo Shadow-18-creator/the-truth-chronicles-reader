@@ -19,6 +19,8 @@ export type RoomIntegrationConfig = {
     apiKey: string;
     voiceId: string;
   };
+  tinyfishApiKey?: string;
+  syncWebhookSecret?: string;
 };
 
 type EncryptedConfig = {

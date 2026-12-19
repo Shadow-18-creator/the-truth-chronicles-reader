@@ -151,7 +151,7 @@ function AdminPage() {
 
       <Link
         to="/admin/translations"
-        className="flex items-center justify-between rounded-xl border border-border/40 bg-card/40 hover:border-primary/50 hover:bg-card/70 p-5 mb-8 transition-colors"
+        className="flex items-center justify-between rounded-xl border border-border/40 bg-card/40 hover:border-primary/50 hover:bg-card/70 p-5 mb-4 transition-colors"
       >
         <div className="flex items-center gap-3">
           <Languages className="h-6 w-6 text-primary" />
@@ -159,6 +159,22 @@ function AdminPage() {
             <p className="font-display text-lg">Review translations</p>
             <p className="text-xs text-muted-foreground font-body italic">
               Correct, approve, regenerate, or remove chapter translations.
+            </p>
+          </div>
+        </div>
+        <span className="text-primary text-sm">→</span>
+      </Link>
+
+      <Link
+        to="/admin/vault"
+        className="flex items-center justify-between rounded-xl border border-primary/40 bg-card/40 hover:border-primary/70 hover:bg-card/70 p-5 mb-8 transition-colors"
+      >
+        <div className="flex items-center gap-3">
+          <ShieldCheck className="h-6 w-6 text-primary" />
+          <div>
+            <p className="font-display text-lg">Admin Vault &amp; Provisioning</p>
+            <p className="text-xs text-muted-foreground font-body italic">
+              Securely store sanctuary keys, bootstrap datasets, and sync published content.
             </p>
           </div>
         </div>

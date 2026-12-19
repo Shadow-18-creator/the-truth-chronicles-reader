@@ -28,6 +28,7 @@ import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } fr
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminTrainWatcherRouteImport } from './routes/admin.train-watcher'
 import { Route as AdminTranslationsRouteImport } from './routes/admin.translations'
+import { Route as AdminVaultRouteImport } from './routes/admin.vault'
 import { Route as AdminWatcherRouteImport } from './routes/admin.watcher'
 import { Route as ChaptersIndexRouteImport } from './routes/chapters.index'
 import { Route as ChaptersSlugRouteImport } from './routes/chapters.$slug'
@@ -41,6 +42,7 @@ import { Route as ApiKeeperChatRouteImport } from './routes/api/keeper.chat'
 import { Route as ApiKeeperTtsRouteImport } from './routes/api/keeper.tts'
 import { Route as ApiProfileAvatarRouteImport } from './routes/api/profile/avatar'
 import { Route as ApiPublicTranslateRouteImport } from './routes/api/public/translate'
+import { Route as ApiSanctuarySyncRouteImport } from './routes/api/sanctuary.sync'
 import { Route as ApiWatcherChatRouteImport } from './routes/api/watcher.chat'
 import { Route as ApiWatcherTtsRouteImport } from './routes/api/watcher.tts'
 import { Route as SanctuaryRoomSlugIndexRouteImport } from './routes/sanctuary.$roomSlug.index'
@@ -149,6 +151,11 @@ const AdminTranslationsRoute = AdminTranslationsRouteImport.update({
   path: '/translations',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminVaultRoute = AdminVaultRouteImport.update({
+  id: '/vault',
+  path: '/vault',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminWatcherRoute = AdminWatcherRouteImport.update({
   id: '/watcher',
   path: '/watcher',
@@ -213,6 +220,11 @@ const ApiProfileAvatarRoute = ApiProfileAvatarRouteImport.update({
 const ApiPublicTranslateRoute = ApiPublicTranslateRouteImport.update({
   id: '/api/public/translate',
   path: '/api/public/translate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSanctuarySyncRoute = ApiSanctuarySyncRouteImport.update({
+  id: '/api/sanctuary/sync',
+  path: '/api/sanctuary/sync',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiWatcherChatRoute = ApiWatcherChatRouteImport.update({
@@ -289,6 +301,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/train-watcher': typeof AdminTrainWatcherRoute
   '/admin/translations': typeof AdminTranslationsRoute
+  '/admin/vault': typeof AdminVaultRoute
   '/admin/watcher': typeof AdminWatcherRoute
   '/chapters/$slug': typeof ChaptersSlugRoute
   '/characters/chat': typeof CharactersChatRoute
@@ -303,6 +316,7 @@ export interface FileRoutesByFullPath {
   '/api/keeper/tts': typeof ApiKeeperTtsRoute
   '/api/profile/avatar': typeof ApiProfileAvatarRoute
   '/api/public/translate': typeof ApiPublicTranslateRoute
+  '/api/sanctuary/sync': typeof ApiSanctuarySyncRoute
   '/api/watcher/chat': typeof ApiWatcherChatRoute
   '/api/watcher/tts': typeof ApiWatcherTtsRoute
   '/sanctuary/$roomSlug/admin': typeof SanctuaryRoomSlugAdminRoute
@@ -331,6 +345,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/train-watcher': typeof AdminTrainWatcherRoute
   '/admin/translations': typeof AdminTranslationsRoute
+  '/admin/vault': typeof AdminVaultRoute
   '/admin/watcher': typeof AdminWatcherRoute
   '/chapters/$slug': typeof ChaptersSlugRoute
   '/characters/chat': typeof CharactersChatRoute
@@ -344,6 +359,7 @@ export interface FileRoutesByTo {
   '/api/keeper/tts': typeof ApiKeeperTtsRoute
   '/api/profile/avatar': typeof ApiProfileAvatarRoute
   '/api/public/translate': typeof ApiPublicTranslateRoute
+  '/api/sanctuary/sync': typeof ApiSanctuarySyncRoute
   '/api/watcher/chat': typeof ApiWatcherChatRoute
   '/api/watcher/tts': typeof ApiWatcherTtsRoute
   '/sanctuary/$roomSlug/admin': typeof SanctuaryRoomSlugAdminRoute
@@ -375,6 +391,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/train-watcher': typeof AdminTrainWatcherRoute
   '/admin/translations': typeof AdminTranslationsRoute
+  '/admin/vault': typeof AdminVaultRoute
   '/admin/watcher': typeof AdminWatcherRoute
   '/chapters/$slug': typeof ChaptersSlugRoute
   '/characters/chat': typeof CharactersChatRoute
@@ -389,6 +406,7 @@ export interface FileRoutesById {
   '/api/keeper/tts': typeof ApiKeeperTtsRoute
   '/api/profile/avatar': typeof ApiProfileAvatarRoute
   '/api/public/translate': typeof ApiPublicTranslateRoute
+  '/api/sanctuary/sync': typeof ApiSanctuarySyncRoute
   '/api/watcher/chat': typeof ApiWatcherChatRoute
   '/api/watcher/tts': typeof ApiWatcherTtsRoute
   '/sanctuary/$roomSlug/admin': typeof SanctuaryRoomSlugAdminRoute
@@ -421,6 +439,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/train-watcher'
     | '/admin/translations'
+    | '/admin/vault'
     | '/admin/watcher'
     | '/chapters/$slug'
     | '/characters/chat'
@@ -435,6 +454,7 @@ export interface FileRouteTypes {
     | '/api/keeper/tts'
     | '/api/profile/avatar'
     | '/api/public/translate'
+    | '/api/sanctuary/sync'
     | '/api/watcher/chat'
     | '/api/watcher/tts'
     | '/sanctuary/$roomSlug/admin'
@@ -463,6 +483,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/train-watcher'
     | '/admin/translations'
+    | '/admin/vault'
     | '/admin/watcher'
     | '/chapters/$slug'
     | '/characters/chat'
@@ -476,6 +497,7 @@ export interface FileRouteTypes {
     | '/api/keeper/tts'
     | '/api/profile/avatar'
     | '/api/public/translate'
+    | '/api/sanctuary/sync'
     | '/api/watcher/chat'
     | '/api/watcher/tts'
     | '/sanctuary/$roomSlug/admin'
@@ -506,6 +528,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/train-watcher'
     | '/admin/translations'
+    | '/admin/vault'
     | '/admin/watcher'
     | '/chapters/$slug'
     | '/characters/chat'
@@ -520,6 +543,7 @@ export interface FileRouteTypes {
     | '/api/keeper/tts'
     | '/api/profile/avatar'
     | '/api/public/translate'
+    | '/api/sanctuary/sync'
     | '/api/watcher/chat'
     | '/api/watcher/tts'
     | '/sanctuary/$roomSlug/admin'
@@ -558,6 +582,7 @@ export interface RootRouteChildren {
   ApiKeeperTtsRoute: typeof ApiKeeperTtsRoute
   ApiProfileAvatarRoute: typeof ApiProfileAvatarRoute
   ApiPublicTranslateRoute: typeof ApiPublicTranslateRoute
+  ApiSanctuarySyncRoute: typeof ApiSanctuarySyncRoute
   ApiWatcherChatRoute: typeof ApiWatcherChatRoute
   ApiWatcherTtsRoute: typeof ApiWatcherTtsRoute
 }
@@ -697,6 +722,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTranslationsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/vault': {
+      id: '/admin/vault'
+      path: '/vault'
+      fullPath: '/admin/vault'
+      preLoaderRoute: typeof AdminVaultRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/watcher': {
       id: '/admin/watcher'
       path: '/watcher'
@@ -788,6 +820,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTranslateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/sanctuary/sync': {
+      id: '/api/sanctuary/sync'
+      path: '/api/sanctuary/sync'
+      fullPath: '/api/sanctuary/sync'
+      preLoaderRoute: typeof ApiSanctuarySyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/watcher/chat': {
       id: '/api/watcher/chat'
       path: '/api/watcher/chat'
@@ -864,6 +903,7 @@ declare module '@tanstack/react-router' {
 interface AdminRouteChildren {
   AdminTrainWatcherRoute: typeof AdminTrainWatcherRoute
   AdminTranslationsRoute: typeof AdminTranslationsRoute
+  AdminVaultRoute: typeof AdminVaultRoute
   AdminWatcherRoute: typeof AdminWatcherRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
@@ -871,6 +911,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminTrainWatcherRoute: AdminTrainWatcherRoute,
   AdminTranslationsRoute: AdminTranslationsRoute,
+  AdminVaultRoute: AdminVaultRoute,
   AdminWatcherRoute: AdminWatcherRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
@@ -954,6 +995,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiKeeperTtsRoute: ApiKeeperTtsRoute,
   ApiProfileAvatarRoute: ApiProfileAvatarRoute,
   ApiPublicTranslateRoute: ApiPublicTranslateRoute,
+  ApiSanctuarySyncRoute: ApiSanctuarySyncRoute,
   ApiWatcherChatRoute: ApiWatcherChatRoute,
   ApiWatcherTtsRoute: ApiWatcherTtsRoute,
 }
