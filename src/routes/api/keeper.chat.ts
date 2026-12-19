@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { checkRateLimit } from "@/lib/rate-limit.server";
 import {
+  getClientIpFromRequest,
   getKeeperIpRateLimitKey,
   getKeeperVisitorRateLimitKey,
   KEEPER_ANONYMOUS_BURST_LIMIT,
@@ -65,7 +66,7 @@ export const Route = createFileRoute("/api/keeper/chat")({
           if (messages.at(-1)?.role !== "user")
             return new Response("A user message is required.", { status: 400 });
 
-          const clientIp = request.headers.get("cf-connecting-ip");
+          const clientIp = getClientIpFromRequest(request);
           const ipKey = await getKeeperIpRateLimitKey(clientIp);
           const visitorHeader = request.headers.get("x-keeper-visitor");
           const visitorKey = getKeeperVisitorRateLimitKey(visitorHeader, ipKey);

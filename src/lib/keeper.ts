@@ -21,6 +21,23 @@ export function getKeeperVisitorRateLimitKey(
   return isKeeperVisitorId(visitorId) ? `keeper_visitor_${visitorId.toLowerCase()}` : networkKey;
 }
 
+/**
+ * Extracts the client IP from standard proxy headers in priority order
+ * (`cf-connecting-ip`, `true-client-ip`, `x-real-ip`, `x-forwarded-for`).
+ */
+export function getClientIpFromRequest(request: Request): string | null {
+  const direct =
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("true-client-ip") ||
+    request.headers.get("x-real-ip");
+  if (direct?.trim()) return direct.trim();
+
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (!forwarded) return null;
+  const first = forwarded.split(",")[0]?.trim();
+  return first || null;
+}
+
 export async function getKeeperIpRateLimitKey(ipAddress: string | null): Promise<string | null> {
   const address = ipAddress?.trim();
   if (!address) return null;

@@ -127,65 +127,91 @@ export async function syncSanctuaryToPlatform(
   }
 
   // Remove chapters previously synced from this room that are now unpublished/deleted
-  const { data: existingSynced } = await mainDb
+  const { data: existingSynced, error: existingSyncedErr } = await mainDb
     .from("chapters")
     .select("id, source_chapter_id")
     .eq("room_id", roomId)
     .not("source_chapter_id", "is", null);
+
+  if (existingSyncedErr) {
+    console.error(
+      "[Sanctuary Sync] Failed reading existing synced chapters:",
+      existingSyncedErr.message,
+    );
+    throw new Error(`Main DB synced chapter lookup failed: ${existingSyncedErr.message}`);
+  }
 
   const staleIds = (existingSynced ?? [])
     .filter((row) => row.source_chapter_id && !publishedSourceIds.has(row.source_chapter_id))
     .map((row) => row.id);
 
   if (staleIds.length > 0) {
-    await mainDb.from("chapters").delete().in("id", staleIds);
+    const { error: delErr } = await mainDb.from("chapters").delete().in("id", staleIds);
+    if (delErr) {
+      console.error("[Sanctuary Sync] Failed deleting stale chapters:", delErr.message, {
+        roomId,
+        staleIds,
+      });
+      throw new Error(`Failed removing unpublished chapters during sync: ${delErr.message}`);
+    }
   }
 
   // 2. Batch-sync deployed character personas (if table exists in Author DB)
   let syncedPersonas = 0;
-  try {
-    type PersonaRow = {
-      character_id: string;
-      character_name: string;
-      raw_personality: string;
-      event_context: string;
-      compiled_system_prompt: string;
-      deployment_status: string;
-      updated_at: string;
-    };
-    const { data: personas, error: pErr } = await (
-      authorClient as unknown as {
+  type PersonaRow = {
+    character_id: string;
+    character_name: string;
+    raw_personality: string;
+    event_context: string;
+    compiled_system_prompt: string;
+    deployment_status: string;
+    updated_at: string;
+  };
+  const { data: personas, error: pErr } = await (
+    authorClient as unknown as {
+      from: (t: "character_personas") => {
+        select: (c: string) => {
+          eq: (
+            col: string,
+            val: string,
+          ) => Promise<{ data: PersonaRow[] | null; error: { message: string } | null }>;
+        };
+      };
+    }
+  )
+    .from("character_personas")
+    .select(
+      "character_id, character_name, raw_personality, event_context, compiled_system_prompt, deployment_status, updated_at",
+    )
+    .eq("deployment_status", "deployed");
+
+  if (pErr) {
+    if (!pErr.message.toLowerCase().includes("could not find the table")) {
+      console.error("[Sanctuary Sync] Author persona read failed:", pErr.message, { roomId });
+      throw new Error(`Author persona sync read failed: ${pErr.message}`);
+    }
+  } else if (personas && personas.length > 0) {
+    const payload = personas.map((p) => ({ ...p, room_id: roomId }));
+    const { error: personaUpsertErr } = await (
+      mainDbRaw as unknown as {
         from: (t: "character_personas") => {
-          select: (c: string) => {
-            eq: (
-              col: string,
-              val: string,
-            ) => Promise<{ data: PersonaRow[] | null; error: unknown }>;
-          };
+          upsert: (
+            rows: unknown[],
+            opts: { onConflict: string },
+          ) => Promise<{ error: { message: string } | null }>;
         };
       }
     )
       .from("character_personas")
-      .select(
-        "character_id, character_name, raw_personality, event_context, compiled_system_prompt, deployment_status, updated_at",
-      )
-      .eq("deployment_status", "deployed");
+      .upsert(payload, { onConflict: "character_id" });
 
-    if (!pErr && personas && personas.length > 0) {
-      const payload = personas.map((p) => ({ ...p, room_id: roomId }));
-      await (
-        mainDbRaw as unknown as {
-          from: (t: "character_personas") => {
-            upsert: (rows: unknown[], opts: { onConflict: string }) => Promise<unknown>;
-          };
-        }
-      )
-        .from("character_personas")
-        .upsert(payload, { onConflict: "character_id" });
-      syncedPersonas = payload.length;
+    if (personaUpsertErr) {
+      console.error("[Sanctuary Sync] Main DB persona upsert failed:", personaUpsertErr.message, {
+        roomId,
+      });
+      throw new Error(`Main DB persona sync failed: ${personaUpsertErr.message}`);
     }
-  } catch {
-    // Author DB may not have character_personas table yet
+    syncedPersonas = payload.length;
   }
 
   return {

@@ -75,7 +75,7 @@ export async function provisionSanctuaryFromVault(params: {
       room_id: params.roomId,
       config_ciphertext: encrypted.ciphertext,
       config_nonce: encrypted.nonce,
-      key_version: 1,
+      key_version: encrypted.keyVersion,
     });
     if (vaultErr) throw new Error(`Vault write failed: ${vaultErr.message}`);
     invalidateRoomIntegrationCache(params.roomId);

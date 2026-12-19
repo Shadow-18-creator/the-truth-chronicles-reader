@@ -80,8 +80,28 @@ export async function migratePlatformDataToAuthorDb(params: {
       }
 
       // Clean heavy Watcher data from Main DB
-      await mainDb.from("watcher_chunks").delete().in("source_id", sourceIds);
-      await mainDb.from("watcher_sources").delete().in("id", sourceIds);
+      const { error: delChunksErr } = await mainDb
+        .from("watcher_chunks")
+        .delete()
+        .in("source_id", sourceIds);
+      if (delChunksErr) {
+        console.error(
+          "[Sanctuary Migration] Failed deleting migrated watcher_chunks:",
+          delChunksErr.message,
+        );
+        throw new Error(`Failed cleaning migrated watcher_chunks: ${delChunksErr.message}`);
+      }
+      const { error: delSourcesErr } = await mainDb
+        .from("watcher_sources")
+        .delete()
+        .in("id", sourceIds);
+      if (delSourcesErr) {
+        console.error(
+          "[Sanctuary Migration] Failed deleting migrated watcher_sources:",
+          delSourcesErr.message,
+        );
+        throw new Error(`Failed cleaning migrated watcher_sources: ${delSourcesErr.message}`);
+      }
     }
   } catch {
     // Platform DB may not have room_id on watcher_sources yet
@@ -135,7 +155,14 @@ export async function migratePlatformDataToAuthorDb(params: {
 
   // 4. Clean migrated chapters from Main DB so BYOK content isn't permanently stored on platform
   if (migratedChapters > 0) {
-    await mainDb.from("chapters").delete().eq("room_id", params.roomId);
+    const { error: delChErr } = await mainDb.from("chapters").delete().eq("room_id", params.roomId);
+    if (delChErr) {
+      console.error(
+        "[Sanctuary Migration] Failed deleting migrated chapters from Main DB:",
+        delChErr.message,
+      );
+      throw new Error(`Failed cleaning migrated chapters: ${delChErr.message}`);
+    }
   }
 
   invalidateRoomMemoryCache(params.roomSlug);

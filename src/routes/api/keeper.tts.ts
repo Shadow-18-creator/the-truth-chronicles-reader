@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { checkRateLimit } from "@/lib/rate-limit.server";
 import {
+  getClientIpFromRequest,
   getKeeperIpRateLimitKey,
   getKeeperVisitorRateLimitKey,
   KEEPER_DAILY_LIMIT,
@@ -46,7 +47,7 @@ export const Route = createFileRoute("/api/keeper/tts")({
             return new Response("A valid text and voice are required.", { status: 400 });
           const { text, roomSlug = PRIMARY_ROOM_SLUG } = parsed.data;
 
-          const ipKey = await getKeeperIpRateLimitKey(request.headers.get("cf-connecting-ip"));
+          const ipKey = await getKeeperIpRateLimitKey(getClientIpFromRequest(request));
           if (ipKey) {
             const ipBurst = await checkRateLimit(
               ipKey,

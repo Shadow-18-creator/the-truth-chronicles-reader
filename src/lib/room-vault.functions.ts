@@ -1,9 +1,20 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { canManageSanctuary, getAdminOrUserClient, hasAdminRole } from "@/lib/room-access.server";
+import {
+  assertAdminOrSuperAdmin,
+  canManageSanctuary,
+  getAdminOrUserClient,
+  hasAdminRole,
+} from "@/lib/room-access.server";
 import { asRoomPlatformClient } from "@/lib/room-database.types";
-import { decryptRoomIntegration, type RoomIntegrationConfig } from "@/lib/room-integrations.server";
+import {
+  decryptRoomIntegration,
+  encryptRoomIntegration,
+  getActiveMasterKeyVersion,
+  invalidateRoomIntegrationCache,
+  type RoomIntegrationConfig,
+} from "@/lib/room-integrations.server";
 import { provisionSanctuaryFromVault } from "@/lib/room-provisioning.server";
 import { invalidateRoomMemoryCache } from "@/lib/room-memory-cache.server";
 
@@ -70,13 +81,17 @@ export const getVaultOverview = createServerFn({ method: "GET" })
 
     const { data: integrations } = await db
       .from("room_integrations")
-      .select("room_id, config_ciphertext, config_nonce")
+      .select("room_id, config_ciphertext, config_nonce, key_version")
       .in("room_id", roomIds);
 
     const integrationMap = new Map<string, RoomIntegrationConfig>();
     for (const row of integrations ?? []) {
       try {
-        const cfg = await decryptRoomIntegration(row.config_ciphertext, row.config_nonce);
+        const cfg = await decryptRoomIntegration(
+          row.config_ciphertext,
+          row.config_nonce,
+          row.key_version ?? 1,
+        );
         integrationMap.set(row.room_id, cfg);
       } catch {
         // Ignore if master key is absent or rotated
@@ -146,12 +161,16 @@ export const provisionSanctuaryVault = createServerFn({ method: "POST" })
 
     const { data: existing } = await db
       .from("room_integrations")
-      .select("config_ciphertext, config_nonce")
+      .select("config_ciphertext, config_nonce, key_version")
       .eq("room_id", room.id)
       .maybeSingle();
 
     const previous = existing
-      ? await decryptRoomIntegration(existing.config_ciphertext, existing.config_nonce)
+      ? await decryptRoomIntegration(
+          existing.config_ciphertext,
+          existing.config_nonce,
+          existing.key_version ?? 1,
+        )
       : null;
 
     const url = data.supabaseUrl || previous?.supabase.url || process.env.SUPABASE_URL;
@@ -219,4 +238,66 @@ export const triggerSanctuarySync = createServerFn({ method: "POST" })
     invalidateRoomMemoryCache(room.slug);
     invalidateRoomMemoryCache(room.id);
     return { skipped: false, syncedChapters: 0, removedChapters: 0, syncedPersonas: 0 };
+  });
+
+/**
+ * Super Admin key-rotation procedure: re-encrypts all `room_integrations` rows whose
+ * `key_version` differs from `ROOM_CREDENTIALS_ACTIVE_KEY_VERSION`.
+ */
+export const rotateVaultMasterKeys = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdminOrSuperAdmin(
+      context.supabase,
+      context.userId,
+      "Forbidden: Super Admin access required for key rotation.",
+    );
+
+    const activeVersion = getActiveMasterKeyVersion();
+    const db = asRoomPlatformClient(await getAdminOrUserClient(context.supabase));
+
+    const { data: rows, error } = await db
+      .from("room_integrations")
+      .select("room_id, config_ciphertext, config_nonce, key_version");
+
+    if (error) throw new Error(`Could not list vault rows for rotation: ${error.message}`);
+
+    let rotated = 0;
+    let skipped = 0;
+    const failed: Array<{ roomId: string; error: string }> = [];
+
+    for (const row of rows ?? []) {
+      const rowVersion = row.key_version ?? 1;
+      if (rowVersion === activeVersion) {
+        skipped++;
+        continue;
+      }
+      try {
+        const plain = await decryptRoomIntegration(
+          row.config_ciphertext,
+          row.config_nonce,
+          rowVersion,
+        );
+        const reEncrypted = await encryptRoomIntegration(plain, activeVersion);
+        const { error: updErr } = await db
+          .from("room_integrations")
+          .update({
+            config_ciphertext: reEncrypted.ciphertext,
+            config_nonce: reEncrypted.nonce,
+            key_version: reEncrypted.keyVersion,
+          })
+          .eq("room_id", row.room_id);
+
+        if (updErr) throw new Error(updErr.message);
+        invalidateRoomIntegrationCache(row.room_id);
+        rotated++;
+      } catch (err) {
+        failed.push({
+          roomId: row.room_id,
+          error: err instanceof Error ? err.message : "Unknown rotation failure",
+        });
+      }
+    }
+
+    return { activeVersion, rotated, skipped, failed };
   });

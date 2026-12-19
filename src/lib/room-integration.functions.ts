@@ -44,7 +44,7 @@ export const getRoomIntegrationStatus = createServerFn({ method: "GET" })
     const roomAdmin = asRoomPlatformClient(supabaseAdmin);
     const { data: record, error } = await roomAdmin
       .from("room_integrations")
-      .select("config_ciphertext, config_nonce")
+      .select("config_ciphertext, config_nonce, key_version")
       .eq("room_id", room.id)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -58,7 +58,11 @@ export const getRoomIntegrationStatus = createServerFn({ method: "GET" })
     }
 
     const { decryptRoomIntegration } = await import("@/lib/room-integrations.server");
-    const config = await decryptRoomIntegration(record.config_ciphertext, record.config_nonce);
+    const config = await decryptRoomIntegration(
+      record.config_ciphertext,
+      record.config_nonce,
+      record.key_version ?? 1,
+    );
     return {
       connected: true,
       aiConfigured: Boolean(config.ai?.apiKey),
@@ -84,7 +88,7 @@ export const saveRoomIntegration = createServerFn({ method: "POST" })
     const roomAdmin = asRoomPlatformClient(supabaseAdmin);
     const { data: existingRecord, error: existingError } = await roomAdmin
       .from("room_integrations")
-      .select("config_ciphertext, config_nonce")
+      .select("config_ciphertext, config_nonce, key_version")
       .eq("room_id", room.id)
       .maybeSingle();
     if (existingError) throw new Error(existingError.message);
@@ -95,7 +99,11 @@ export const saveRoomIntegration = createServerFn({ method: "POST" })
       invalidateRoomIntegrationCache,
     } = await import("@/lib/room-integrations.server");
     const previous = existingRecord
-      ? await decryptRoomIntegration(existingRecord.config_ciphertext, existingRecord.config_nonce)
+      ? await decryptRoomIntegration(
+          existingRecord.config_ciphertext,
+          existingRecord.config_nonce,
+          existingRecord.key_version ?? 1,
+        )
       : null;
 
     const resolvedUrl = data.supabaseUrl || previous?.supabase.url || process.env.SUPABASE_URL;
@@ -178,7 +186,7 @@ export const saveRoomIntegration = createServerFn({ method: "POST" })
       room_id: room.id,
       config_ciphertext: encrypted.ciphertext,
       config_nonce: encrypted.nonce,
-      key_version: 1,
+      key_version: encrypted.keyVersion,
     });
     if (error) throw new Error(`Could not save room integrations: ${error.message}`);
     invalidateRoomIntegrationCache(room.id);

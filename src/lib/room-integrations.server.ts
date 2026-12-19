@@ -26,6 +26,7 @@ export type RoomIntegrationConfig = {
 type EncryptedConfig = {
   ciphertext: string;
   nonce: string;
+  keyVersion: number;
 };
 
 const encoder = new TextEncoder();
@@ -48,15 +49,36 @@ function toArrayBuffer(value: Uint8Array): ArrayBuffer {
   return buffer;
 }
 
-async function getEncryptionKey(): Promise<CryptoKey> {
-  const encoded = process.env.ROOM_CREDENTIALS_MASTER_KEY;
+/** Returns the active master key version (`ROOM_CREDENTIALS_ACTIVE_KEY_VERSION`, default 1). */
+export function getActiveMasterKeyVersion(): number {
+  const raw = process.env.ROOM_CREDENTIALS_ACTIVE_KEY_VERSION?.trim();
+  if (!raw || raw === "undefined") return 1;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    throw new Error("ROOM_CREDENTIALS_ACTIVE_KEY_VERSION must be a positive integer.");
+  }
+  return parsed;
+}
+
+async function getEncryptionKey(keyVersion = 1): Promise<CryptoKey> {
+  const versionedEnvName = `ROOM_CREDENTIALS_MASTER_KEY_V${keyVersion}`;
+  const encoded =
+    process.env[versionedEnvName]?.trim() ||
+    (keyVersion === 1 || keyVersion === getActiveMasterKeyVersion()
+      ? process.env.ROOM_CREDENTIALS_MASTER_KEY?.trim()
+      : undefined);
+
   if (!encoded) {
-    throw new Error("Missing required server environment variable: ROOM_CREDENTIALS_MASTER_KEY");
+    throw new Error(
+      `Missing required server environment variable: ${keyVersion === 1 ? "ROOM_CREDENTIALS_MASTER_KEY" : versionedEnvName}`,
+    );
   }
 
   const raw = decodeBase64(encoded);
   if (raw.byteLength !== 32) {
-    throw new Error("ROOM_CREDENTIALS_MASTER_KEY must be a base64-encoded 32-byte key.");
+    throw new Error(
+      `${versionedEnvName} / ROOM_CREDENTIALS_MASTER_KEY must be a base64-encoded 32-byte key.`,
+    );
   }
 
   return crypto.subtle.importKey("raw", toArrayBuffer(raw), "AES-GCM", false, [
@@ -67,27 +89,30 @@ async function getEncryptionKey(): Promise<CryptoKey> {
 
 export async function encryptRoomIntegration(
   config: RoomIntegrationConfig,
+  keyVersion = getActiveMasterKeyVersion(),
 ): Promise<EncryptedConfig> {
   const nonce = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv: toArrayBuffer(nonce) },
-    await getEncryptionKey(),
+    await getEncryptionKey(keyVersion),
     toArrayBuffer(encoder.encode(JSON.stringify(config))),
   );
 
   return {
     ciphertext: encodeBase64(new Uint8Array(ciphertext)),
     nonce: encodeBase64(nonce),
+    keyVersion,
   };
 }
 
 export async function decryptRoomIntegration(
   ciphertext: string,
   nonce: string,
+  keyVersion = 1,
 ): Promise<RoomIntegrationConfig> {
   const plaintext = await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: toArrayBuffer(decodeBase64(nonce)) },
-    await getEncryptionKey(),
+    await getEncryptionKey(keyVersion),
     toArrayBuffer(decodeBase64(ciphertext)),
   );
 
@@ -116,13 +141,13 @@ export async function getRoomIntegration(roomId: string): Promise<RoomIntegratio
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await asRoomPlatformClient(supabaseAdmin)
     .from("room_integrations")
-    .select("config_ciphertext, config_nonce")
+    .select("config_ciphertext, config_nonce, key_version")
     .eq("room_id", roomId)
     .maybeSingle();
 
   if (error) throw new Error(`Could not load room integration: ${error.message}`);
   const config = data
-    ? await decryptRoomIntegration(data.config_ciphertext, data.config_nonce)
+    ? await decryptRoomIntegration(data.config_ciphertext, data.config_nonce, data.key_version ?? 1)
     : null;
   integrationCache.set(roomId, { config, expiresAt: Date.now() + CACHE_TTL_MS });
   return config;

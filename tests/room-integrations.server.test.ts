@@ -3,14 +3,25 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   decryptRoomIntegration,
   encryptRoomIntegration,
+  getActiveMasterKeyVersion,
   PRIMARY_ROOM_SLUG,
   type RoomIntegrationConfig,
 } from "@/lib/room-integrations.server";
 
 const originalMasterKey = process.env.ROOM_CREDENTIALS_MASTER_KEY;
+const originalKeyV1 = process.env.ROOM_CREDENTIALS_MASTER_KEY_V1;
+const originalKeyV2 = process.env.ROOM_CREDENTIALS_MASTER_KEY_V2;
+const originalActiveVer = process.env.ROOM_CREDENTIALS_ACTIVE_KEY_VERSION;
 
 afterEach(() => {
-  process.env.ROOM_CREDENTIALS_MASTER_KEY = originalMasterKey;
+  if (originalMasterKey === undefined) delete process.env.ROOM_CREDENTIALS_MASTER_KEY;
+  else process.env.ROOM_CREDENTIALS_MASTER_KEY = originalMasterKey;
+  if (originalKeyV1 === undefined) delete process.env.ROOM_CREDENTIALS_MASTER_KEY_V1;
+  else process.env.ROOM_CREDENTIALS_MASTER_KEY_V1 = originalKeyV1;
+  if (originalKeyV2 === undefined) delete process.env.ROOM_CREDENTIALS_MASTER_KEY_V2;
+  else process.env.ROOM_CREDENTIALS_MASTER_KEY_V2 = originalKeyV2;
+  if (originalActiveVer === undefined) delete process.env.ROOM_CREDENTIALS_ACTIVE_KEY_VERSION;
+  else process.env.ROOM_CREDENTIALS_ACTIVE_KEY_VERSION = originalActiveVer;
 });
 
 describe("Room integration vault (AES-GCM)", () => {
@@ -60,5 +71,30 @@ describe("Room integration vault (AES-GCM)", () => {
         supabase: { url: "https://a.co", publishableKey: "k", serviceRoleKey: "s" },
       }),
     ).rejects.toThrow("32-byte key");
+  });
+
+  it("supports versioned master-key rotation (v1 -> v2)", async () => {
+    const keyV1 = crypto.randomBytes(32).toString("base64");
+    const keyV2 = crypto.randomBytes(32).toString("base64");
+    process.env.ROOM_CREDENTIALS_MASTER_KEY_V1 = keyV1;
+    process.env.ROOM_CREDENTIALS_MASTER_KEY_V2 = keyV2;
+    process.env.ROOM_CREDENTIALS_ACTIVE_KEY_VERSION = "1";
+
+    const config: RoomIntegrationConfig = {
+      supabase: { url: "https://v1.supabase.co", publishableKey: "p1", serviceRoleKey: "s1" },
+    };
+    const encV1 = await encryptRoomIntegration(config);
+    expect(encV1.keyVersion).toBe(1);
+
+    // Rotate active version to v2 while keeping v1 available for decryption
+    process.env.ROOM_CREDENTIALS_ACTIVE_KEY_VERSION = "2";
+    expect(getActiveMasterKeyVersion()).toBe(2);
+
+    const decryptedOld = await decryptRoomIntegration(encV1.ciphertext, encV1.nonce, 1);
+    expect(decryptedOld).toEqual(config);
+
+    const encV2 = await encryptRoomIntegration(decryptedOld);
+    expect(encV2.keyVersion).toBe(2);
+    expect(await decryptRoomIntegration(encV2.ciphertext, encV2.nonce, 2)).toEqual(config);
   });
 });

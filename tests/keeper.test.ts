@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  getClientIpFromRequest,
   getKeeperIpRateLimitKey,
   getKeeperVisitorRateLimitKey,
   isKeeperVisitorId,
@@ -47,5 +48,24 @@ describe("The Keeper public companion safeguards", () => {
 
     expect(await getKeeperIpRateLimitKey("")).toBeNull();
     expect(await getKeeperIpRateLimitKey(null)).toBeNull();
+  });
+
+  it("extracts client IP across Cloudflare, x-real-ip, and x-forwarded-for headers", () => {
+    const cfReq = new Request("https://example.com", {
+      headers: { "cf-connecting-ip": "198.51.100.1", "x-forwarded-for": "203.0.113.9" },
+    });
+    expect(getClientIpFromRequest(cfReq)).toBe("198.51.100.1");
+
+    const realIpReq = new Request("https://example.com", {
+      headers: { "x-real-ip": "198.51.100.2" },
+    });
+    expect(getClientIpFromRequest(realIpReq)).toBe("198.51.100.2");
+
+    const fwdReq = new Request("https://example.com", {
+      headers: { "x-forwarded-for": "203.0.113.10, 10.0.0.1" },
+    });
+    expect(getClientIpFromRequest(fwdReq)).toBe("203.0.113.10");
+
+    expect(getClientIpFromRequest(new Request("https://example.com"))).toBeNull();
   });
 });
