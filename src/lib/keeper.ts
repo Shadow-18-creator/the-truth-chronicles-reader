@@ -18,9 +18,7 @@ export function getKeeperVisitorRateLimitKey(
   networkKey: string | null,
 ): string {
   if (!networkKey) return "keeper_unidentified";
-  return isKeeperVisitorId(visitorId)
-    ? `keeper_visitor_${visitorId.toLowerCase()}`
-    : networkKey;
+  return isKeeperVisitorId(visitorId) ? `keeper_visitor_${visitorId.toLowerCase()}` : networkKey;
 }
 
 export async function getKeeperIpRateLimitKey(ipAddress: string | null): Promise<string | null> {

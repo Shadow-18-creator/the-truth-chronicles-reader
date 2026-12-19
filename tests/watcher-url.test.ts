@@ -37,7 +37,9 @@ describe("Watcher public URL import boundary", () => {
 
     const privateRedirectFetcher = vi
       .fn<(input: URL, init: RequestInit) => Promise<Response>>()
-      .mockResolvedValue(new Response(null, { status: 302, headers: { location: "http://127.0.0.1/secret" } }));
+      .mockResolvedValue(
+        new Response(null, { status: 302, headers: { location: "http://127.0.0.1/secret" } }),
+      );
     await expect(fetchPublicPage("https://example.com/", privateRedirectFetcher)).rejects.toThrow(
       "Only public HTTP(S) URLs can be imported",
     );

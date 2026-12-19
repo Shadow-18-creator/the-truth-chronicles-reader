@@ -1,0 +1,15 @@
+{
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Truth Chronicles",
+        "supportEmail": "sharmadevansh0606@gmail.com",
+        "authorizedRedirectUris": [
+          "https://truth-chronicles-reader.firebaseapp.com/__/auth/handler",
+          "http://localhost:3000"
+        ]
+      }
+    }
+  }
+}

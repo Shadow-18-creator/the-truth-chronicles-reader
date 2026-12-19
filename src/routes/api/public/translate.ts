@@ -55,8 +55,7 @@ export const Route = createFileRoute("/api/public/translate")({
             .object({ chapterId: z.string().uuid(), languageCode: z.string().min(1).max(12) })
             .strict()
             .safeParse(rawBody);
-          if (!parsedBody.success)
-            return jsonError("Chapter and language are required.", 400);
+          if (!parsedBody.success) return jsonError("Chapter and language are required.", 400);
           const body = parsedBody.data;
           if (!languageCodes.has(body.languageCode))
             return jsonError("That language is not supported.", 400);
@@ -129,7 +128,10 @@ export const Route = createFileRoute("/api/public/translate")({
 
           const authHeader = request.headers.get("authorization");
           if (!authHeader?.startsWith("Bearer "))
-            return jsonError("Sign in to create a new translation. Saved translations remain public.", 401);
+            return jsonError(
+              "Sign in to create a new translation. Saved translations remain public.",
+              401,
+            );
           const token = authHeader.slice("Bearer ".length).trim();
           if (!token) return jsonError("Sign in to create a new translation.", 401);
           const authClient = createClient<Database>(supabaseUrl, publishableKey, {
@@ -153,7 +155,10 @@ export const Route = createFileRoute("/api/public/translate")({
           }
           const writeAction = getTranslationWriteAction(existingTranslation?.reviewed ?? null);
           if (writeAction === "preserve_reviewed")
-            return jsonError("This author-reviewed translation is protected from automatic replacement.", 409);
+            return jsonError(
+              "This author-reviewed translation is protected from automatic replacement.",
+              409,
+            );
 
           const networkHash = await hashNetworkIdentity(request.headers.get("cf-connecting-ip"));
           const networkRate = await checkRateLimit(

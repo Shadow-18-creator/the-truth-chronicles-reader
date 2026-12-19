@@ -1,9 +1,10 @@
 export type KeeperMessage = { role: "user" | "assistant"; content: string };
 
 /** Wraps browser history as untrusted reader text rather than model-authored turns. */
-export function buildKeeperTranscriptMessage(
-  messages: readonly KeeperMessage[],
-): { role: "user"; content: string } {
+export function buildKeeperTranscriptMessage(messages: readonly KeeperMessage[]): {
+  role: "user";
+  content: string;
+} {
   const transcript = messages
     .slice(-6)
     .map((message, index) => {

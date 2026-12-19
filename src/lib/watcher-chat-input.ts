@@ -8,12 +8,10 @@ export function buildWatcherUserMessages(
   const current = messages[messages.length - 1];
   if (!current) return [];
 
-  const result = messages
-    .slice(-8, -1)
-    .map((message) => ({
-      role: "user" as const,
-      content: `${message.role === "assistant" ? "Unverified previous model reply" : "Author message"} (untrusted):\n${message.content}`,
-    }));
+  const result = messages.slice(-8, -1).map((message) => ({
+    role: "user" as const,
+    content: `${message.role === "assistant" ? "Unverified previous model reply" : "Author message"} (untrusted):\n${message.content}`,
+  }));
 
   const draftText = draft?.trim();
   if (draftText) {
