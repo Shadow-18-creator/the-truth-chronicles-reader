@@ -129,6 +129,7 @@ See [`.env.example`](./.env.example) for the full template. Never commit `.env` 
 | `ROOM_CREDENTIALS_ACTIVE_KEY_VERSION` | Server-only | Active key version integer (`1`, `2`, ...) for Vault rotation    |
 | `ROOM_CREDENTIALS_MASTER_KEY_V*`      | Server-only | Versioned AES-GCM keys (`_V2`, `_V3`, ...) for seamless rotation |
 | `LOVABLE_API_KEY`                     | Server-only | AI Gateway key for Watcher embeddings, chat, and translations    |
+| `GEMINI_API_KEY`                      | Server-only | Optional direct Gemini fallback for character personas and chat  |
 | `ELEVENLABS_API_KEY`                  | Server-only | Optional ElevenLabs key for Watcher voice synthesis (TTS)        |
 | `TINYFISH_API_KEY`                    | Server-only | Optional API key for TinyFish public-web research                |
 | `VITE_FIREBASE_API_KEY`               | Client      | Firebase Web API key for Firebase Authentication                 |
@@ -192,23 +193,28 @@ npm test && npx tsc --noEmit && npm run lint && npm run build
 7. **Watcher Lore Grounding & Speed**:
    - `/api/watcher/chat` runs `watcher_config` lookup, draft-aware vector + keyword lore retrieval (`buildWatcherRetrievalQuery` + `searchWatcherLoreFallback`), chapter summary loading, and optional TinyFish web research in parallel.
    - `consistency` and `polish` modes skip web research for faster author feedback and enforce structured continuity checks against canon lore.
-8. **Per-Reader Time-Gated Keeper Memory**:
-   - `useReadingProgress` tracks active reading duration (`>= 30s`), time-spaced scroll intervals (`>= 3` checkpoints spaced `>= 8s` apart), and scroll depth (`>= 85%`) via `/api/keeper/progress` into `keeper_reader_progress`.
-   - `/api/keeper/chat` filters published chapter summaries to only the chapters that specific reader (`user:<id>` or `visitor:<uuid>`) has finished reading, preventing spoilers and personalizing Keeper answers per reader.
+8. **Per-Reader Server-Anchored Keeper Memory**:
+   - `useReadingProgress` sends periodic checkpoints to `/api/keeper/progress`, persisted strictly in Supabase `keeper_reader_progress` (no module-level `Map` in production; tests inject an explicit adapter via `setKeeperProgressStoreForTests`).
+   - Elapsed duration is anchored strictly to server wall-clock timestamps (`MAX_HEARTBEAT_DELTA_SECONDS = 60s` per heartbeat, starting at `0s` on the first checkpoint); client-reported `elapsedDeltaSeconds`, `scrollIntervals`, and `scrollPercent` are advisory only.
+   - Requires `>= 30s` active reading duration, `>= 3` checkpoints spaced `>= 8s` apart, and `>= 85%` scroll depth before unlocking a chapter summary. Stale incomplete rows are purged via `public.cleanup_stale_keeper_reader_progress(90)` (service-role only).
+   - `/api/keeper/chat` filters published chapter summaries to only the chapters that specific reader (`user:<id>` or `visitor:<uuid>`) has completed, preventing spoilers and personalizing Keeper answers per reader.
 9. **MCP Server for External AI Clients (`/mcp`)**:
    - Exposes `list_chapters`, `get_chapter`, `list_my_bookmarks`, `bookmark_chapter`, `post_comment`, and `whoami` over Streamable HTTP (`/mcp`), REST companion routes (`/.mcp/list-tools`, `/.mcp/invoke-tool/$tool`), and RFC 9728 OAuth metadata (`/.well-known/oauth-protected-resource`).
-10. **Character Persona Persistence**:
+10. **Character Persona Persistence & Server-Only AI Resolution**:
     - `saveCompiledCharacterAsync` persists trained personas directly to `character_personas` in Main Supabase (and Author DBs when configured), merges by `updated_at`, and raises explicit errors if persistence fails.
+    - Client-supplied `gemini_api_key` overrides have been removed. `generateCharacterAI` resolves credentials strictly server-side: per-sanctuary Vault AI key → `GEMINI_API_KEY` env fallback → `LOVABLE_API_KEY` AI Gateway.
+11. **Typed Server-Function UI Boundary**:
+    - `ChatRoomView.tsx` and `SiteHeader.tsx` route all data queries and mutations through typed server functions (`src/lib/chat.functions.ts`, `src/lib/profile.functions.ts`) with no direct Supabase client imports. Live chat Realtime updates remain active via `src/hooks/use-chat-realtime.ts`.
 
 ## Test Suite & Security Coverage
 
-The project includes **21 Vitest test files (105 passing tests)** verifying core functionality, API constraints, and security boundaries:
+The project includes **25 Vitest test files (131 passing tests)** verifying core functionality, API constraints, and security boundaries. See the full audit at [`docs/FEATURE-VERIFICATION-REPORT.md`](./docs/FEATURE-VERIFICATION-REPORT.md).
 
-- **API Auth & Input Constraints** (`tests/api-auth-constraints.test.ts`): Enforces 401 on unauthenticated `/api/watcher/chat`, `/api/watcher/tts`, and `/api/profile/avatar` requests; validates 400 rejections on malformed `/api/keeper/chat`, `/api/keeper/progress`, `/api/sanctuary/sync`, and `/api/auth/firebase-exchange` payloads.
-- **Vault Crypto & Master-Key Rotation** (`tests/vault-crypto.test.ts`, `tests/room-integrations.server.test.ts`): Verifies AES-256-GCM encryption/decryption, multi-version key rotation (`V1` -> `V2`), and tampered-ciphertext rejection.
-- **Access Control & Multi-Provider AI** (`tests/room-access.test.ts`, `tests/room-ai.server.test.ts`): Verifies `admin`, `super_admin`, and sanctuary owner authorization plus Lovable, OpenAI, and Gemini provider routing and error handling.
-- **Rate Limiting & External Research** (`tests/rate-limit.test.ts`, `tests/tinyfish.server.test.ts`, `tests/watcher-url.test.ts`): Verifies atomic `increment_rate_limit` fail-closed behavior, TinyFish secret redaction, and SSRF/URL validation.
-- **Watcher, Keeper, Personas & MCP** (`tests/watcher-lore.test.ts`, `tests/watcher.test.ts`, `tests/keeper-progress.test.ts`, `tests/keeper.test.ts`, `tests/keeper-chat.test.ts`, `tests/character-personas.test.ts`, `tests/mcp-server.test.ts`, `tests/room-sync.test.ts`, `tests/room-memory-cache.test.ts`, `tests/firebase-auth.test.ts`, `tests/translation-catalog.test.ts`, `tests/translation-security.test.ts`, `tests/utils.test.ts`).
+- **API Auth & Input Constraints** (`tests/api-auth-constraints.test.ts`, `tests/translate-api.test.ts`): Enforces 401 on unauthenticated `/api/watcher/chat`, `/api/watcher/tts`, and `/api/profile/avatar` requests; validates 400 rejections on malformed `/api/keeper/chat`, `/api/keeper/progress`, `/api/sanctuary/sync`, `/api/auth/firebase-exchange`, and `/api/public/translate` payloads.
+- **Vault Crypto & Master-Key Rotation** (`tests/vault-crypto.test.ts`, `tests/room-integrations.server.test.ts`): Verifies AES-256-GCM encryption/decryption, unique random nonces, multi-version key rotation (`V1` → `V2`), invalid/missing key rejection, and tampered-ciphertext rejection.
+- **Access Control, Isolation & Migration** (`tests/room-access.test.ts`, `tests/sanctuary-isolation.test.ts`, `tests/room-migration.test.ts`, `tests/room-memory-cache.test.ts`): Verifies `admin`, `super_admin`, and sanctuary owner authorization, static RLS migration checks across sensitive tables, idempotent BYOK migration with cleanup-after-verify safety, and ephemeral cache TTL/eviction/concurrency deduplication.
+- **Multi-Provider AI, Rate Limiting & SSRF** (`tests/room-ai.server.test.ts`, `tests/rate-limit.test.ts`, `tests/tinyfish.server.test.ts`, `tests/watcher-url.test.ts`): Verifies Lovable/OpenAI/Gemini routing, atomic `increment_rate_limit` fail-closed behavior, TinyFish secret redaction, and SSRF/URL validation (including cloud metadata, IPv4-mapped IPv6, credentials, and redirects).
+- **Watcher, Keeper, Personas, MCP & Journeys** (`tests/watcher-lore.test.ts`, `tests/watcher.test.ts`, `tests/keeper-progress.test.ts`, `tests/keeper.test.ts`, `tests/keeper-chat.test.ts`, `tests/character-personas.test.ts`, `tests/mcp-server.test.ts`, `tests/room-sync.test.ts`, `tests/firebase-auth.test.ts`, `tests/translation-catalog.test.ts`, `tests/translation-security.test.ts`, `tests/security-journeys.test.ts`, `tests/utils.test.ts`).
 
 ## Architecture Diagram
 
