@@ -12,6 +12,7 @@ import {
 import { researchPublicWeb, TinyFishError } from "@/lib/tinyfish.server";
 import { getRoomDatabase, PRIMARY_ROOM_SLUG } from "@/lib/room-integrations.server";
 import { generateRoomReply } from "@/lib/room-ai.server";
+import { asRoomPlatformClient } from "@/lib/room-database.types";
 
 // The Keeper: the public, lighter companion. It only knows published chapter summaries,
 // never the author's private notebook, lore or training images.
@@ -118,7 +119,7 @@ export const Route = createFileRoute("/api/keeper/chat")({
           }
 
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { data: room, error: roomError } = await supabaseAdmin
+          const { data: room, error: roomError } = await asRoomPlatformClient(supabaseAdmin)
             .from("rooms")
             .select("id, title, status")
             .eq("slug", roomSlug)

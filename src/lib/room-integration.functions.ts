@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { RoomIntegrationConfig } from "@/lib/room-integrations.server";
 import { canManageSanctuary } from "@/lib/room-access.server";
+import { asRoomPlatformClient } from "@/lib/room-database.types";
 
 const roomSlugSchema = z
   .string()
@@ -30,7 +31,7 @@ export const getRoomIntegrationStatus = createServerFn({ method: "GET" })
     roomSlug: roomSlugSchema.parse(input.roomSlug),
   }))
   .handler(async ({ data, context }) => {
-    const { data: room, error: roomError } = await context.supabase
+    const { data: room, error: roomError } = await asRoomPlatformClient(context.supabase)
       .from("rooms")
       .select("id, slug, author_id")
       .eq("slug", data.roomSlug)
@@ -40,7 +41,8 @@ export const getRoomIntegrationStatus = createServerFn({ method: "GET" })
       throw new Error("Only this room's author can manage integrations.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: record, error } = await supabaseAdmin
+    const roomAdmin = asRoomPlatformClient(supabaseAdmin);
+    const { data: record, error } = await roomAdmin
       .from("room_integrations")
       .select("config_ciphertext, config_nonce")
       .eq("room_id", room.id)
@@ -69,7 +71,7 @@ export const saveRoomIntegration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => saveIntegrationSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { data: room, error: roomError } = await context.supabase
+    const { data: room, error: roomError } = await asRoomPlatformClient(context.supabase)
       .from("rooms")
       .select("id, slug, author_id")
       .eq("slug", data.roomSlug)
@@ -79,7 +81,8 @@ export const saveRoomIntegration = createServerFn({ method: "POST" })
       throw new Error("Only this room's author can manage integrations.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: existingRecord, error: existingError } = await supabaseAdmin
+    const roomAdmin = asRoomPlatformClient(supabaseAdmin);
+    const { data: existingRecord, error: existingError } = await roomAdmin
       .from("room_integrations")
       .select("config_ciphertext, config_nonce")
       .eq("room_id", room.id)
@@ -167,7 +170,7 @@ export const saveRoomIntegration = createServerFn({ method: "POST" })
     }
 
     const encrypted = await encryptRoomIntegration(config);
-    const { error } = await supabaseAdmin.from("room_integrations").upsert({
+    const { error } = await roomAdmin.from("room_integrations").upsert({
       room_id: room.id,
       config_ciphertext: encrypted.ciphertext,
       config_nonce: encrypted.nonce,
@@ -175,7 +178,7 @@ export const saveRoomIntegration = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(`Could not save room integrations: ${error.message}`);
 
-    const { error: publishError } = await supabaseAdmin
+    const { error: publishError } = await roomAdmin
       .from("rooms")
       .update({ status: "published" })
       .eq("id", room.id)
@@ -194,7 +197,7 @@ export const clearRoomIntegration = createServerFn({ method: "POST" })
     roomSlug: roomSlugSchema.parse(input.roomSlug),
   }))
   .handler(async ({ data, context }) => {
-    const { data: room, error: roomError } = await context.supabase
+    const { data: room, error: roomError } = await asRoomPlatformClient(context.supabase)
       .from("rooms")
       .select("id, slug, author_id")
       .eq("slug", data.roomSlug)
@@ -204,14 +207,15 @@ export const clearRoomIntegration = createServerFn({ method: "POST" })
       throw new Error("Only this room's author can manage integrations.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error: unpublishError } = await supabaseAdmin
+    const roomAdmin = asRoomPlatformClient(supabaseAdmin);
+    const { error: unpublishError } = await roomAdmin
       .from("rooms")
       .update({ status: "draft" })
       .eq("id", room.id)
       .eq("author_id", context.userId);
     if (unpublishError)
       throw new Error(`The room could not be unpublished: ${unpublishError.message}`);
-    const { error } = await supabaseAdmin.from("room_integrations").delete().eq("room_id", room.id);
+    const { error } = await roomAdmin.from("room_integrations").delete().eq("room_id", room.id);
     if (error)
       throw new Error(`Room unpublished, but integrations could not be cleared: ${error.message}`);
     return { connected: false };

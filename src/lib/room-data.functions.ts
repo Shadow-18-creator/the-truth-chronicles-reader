@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { canManageSanctuary } from "@/lib/room-access.server";
+import { asRoomPlatformClient } from "@/lib/room-database.types";
 import { getRoomDatabase, PRIMARY_ROOM_SLUG } from "@/lib/room-integrations.server";
 
 const roomSlugSchema = z
@@ -24,7 +25,7 @@ function getPublicFallbackClient() {
 
 async function getPublishedRoom(slug: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: room, error } = await supabaseAdmin
+  const { data: room, error } = await asRoomPlatformClient(supabaseAdmin)
     .from("rooms")
     .select("id, slug, title, author_name")
     .eq("slug", slug)
@@ -41,7 +42,7 @@ async function assertRoomManager(
   userId: string,
   forbiddenMessage: string,
 ) {
-  const { data: room, error } = await supabase
+  const { data: room, error } = await asRoomPlatformClient(supabase)
     .from("rooms")
     .select("id, slug, author_id")
     .eq("slug", slug)

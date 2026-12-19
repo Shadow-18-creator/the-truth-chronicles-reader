@@ -10,6 +10,7 @@ import {
 } from "@/lib/keeper";
 import { VOICES } from "@/lib/watcher-voices";
 import { getRoomDatabase, PRIMARY_ROOM_SLUG } from "@/lib/room-integrations.server";
+import { asRoomPlatformClient } from "@/lib/room-database.types";
 
 const keeperVoiceIds = new Set(VOICES.map((voice) => voice.id));
 const voiceRequestSchema = z
@@ -93,7 +94,7 @@ export const Route = createFileRoute("/api/keeper/tts")({
             });
 
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { data: room, error: roomError } = await supabaseAdmin
+          const { data: room, error: roomError } = await asRoomPlatformClient(supabaseAdmin)
             .from("rooms")
             .select("id, status")
             .eq("slug", roomSlug)

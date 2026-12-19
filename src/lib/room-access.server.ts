@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { asRoomPlatformClient, type RoomPlatformDatabase } from "@/lib/room-database.types";
 import { PRIMARY_ROOM_SLUG } from "@/lib/rooms";
 
 /** Returns true if `userId` holds the `admin` or `super_admin` role. */
@@ -51,10 +52,10 @@ export async function canManageSanctuary(
  */
 export async function getAdminOrUserClient(
   fallbackClient: SupabaseClient<Database>,
-): Promise<SupabaseClient<Database>> {
+): Promise<SupabaseClient<RoomPlatformDatabase>> {
   if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    return supabaseAdmin;
+    return asRoomPlatformClient(supabaseAdmin);
   }
-  return fallbackClient;
+  return asRoomPlatformClient(fallbackClient);
 }

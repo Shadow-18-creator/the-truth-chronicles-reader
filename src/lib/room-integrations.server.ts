@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { asRoomPlatformClient } from "@/lib/room-database.types";
 
 export const PRIMARY_ROOM_SLUG = "the-boy-who-saw-the-truth";
 
@@ -93,7 +94,7 @@ export async function decryptRoomIntegration(
 
 export async function getRoomIntegration(roomId: string): Promise<RoomIntegrationConfig | null> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin
+  const { data, error } = await asRoomPlatformClient(supabaseAdmin)
     .from("room_integrations")
     .select("config_ciphertext, config_nonce")
     .eq("room_id", roomId)
@@ -107,13 +108,17 @@ export async function getRoomIntegration(roomId: string): Promise<RoomIntegratio
 export async function getRoomDatabase(roomId: string, roomSlug: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   if (roomSlug === PRIMARY_ROOM_SLUG) {
-    return { client: supabaseAdmin, integration: null, usesPlatformDatabase: true };
+    return {
+      client: asRoomPlatformClient(supabaseAdmin),
+      integration: null,
+      usesPlatformDatabase: true,
+    };
   }
 
   const integration = await getRoomIntegration(roomId);
   if (!integration) throw new Error("This sanctuary has not connected its database yet.");
   return {
-    client: await createRoomSupabaseClient(integration.supabase),
+    client: asRoomPlatformClient(await createRoomSupabaseClient(integration.supabase)),
     integration,
     usesPlatformDatabase: false,
   };

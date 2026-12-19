@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { asRoomPlatformClient } from "@/lib/room-database.types";
 
 export type Room = {
   id: string;
@@ -11,9 +12,9 @@ export type Room = {
   tags: string[] | null;
   cover_url: string | null;
   banner_url: string | null;
-  is_featured: boolean;
-  status: "published" | "draft" | "archived";
-  created_at: string;
+  is_featured: boolean | null;
+  status: string | null;
+  created_at: string | null;
 };
 
 export const PRIMARY_ROOM_SLUG = "the-boy-who-saw-the-truth";
@@ -48,7 +49,7 @@ const ROOM_COLUMNS =
   "id, slug, title, author_name, author_id, description, genre, tags, cover_url, banner_url, is_featured, status, created_at";
 
 export async function fetchRooms(searchQuery?: string): Promise<Room[]> {
-  let query = supabase
+  let query = asRoomPlatformClient(supabase)
     .from("rooms")
     .select(ROOM_COLUMNS)
     .eq("status", "published")
@@ -75,7 +76,7 @@ export async function fetchRooms(searchQuery?: string): Promise<Room[]> {
 }
 
 export async function fetchRoomBySlug(slug: string): Promise<Room | null> {
-  const { data, error } = await supabase
+  const { data, error } = await asRoomPlatformClient(supabase)
     .from("rooms")
     .select(ROOM_COLUMNS)
     .eq("slug", slug)

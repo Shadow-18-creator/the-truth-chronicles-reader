@@ -78,9 +78,17 @@ type RoomIntegrationTable = {
   Relationships: [];
 };
 
+type ChapterTable = PublicSchema["Tables"]["chapters"];
+type RoomChapterTable = Omit<ChapterTable, "Row" | "Insert" | "Update"> & {
+  Row: ChapterTable["Row"] & { room_id: string | null };
+  Insert: ChapterTable["Insert"] & { room_id?: string | null };
+  Update: ChapterTable["Update"] & { room_id?: string | null };
+};
+
 type PublicSchema = Database["public"];
 type RoomPlatformSchema = Omit<PublicSchema, "Tables"> & {
-  Tables: PublicSchema["Tables"] & {
+  Tables: Omit<PublicSchema["Tables"], "chapters"> & {
+    chapters: RoomChapterTable;
     rooms: RoomTable;
     room_integrations: RoomIntegrationTable;
   };

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireCharacterAdministrator } from "@/lib/character-authorization";
 import type { CompiledCharacter } from "@/lib/character-store.server";
+import { asRoomPlatformClient } from "@/lib/room-database.types";
 
 export type { CompiledCharacter } from "@/lib/character-store.server";
 
@@ -226,7 +227,7 @@ async function generateCharacterAI(
       const { getRoomDatabase } = await import("@/lib/room-integrations.server");
       const { generateRoomReply } = await import("@/lib/room-ai.server");
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: room } = await supabaseAdmin
+      const { data: room } = await asRoomPlatformClient(supabaseAdmin)
         .from("rooms")
         .select("id")
         .eq("slug", roomSlug)

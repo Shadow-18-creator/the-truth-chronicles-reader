@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAdminOrSuperAdmin, getAdminOrUserClient } from "@/lib/room-access.server";
+import { asRoomPlatformClient } from "@/lib/room-database.types";
 
 const createRoomSchema = z
   .object({
@@ -36,7 +37,7 @@ export const createRoomForAuthor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => createRoomSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { data: room, error } = await context.supabase
+    const { data: room, error } = await asRoomPlatformClient(context.supabase)
       .from("rooms")
       .insert({
         title: data.title,
