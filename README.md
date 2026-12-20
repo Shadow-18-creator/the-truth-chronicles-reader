@@ -198,17 +198,28 @@ npm test && npx tsc --noEmit && npm run lint && npm run build
    - Elapsed duration is anchored strictly to server wall-clock timestamps (`MAX_HEARTBEAT_DELTA_SECONDS = 60s` per heartbeat, starting at `0s` on the first checkpoint); client-reported `elapsedDeltaSeconds`, `scrollIntervals`, and `scrollPercent` are advisory only.
    - Requires `>= 30s` active reading duration, `>= 3` checkpoints spaced `>= 8s` apart, and `>= 85%` scroll depth before unlocking a chapter summary. Stale incomplete rows are purged via `public.cleanup_stale_keeper_reader_progress(90)` (service-role only).
    - `/api/keeper/chat` filters published chapter summaries to only the chapters that specific reader (`user:<id>` or `visitor:<uuid>`) has completed, preventing spoilers and personalizing Keeper answers per reader.
+   - Client-side live tracking (`useReadingProgress`) records active reading time and scroll-interval checkpoints (`localStorage` snapshot + `pagehide` keepalive flush), reconciled with server-authoritative totals returned by `GET /api/keeper/progress` and displayed on chapter readers and The Keeper page.
 9. **MCP Server for External AI Clients (`/mcp`)**:
    - Exposes `list_chapters`, `get_chapter`, `list_my_bookmarks`, `bookmark_chapter`, `post_comment`, and `whoami` over Streamable HTTP (`/mcp`), REST companion routes (`/.mcp/list-tools`, `/.mcp/invoke-tool/$tool`), and RFC 9728 OAuth metadata (`/.well-known/oauth-protected-resource`).
+   - Fails fast at startup if `SUPABASE_PROJECT_ID` is unset via consolidated env helpers (`getMcpProjectRef`, `getMcpSupabaseEnv`).
 10. **Character Persona Persistence & Server-Only AI Resolution**:
     - `saveCompiledCharacterAsync` persists trained personas directly to `character_personas` in Main Supabase (and Author DBs when configured), merges by `updated_at`, and raises explicit errors if persistence fails.
+    - Public reads (`getAvailableCharacters` → `listPublicCharactersAsync`) return only `deployment_status === "deployed"` personas stripped of `raw_personality` and `compiled_system_prompt`; full records are restricted to authenticated admins/sanctuary owners via `getManageableCharacters`.
     - Client-supplied `gemini_api_key` overrides have been removed. `generateCharacterAI` resolves credentials strictly server-side: per-sanctuary Vault AI key → `GEMINI_API_KEY` env fallback → `LOVABLE_API_KEY` AI Gateway.
-11. **Typed Server-Function UI Boundary**:
+11. **Typed Server-Function UI Boundary & Isolated Halls**:
     - `ChatRoomView.tsx` and `SiteHeader.tsx` route all data queries and mutations through typed server functions (`src/lib/chat.functions.ts`, `src/lib/profile.functions.ts`) with no direct Supabase client imports. Live chat Realtime updates remain active via `src/hooks/use-chat-realtime.ts`.
+    - `getChatMessages` and `getMessageLikes` enforce `requireSupabaseAuth` so chat reads execute under the caller's JWT and RLS policies.
+    - Global Halls (`kind = 'global'`, `sanctuary_id IS NULL`) and per-sanctuary Author Rooms (`kind = 'author'`, unique `sanctuary_id` per sanctuary) are strictly partitioned on the Super Admin Supabase connection (`20261220000000_isolate_global_and_author_halls.sql`), with race-safe room provisioning (`upsert`) and explicit loading/error states.
+12. **Public Profile Pictures & Header Sync**:
+    - The `avatars` storage bucket is configured as publicly readable by URL (`20261219180000_harden_avatar_and_rpc_security.sql`), `SeekerAvatar.tsx` falls back gracefully on image load errors, and uploading/generating a portrait immediately invalidates `["header-profile", user.id]` so the top-right header avatar updates right away.
+13. **Security Hardening & Provider-Agnostic AI Adapter**:
+    - `/api/auth/firebase-exchange` enforces `emailVerified === true` and `firebase_uid` matching before minting a Supabase session.
+    - `has_role` and `user_chapters_rated_count` RPCs are scoped so non-admins can only inspect their own user ID.
+    - `src/lib/ai-adapter.server.ts` provides a provider-agnostic `AiChatProviderAdapter` interface (`createOpenAiCompatibleAdapter`) to avoid single-vendor lock-in.
 
 ## Test Suite & Security Coverage
 
-The project includes **25 Vitest test files (131 passing tests)** verifying core functionality, API constraints, and security boundaries. See the full audit at [`docs/FEATURE-VERIFICATION-REPORT.md`](./docs/FEATURE-VERIFICATION-REPORT.md).
+The project includes **25 Vitest test files (134 passing tests)** verifying core functionality, API constraints, and security boundaries. See the full audit at [`docs/FEATURE-VERIFICATION-REPORT.md`](./docs/FEATURE-VERIFICATION-REPORT.md).
 
 - **API Auth & Input Constraints** (`tests/api-auth-constraints.test.ts`, `tests/translate-api.test.ts`): Enforces 401 on unauthenticated `/api/watcher/chat`, `/api/watcher/tts`, and `/api/profile/avatar` requests; validates 400 rejections on malformed `/api/keeper/chat`, `/api/keeper/progress`, `/api/sanctuary/sync`, `/api/auth/firebase-exchange`, and `/api/public/translate` payloads.
 - **Vault Crypto & Master-Key Rotation** (`tests/vault-crypto.test.ts`, `tests/room-integrations.server.test.ts`): Verifies AES-256-GCM encryption/decryption, unique random nonces, multi-version key rotation (`V1` → `V2`), invalid/missing key rejection, and tampered-ciphertext rejection.
