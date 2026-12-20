@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { getClientIpFromRequest, getKeeperIpRateLimitKey } from "@/lib/keeper";
 import {
-  getCompletedChapterNumbersForReader,
+  getReaderActivitySummary,
   recordReaderProgressHeartbeat,
   resolveKeeperReaderKey,
 } from "@/lib/keeper-progress.server";
@@ -35,7 +35,12 @@ export const Route = createFileRoute("/api/keeper/progress")({
           const ipKey = await getKeeperIpRateLimitKey(getClientIpFromRequest(request));
           const readerKey = await resolveKeeperReaderKey(request, ipKey);
           if (!readerKey) {
-            return Response.json({ completedChapters: [] });
+            return Response.json({
+              completedChapters: [],
+              totalReadingSeconds: 0,
+              totalScrollIntervals: 0,
+              chapters: [],
+            });
           }
 
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -45,13 +50,16 @@ export const Route = createFileRoute("/api/keeper/progress")({
             .eq("slug", roomSlug)
             .maybeSingle();
           if (!room?.id) {
-            return Response.json({ completedChapters: [] });
+            return Response.json({
+              completedChapters: [],
+              totalReadingSeconds: 0,
+              totalScrollIntervals: 0,
+              chapters: [],
+            });
           }
 
-          const completed = await getCompletedChapterNumbersForReader(readerKey, room.id);
-          return Response.json({
-            completedChapters: Array.from(completed).sort((a, b) => a - b),
-          });
+          const summary = await getReaderActivitySummary(readerKey, room.id);
+          return Response.json(summary);
         } catch (err) {
           console.error("Keeper progress GET error", err);
           return new Response("Could not load reading progress.", { status: 500 });

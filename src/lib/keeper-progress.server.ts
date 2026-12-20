@@ -3,6 +3,8 @@ import type { Database } from "@/integrations/supabase/types";
 import { isKeeperVisitorId } from "@/lib/keeper";
 import {
   evaluateReadingProgress,
+  type ReaderActivitySummary,
+  type ReaderChapterActivity,
   type ReadingProgressEvaluation,
   type ReadingProgressState,
 } from "@/lib/keeper-progress";
@@ -16,6 +18,7 @@ export interface KeeperProgressStoreRecord extends ReadingProgressState {
 
 export interface KeeperProgressStore {
   getCompletedChapterNumbers(readerKey: string, roomId: string): Promise<Set<number>>;
+  getReaderActivity(readerKey: string, roomId: string): Promise<ReaderChapterActivity[]>;
   getProgress(
     readerKey: string,
     roomId: string,
@@ -44,6 +47,22 @@ export function createMemoryKeeperProgressStore(): KeeperProgressStore {
         }
       }
       return completed;
+    },
+    async getReaderActivity(readerKey, roomId) {
+      const items: ReaderChapterActivity[] = [];
+      for (const record of store.values()) {
+        if (record.readerKey === readerKey && record.roomId === roomId) {
+          items.push({
+            chapterNumber: record.chapterNumber,
+            elapsedSeconds: record.elapsedSeconds,
+            scrollIntervals: record.scrollIntervals,
+            maxScrollPercent: record.maxScrollPercent,
+            completed: Boolean(record.completedAt),
+            completedAt: record.completedAt,
+          });
+        }
+      }
+      return items.sort((a, b) => a.chapterNumber - b.chapterNumber);
     },
     async getProgress(readerKey, roomId, chapterId) {
       const rec = store.get(recordKey(readerKey, roomId, chapterId));
@@ -111,6 +130,19 @@ type ProgressTableClient = {
             data: Array<{ chapter_number: number }> | null;
             error: { message: string } | null;
           }>;
+          order: (
+            col3: string,
+            opts: { ascending: boolean },
+          ) => Promise<{
+            data: Array<{
+              chapter_number: number;
+              elapsed_seconds: number;
+              scroll_intervals: number;
+              max_scroll_percent: number;
+              completed_at: string | null;
+            }> | null;
+            error: { message: string } | null;
+          }>;
         };
       };
     };
@@ -149,6 +181,32 @@ const supabaseKeeperProgressStore: KeeperProgressStore = {
       return new Set();
     }
     return new Set((data ?? []).map((r) => r.chapter_number));
+  },
+
+  async getReaderActivity(readerKey, roomId) {
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      return [];
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await (supabaseAdmin as unknown as ProgressTableClient)
+      .from("keeper_reader_progress")
+      .select("chapter_number, elapsed_seconds, scroll_intervals, max_scroll_percent, completed_at")
+      .eq("reader_key", readerKey)
+      .eq("room_id", roomId)
+      .order("chapter_number", { ascending: true });
+
+    if (error) {
+      console.error("Keeper activity read failed:", error.message);
+      return [];
+    }
+    return (data ?? []).map((row) => ({
+      chapterNumber: row.chapter_number,
+      elapsedSeconds: row.elapsed_seconds,
+      scrollIntervals: row.scroll_intervals,
+      maxScrollPercent: row.max_scroll_percent,
+      completed: Boolean(row.completed_at),
+      completedAt: row.completed_at,
+    }));
   },
 
   async getProgress(readerKey, roomId, chapterId) {
@@ -262,6 +320,28 @@ export async function getCompletedChapterNumbersForReader(
 ): Promise<Set<number>> {
   if (!readerKey) return new Set();
   return getActiveStore().getCompletedChapterNumbers(readerKey, roomId);
+}
+
+/** Returns per-chapter and aggregate server-verified reading activity for one reader in a sanctuary. */
+export async function getReaderActivitySummary(
+  readerKey: string | null,
+  roomId: string,
+): Promise<ReaderActivitySummary> {
+  if (!readerKey) {
+    return {
+      completedChapters: [],
+      totalReadingSeconds: 0,
+      totalScrollIntervals: 0,
+      chapters: [],
+    };
+  }
+  const chapters = await getActiveStore().getReaderActivity(readerKey, roomId);
+  return {
+    completedChapters: chapters.filter((c) => c.completed).map((c) => c.chapterNumber),
+    totalReadingSeconds: chapters.reduce((sum, c) => sum + c.elapsedSeconds, 0),
+    totalScrollIntervals: chapters.reduce((sum, c) => sum + c.scrollIntervals, 0),
+    chapters,
+  };
 }
 
 export async function recordReaderProgressHeartbeat(params: {

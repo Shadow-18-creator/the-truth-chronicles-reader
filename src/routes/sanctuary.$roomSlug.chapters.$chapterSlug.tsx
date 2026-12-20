@@ -9,6 +9,7 @@ import { Bookmark, ArrowLeft, ArrowRight, Eye, Share2, Check } from "lucide-reac
 import { useState } from "react";
 import { toast } from "sonner";
 import { useReadingProgress } from "@/hooks/use-reading-progress";
+import { formatReadingDuration } from "@/lib/keeper-progress";
 
 export const Route = createFileRoute("/sanctuary/$roomSlug/chapters/$chapterSlug")({
   component: SanctuaryChapterReader,
@@ -38,7 +39,7 @@ function SanctuaryChapterReader() {
     queryFn: () => fetchChapter({ data: { roomSlug, chapterSlug } }),
   });
 
-  useReadingProgress({
+  const readingProgress = useReadingProgress({
     roomSlug,
     chapterId: chapter?.id,
     chapterNumber: chapter?.number,
@@ -121,6 +122,25 @@ function SanctuaryChapterReader() {
         </div>
 
         <div className="space-y-2 text-center pt-4">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-sans text-muted-foreground pb-2">
+            <span>{formatReadingDuration(readingProgress.elapsedSeconds)} read</span>
+            <span>·</span>
+            <span>
+              Checkpoints:{" "}
+              {Math.min(readingProgress.scrollIntervals, readingProgress.requirements.minIntervals)}
+              /{readingProgress.requirements.minIntervals}
+            </span>
+            <span>·</span>
+            <span>Depth: {readingProgress.maxScrollPercent}%</span>
+            {readingProgress.keeperUnlocked && (
+              <Badge
+                variant="outline"
+                className="text-[10px] border-emerald-500/40 text-emerald-400"
+              >
+                <Check className="h-3 w-3 mr-1" /> Unlocked in Keeper
+              </Badge>
+            )}
+          </div>
           <Badge
             variant="outline"
             className="text-xs border-primary/50 text-primary tracking-widest uppercase"

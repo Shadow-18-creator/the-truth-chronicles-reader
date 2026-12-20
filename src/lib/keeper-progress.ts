@@ -32,6 +32,33 @@ export interface ReadingProgressEvaluation {
   completedAt: string | null;
 }
 
+export interface ReaderChapterActivity {
+  chapterNumber: number;
+  elapsedSeconds: number;
+  scrollIntervals: number;
+  maxScrollPercent: number;
+  completed: boolean;
+  completedAt: string | null;
+}
+
+export interface ReaderActivitySummary {
+  completedChapters: number[];
+  totalReadingSeconds: number;
+  totalScrollIntervals: number;
+  chapters: ReaderChapterActivity[];
+}
+
+/** Formats reading duration in seconds into a compact human-readable label (e.g. "45s", "2m 15s"). */
+export function formatReadingDuration(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  if (safe < 60) return `${safe}s`;
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const seconds = safe % 60;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
+}
+
 /**
  * Evaluates whether a reader has completed a chapter for Keeper spoiler-protection:
  * 1) Total server-measured elapsed duration (>= 30s), capped at `MAX_HEARTBEAT_DELTA_SECONDS` per heartbeat

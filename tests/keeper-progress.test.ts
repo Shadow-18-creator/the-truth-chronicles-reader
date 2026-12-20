@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   evaluateReadingProgress,
   filterChaptersForReader,
+  formatReadingDuration,
   MAX_HEARTBEAT_DELTA_SECONDS,
   MIN_INTERVAL_GAP_MS,
   MIN_READING_DURATION_SECONDS,
@@ -11,6 +12,7 @@ import {
 import {
   createMemoryKeeperProgressStore,
   getCompletedChapterNumbersForReader,
+  getReaderActivitySummary,
   recordReaderProgressHeartbeat,
   setKeeperProgressStoreForTests,
 } from "@/lib/keeper-progress.server";
@@ -186,5 +188,24 @@ describe("Keeper Per-Reader Server-Anchored Time-Gated Memory", () => {
       1, 2,
     ]);
     expect(filterChaptersForReader(chapters, readerBCompleted)).toEqual([]);
+
+    const summaryA = await getReaderActivitySummary("user:reader-a", roomId);
+    expect(summaryA.completedChapters).toEqual([1, 2]);
+    expect(summaryA.totalReadingSeconds).toBe(70);
+    expect(summaryA.totalScrollIntervals).toBe(6);
+    expect(summaryA.chapters).toHaveLength(2);
+
+    const summaryB = await getReaderActivitySummary("user:reader-b", roomId);
+    expect(summaryB.completedChapters).toEqual([]);
+    expect(summaryB.totalReadingSeconds).toBe(0);
+    expect(summaryB.totalScrollIntervals).toBe(1);
+  });
+
+  it("formats reading durations cleanly for display", () => {
+    expect(formatReadingDuration(0)).toBe("0s");
+    expect(formatReadingDuration(45)).toBe("45s");
+    expect(formatReadingDuration(120)).toBe("2m");
+    expect(formatReadingDuration(135)).toBe("2m 15s");
+    expect(formatReadingDuration(3720)).toBe("1h 2m");
   });
 });

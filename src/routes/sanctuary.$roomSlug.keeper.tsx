@@ -12,7 +12,11 @@ import { toast } from "sonner";
 import { VOICES } from "@/lib/watcher-voices";
 import { useTtsPlayer } from "@/hooks/use-tts-player";
 import { supabase } from "@/integrations/supabase/client";
-import { getOrCreateKeeperVisitorId } from "@/lib/keeper-progress";
+import {
+  formatReadingDuration,
+  getOrCreateKeeperVisitorId,
+  type ReaderActivitySummary,
+} from "@/lib/keeper-progress";
 import {
   Select,
   SelectContent,
@@ -42,6 +46,31 @@ function SanctuaryKeeperPage() {
   const { data: chapters = [] } = useQuery({
     queryKey: ["sanctuary-chapters", roomSlug],
     queryFn: () => fetchChapters({ data: { roomSlug } }),
+  });
+
+  const { data: activity } = useQuery<ReaderActivitySummary>({
+    queryKey: ["keeper-reader-activity", roomSlug],
+    queryFn: async () => {
+      const visitorId = getOrCreateKeeperVisitorId();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const headers: Record<string, string> = {};
+      if (visitorId) headers["x-keeper-visitor"] = visitorId;
+      if (session?.access_token) headers["Authorization"] = `Bearer ${session.access_token}`;
+      const res = await fetch(`/api/keeper/progress?roomSlug=${encodeURIComponent(roomSlug)}`, {
+        headers,
+      });
+      if (!res.ok) {
+        return {
+          completedChapters: [],
+          totalReadingSeconds: 0,
+          totalScrollIntervals: 0,
+          chapters: [],
+        };
+      }
+      return (await res.json()) as ReaderActivitySummary;
+    },
   });
 
   const [messages, setMessages] = useState<ChatMsg[]>([]);
@@ -159,8 +188,14 @@ function SanctuaryKeeperPage() {
             </SelectContent>
           </Select>
           <div className="text-xs text-muted-foreground bg-muted/40 px-3 py-1.5 rounded-lg border border-border/40">
-            Chamber Corpus:{" "}
-            <strong className="text-foreground">{chapters.length} chapters loaded</strong>
+            Your Keeper Memory:{" "}
+            <strong className="text-foreground">
+              {activity?.completedChapters.length ?? 0}/{chapters.length} chapters
+            </strong>
+            {" · "}
+            <span>{formatReadingDuration(activity?.totalReadingSeconds ?? 0)} read</span>
+            {" · "}
+            <span>{activity?.totalScrollIntervals ?? 0} checkpoints</span>
           </div>
         </div>
       </div>
