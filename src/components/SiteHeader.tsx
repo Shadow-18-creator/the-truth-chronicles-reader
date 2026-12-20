@@ -46,6 +46,7 @@ export function SiteHeader() {
   const { data: profile } = useQuery({
     queryKey: ["header-profile", user?.id],
     enabled: !!user,
+    staleTime: 0,
     queryFn: () => fetchHeaderProfile(),
   });
 

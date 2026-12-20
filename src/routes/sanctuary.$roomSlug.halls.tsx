@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Crown } from "lucide-react";
+import { Crown, RefreshCw } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { fetchRoomBySlug } from "@/lib/rooms";
 import { ensureSanctuaryAuthorHall } from "@/lib/chat.functions";
@@ -16,21 +16,49 @@ export const Route = createFileRoute("/sanctuary/$roomSlug/halls")({
 /** Sanctuary-exclusive Author Chat Room hosted inside `/sanctuary/$roomSlug/halls`. */
 function SanctuaryAuthorHallPage() {
   const { roomSlug } = useParams({ from: "/sanctuary/$roomSlug/halls" });
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const ensureHallFn = useServerFn(ensureSanctuaryAuthorHall);
 
-  const { data: sanctuary } = useQuery({
+  const { data: sanctuary, isLoading: sanctuaryLoading } = useQuery({
     queryKey: ["sanctuary-room", roomSlug],
     queryFn: () => fetchRoomBySlug(roomSlug),
   });
 
-  const { data: chatRoom, isLoading } = useQuery({
+  const {
+    data: chatRoom,
+    isLoading: hallLoading,
+    isError: hallError,
+    error: hallErrorObj,
+    refetch: refetchHall,
+  } = useQuery({
     queryKey: ["sanctuary-author-hall", roomSlug],
     enabled: !!user && !!sanctuary,
+    retry: 1,
     queryFn: () => ensureHallFn({ data: { roomSlug, roomTitle: sanctuary?.title } }),
   });
 
-  if (!sanctuary) return null;
+  if (authLoading || sanctuaryLoading) {
+    return (
+      <div className="container mx-auto px-4 py-24 text-center text-sm text-muted-foreground">
+        Opening the sanctuary hall…
+      </div>
+    );
+  }
+
+  if (!sanctuary) {
+    return (
+      <div className="container mx-auto px-4 py-24 text-center max-w-md space-y-3">
+        <Crown className="h-8 w-8 text-primary mx-auto opacity-70" />
+        <h1 className="font-display text-2xl font-bold">Sanctuary Not Found</h1>
+        <p className="text-sm text-muted-foreground">
+          This sanctuary does not exist or is not available right now.
+        </p>
+        <Button asChild variant="outline">
+          <Link to="/explore">Browse Sanctuaries</Link>
+        </Button>
+      </div>
+    );
+  }
 
   if (!user) {
     return (
@@ -52,7 +80,21 @@ function SanctuaryAuthorHallPage() {
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
       <div className="rounded-2xl border border-border/50 bg-card/50 backdrop-blur-md overflow-hidden shadow-xl">
-        {isLoading || !chatRoom ? (
+        {hallError ? (
+          <div className="py-20 px-6 text-center space-y-4">
+            <Crown className="h-8 w-8 text-primary mx-auto opacity-70" />
+            <h2 className="font-display text-2xl font-bold">Could not open the Author Room</h2>
+            <p className="text-sm text-muted-foreground max-w-md mx-auto">
+              {hallErrorObj instanceof Error
+                ? hallErrorObj.message
+                : "Something went wrong while connecting to this sanctuary's hall."}
+            </p>
+            <Button variant="outline" size="sm" onClick={() => void refetchHall()}>
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Try again
+            </Button>
+          </div>
+        ) : hallLoading || !chatRoom ? (
           <div className="py-24 text-center text-sm text-muted-foreground">
             Opening the Author Room…
           </div>

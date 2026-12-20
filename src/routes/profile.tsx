@@ -259,7 +259,9 @@ function ProfilePage() {
       return false;
     }
     toast.success("Portrait updated.");
-    qc.invalidateQueries({ queryKey: ["profile", user.id] });
+    void qc.invalidateQueries({ queryKey: ["profile", user.id] });
+    void qc.invalidateQueries({ queryKey: ["header-profile", user.id] });
+    void qc.invalidateQueries({ queryKey: ["public-profile"] });
     return true;
   };
 

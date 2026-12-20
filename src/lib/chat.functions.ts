@@ -220,15 +220,29 @@ export const ensureSanctuaryAuthorHall = createServerFn({ method: "POST" })
 
     const { data: created, error } = await db
       .from("chat_rooms")
-      .insert({
-        slug,
-        name: `${data.roomTitle || data.roomSlug} — Author Room`,
-        description: `Sanctuary Author Chat Room for ${data.roomTitle || data.roomSlug}.`,
-        kind: "author",
-      })
+      .upsert(
+        {
+          slug,
+          name: `${data.roomTitle || data.roomSlug} — Author Room`,
+          description: `Sanctuary Author Chat Room for ${data.roomTitle || data.roomSlug}.`,
+          kind: "author",
+        },
+        { onConflict: "slug" },
+      )
       .select("id, slug, name, description, kind")
       .single();
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      // Handle race condition if another visitor created the room concurrently
+      const { data: retryRoom } = await db
+        .from("chat_rooms")
+        .select("id, slug, name, description, kind")
+        .eq("slug", slug)
+        .maybeSingle();
+      if (retryRoom) return retryRoom;
+
+      console.error("Could not provision sanctuary author room:", error.message);
+      throw new Error("Could not open this sanctuary's Author Room right now.");
+    }
     return created;
   });
