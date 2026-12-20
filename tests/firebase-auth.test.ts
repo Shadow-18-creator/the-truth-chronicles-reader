@@ -135,6 +135,35 @@ describe("Firebase auth configuration & session bridge", () => {
     expect(res.status).toBe(401);
   });
 
+  it("rejects Firebase accounts whose email address is not verified", async () => {
+    const post = (FirebaseExchangeRoute.options.server as { handlers: { POST: PostHandler } })
+      .handlers.POST;
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          users: [{ localId: "firebase-user-1", email: "unverified@example.com", emailVerified: false }],
+        }),
+        { status: 200 },
+      ),
+    );
+    const idToken = makeUnsignedJwt({
+      aud: "truth-chronicles",
+      iss: "https://securetoken.google.com/truth-chronicles",
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    });
+
+    const response = await post({
+      request: new Request("http://localhost/api/auth/firebase-exchange", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+      }),
+    });
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({ bridged: false });
+  });
+
   it("validates matching project claims and rejects mismatched issuers", () => {
     const okJwt = makeUnsignedJwt({
       aud: "truth-chronicles",

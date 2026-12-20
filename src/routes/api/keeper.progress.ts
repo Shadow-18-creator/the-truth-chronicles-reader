@@ -1,13 +1,26 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { getClientIpFromRequest, getKeeperIpRateLimitKey } from "@/lib/keeper";
 import {
   getReaderActivitySummary,
+  isPublishedProgressChapter,
   recordReaderProgressHeartbeat,
-  resolveKeeperReaderKey,
+  resolveKeeperReaderIdentity,
 } from "@/lib/keeper-progress.server";
 import { asRoomPlatformClient } from "@/lib/room-database.types";
 import { PRIMARY_ROOM_SLUG } from "@/lib/rooms";
+
+function progressResponse<T extends object>(
+  payload: T,
+  identity: Awaited<ReturnType<typeof resolveKeeperReaderIdentity>>,
+): Response {
+  return Response.json(
+    {
+      ...payload,
+      ...(identity.progressToken ? { progressToken: identity.progressToken } : {}),
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
 
 const progressPostSchema = z
   .object({
@@ -32,15 +45,14 @@ export const Route = createFileRoute("/api/keeper/progress")({
         try {
           const url = new URL(request.url);
           const roomSlug = url.searchParams.get("roomSlug")?.trim() || PRIMARY_ROOM_SLUG;
-          const ipKey = await getKeeperIpRateLimitKey(getClientIpFromRequest(request));
-          const readerKey = await resolveKeeperReaderKey(request, ipKey);
-          if (!readerKey) {
-            return Response.json({
+          const identity = await resolveKeeperReaderIdentity(request);
+          if (!identity.readerKey) {
+            return progressResponse({
               completedChapters: [],
               totalReadingSeconds: 0,
               totalScrollIntervals: 0,
               chapters: [],
-            });
+            }, identity);
           }
 
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -50,16 +62,16 @@ export const Route = createFileRoute("/api/keeper/progress")({
             .eq("slug", roomSlug)
             .maybeSingle();
           if (!room?.id) {
-            return Response.json({
+            return progressResponse({
               completedChapters: [],
               totalReadingSeconds: 0,
               totalScrollIntervals: 0,
               chapters: [],
-            });
+            }, identity);
           }
 
-          const summary = await getReaderActivitySummary(readerKey, room.id);
-          return Response.json(summary);
+          const summary = await getReaderActivitySummary(identity.readerKey, room.id);
+          return progressResponse(summary, identity);
         } catch (err) {
           console.error("Keeper progress GET error", err);
           return new Response("Could not load reading progress.", { status: 500 });
@@ -81,10 +93,11 @@ export const Route = createFileRoute("/api/keeper/progress")({
             elapsedDeltaSeconds,
           } = parsed.data;
 
-          const ipKey = await getKeeperIpRateLimitKey(getClientIpFromRequest(request));
-          const readerKey = await resolveKeeperReaderKey(request, ipKey);
-          if (!readerKey) {
-            return new Response("Reader identity could not be determined.", { status: 400 });
+          const identity = await resolveKeeperReaderIdentity(request);
+          if (!identity.readerKey) {
+            return new Response("Secure reading progress is temporarily unavailable.", {
+              status: 503,
+            });
           }
 
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -97,8 +110,26 @@ export const Route = createFileRoute("/api/keeper/progress")({
             return new Response("Sanctuary not found.", { status: 404 });
           }
 
+          const { getRoomDatabase } = await import("@/lib/room-integrations.server");
+          const roomDatabase = await getRoomDatabase(room.id, roomSlug);
+          const chapterQuery = asRoomPlatformClient(roomDatabase.client)
+            .from("chapters")
+            .select("id, number, published_at")
+            .eq("id", chapterId)
+            .not("published_at", "is", null);
+          const { data: chapter, error: chapterError } = roomDatabase.usesPlatformDatabase
+            ? await chapterQuery.eq("room_id", room.id).maybeSingle()
+            : await chapterQuery.maybeSingle();
+          if (chapterError) {
+            console.error("Keeper progress chapter check failed:", chapterError.message);
+            return new Response("Could not verify the published chapter.", { status: 503 });
+          }
+          if (!isPublishedProgressChapter(chapter, chapterId, chapterNumber)) {
+            return new Response("Chapter not found.", { status: 404 });
+          }
+
           const result = await recordReaderProgressHeartbeat({
-            readerKey,
+            readerKey: identity.readerKey,
             roomId: room.id,
             chapterId,
             chapterNumber,
@@ -106,7 +137,7 @@ export const Route = createFileRoute("/api/keeper/progress")({
             elapsedDeltaSeconds,
           });
 
-          return Response.json(result);
+          return progressResponse(result, identity);
         } catch (err) {
           console.error("Keeper progress POST error", err);
           return new Response("Could not record reading progress.", { status: 500 });

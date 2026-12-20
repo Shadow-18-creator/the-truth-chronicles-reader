@@ -13,8 +13,10 @@ import { VOICES } from "@/lib/watcher-voices";
 import { useTtsPlayer } from "@/hooks/use-tts-player";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  ensureKeeperProgressToken,
   formatReadingDuration,
   getOrCreateKeeperVisitorId,
+  rememberKeeperProgressToken,
   type ReaderActivitySummary,
 } from "@/lib/keeper-progress";
 import {
@@ -51,12 +53,12 @@ function SanctuaryKeeperPage() {
   const { data: activity } = useQuery<ReaderActivitySummary>({
     queryKey: ["keeper-reader-activity", roomSlug],
     queryFn: async () => {
-      const visitorId = getOrCreateKeeperVisitorId();
       const {
         data: { session },
       } = await supabase.auth.getSession();
+      const progressToken = await ensureKeeperProgressToken(roomSlug, session?.access_token);
       const headers: Record<string, string> = {};
-      if (visitorId) headers["x-keeper-visitor"] = visitorId;
+      if (progressToken) headers["x-keeper-progress-token"] = progressToken;
       if (session?.access_token) headers["Authorization"] = `Bearer ${session.access_token}`;
       const res = await fetch(`/api/keeper/progress?roomSlug=${encodeURIComponent(roomSlug)}`, {
         headers,
@@ -69,7 +71,9 @@ function SanctuaryKeeperPage() {
           chapters: [],
         };
       }
-      return (await res.json()) as ReaderActivitySummary;
+      const payload = (await res.json()) as ReaderActivitySummary & { progressToken?: unknown };
+      rememberKeeperProgressToken(payload.progressToken);
+      return payload;
     },
   });
 
@@ -111,8 +115,10 @@ function SanctuaryKeeperPage() {
       const {
         data: { session },
       } = await supabase.auth.getSession();
+      const progressToken = await ensureKeeperProgressToken(roomSlug, session?.access_token);
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (visitorId) headers["x-keeper-visitor"] = visitorId;
+      if (progressToken) headers["x-keeper-progress-token"] = progressToken;
       if (session?.access_token) headers["Authorization"] = `Bearer ${session.access_token}`;
 
       const res = await fetch("/api/keeper/chat", {

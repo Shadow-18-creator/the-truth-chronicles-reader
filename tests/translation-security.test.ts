@@ -6,11 +6,16 @@ describe("translation persistence boundary", () => {
     expect(getTranslationWriteAction(null)).toBe("insert");
   });
 
-  it("allows regenerating an unreviewed translation", () => {
-    expect(getTranslationWriteAction(false)).toBe("replace_unreviewed");
+  it("does not let ordinary readers replace an existing translation", () => {
+    expect(getTranslationWriteAction(false)).toBe("preserve_unreviewed");
+  });
+
+  it("allows an administrator to regenerate an unreviewed translation", () => {
+    expect(getTranslationWriteAction(false, true)).toBe("replace_unreviewed");
   });
 
   it("preserves author-reviewed translations", () => {
     expect(getTranslationWriteAction(true)).toBe("preserve_reviewed");
+    expect(getTranslationWriteAction(true, true)).toBe("preserve_reviewed");
   });
 });

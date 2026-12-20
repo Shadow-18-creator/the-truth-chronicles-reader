@@ -215,7 +215,10 @@ export const createRoomChapter = createServerFn({ method: "POST" })
           .select("id")
           .single()
       : await client.from("chapters").insert(chapterValues).select("id").single();
-    if (error) throw new Error(`Could not publish chapter: ${error.message}`);
+    if (error) {
+      console.error("Room chapter publish failed:", error.message);
+      throw new Error("Could not publish chapter. Check that the chapter number and slug are unique.");
+    }
     invalidateRoomMemoryCache(data.roomSlug);
     return chapter;
   });

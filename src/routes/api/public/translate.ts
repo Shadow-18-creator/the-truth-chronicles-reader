@@ -153,10 +153,26 @@ export const Route = createFileRoute("/api/public/translate")({
             console.error("Translation status read error", existingError);
             return jsonError("Saved translations are temporarily unavailable.", 503);
           }
-          const writeAction = getTranslationWriteAction(existingTranslation?.reviewed ?? null);
+          const { data: isAdmin, error: roleError } = await authClient.rpc("has_role", {
+            _user_id: userId,
+            _role: "admin",
+          });
+          if (roleError) {
+            console.error("Translation administrator check failed", roleError.message);
+            return jsonError("Translation service is temporarily unavailable.", 503);
+          }
+          const writeAction = getTranslationWriteAction(
+            existingTranslation?.reviewed ?? null,
+            isAdmin === true,
+          );
           if (writeAction === "preserve_reviewed")
             return jsonError(
               "This author-reviewed translation is protected from automatic replacement.",
+              409,
+            );
+          if (writeAction === "preserve_unreviewed")
+            return jsonError(
+              "A saved translation already exists. Only an administrator can regenerate it.",
               409,
             );
 
@@ -283,7 +299,7 @@ export const Route = createFileRoute("/api/public/translate")({
               console.error("Translation save error", saveError);
               return jsonError("The translation was created but could not be saved.", 500);
             }
-          } else {
+          } else if (writeAction === "replace_unreviewed") {
             const { error: saveError } = await supabaseAdmin
               .from("chapter_translations")
               .update(translationRow)

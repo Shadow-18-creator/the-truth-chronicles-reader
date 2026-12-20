@@ -28,6 +28,101 @@ export interface KeeperProgressStore {
   reset?(): void;
 }
 
+export type KeeperProgressIdentity = {
+  readerKey: string | null;
+  progressToken?: string;
+};
+
+function fromHex(value: string): ArrayBuffer {
+  const buffer = new ArrayBuffer(value.length / 2);
+  const bytes = new Uint8Array(buffer);
+  for (let i = 0; i < bytes.length; i += 1) {
+    bytes[i] = Number.parseInt(value.slice(i * 2, i * 2 + 2), 16);
+  }
+  return buffer;
+}
+
+async function getProgressSigningKey(secret: string): Promise<CryptoKey> {
+  return crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign", "verify"],
+  );
+}
+
+/** Issues a tamper-proof browser identifier for anonymous reading progress. */
+export async function createKeeperProgressToken(secret: string): Promise<string> {
+  const visitorId = crypto.randomUUID();
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    await getProgressSigningKey(secret),
+    new TextEncoder().encode(visitorId),
+  );
+  const hexSignature = Array.from(new Uint8Array(signature), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  return `${visitorId}.${hexSignature}`;
+}
+
+/** Validates the server signature before a guest identifier can select progress rows. */
+export async function verifyKeeperProgressToken(
+  secret: string,
+  token: string | null,
+): Promise<string | null> {
+  if (!token) return null;
+  const [visitorId, signature, extra] = token.split(".");
+  if (
+    extra !== undefined ||
+    !isKeeperVisitorId(visitorId ?? null) ||
+    !signature ||
+    !/^[0-9a-f]{64}$/i.test(signature)
+  ) {
+    return null;
+  }
+  try {
+    const valid = await crypto.subtle.verify(
+      "HMAC",
+      await getProgressSigningKey(secret),
+      fromHex(signature),
+      new TextEncoder().encode(visitorId),
+    );
+    return valid ? visitorId.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Resolves a guest key only from a server-signed token, issuing a new one otherwise. */
+export async function resolveGuestKeeperProgressIdentity(
+  secret: string | null,
+  suppliedToken: string | null,
+): Promise<KeeperProgressIdentity> {
+  if (!secret) return { readerKey: null };
+  const existingId = await verifyKeeperProgressToken(secret, suppliedToken);
+  if (existingId) return { readerKey: `visitor:${existingId}` };
+  const progressToken = await createKeeperProgressToken(secret);
+  const visitorId = progressToken.split(".")[0];
+  return visitorId
+    ? { readerKey: `visitor:${visitorId}`, progressToken }
+    : { readerKey: null };
+}
+
+/** Confirms a progress update targets the published chapter the reader actually opened. */
+export function isPublishedProgressChapter(
+  chapter: { id: string; number: number; published_at: string | null } | null,
+  requestedId: string,
+  requestedNumber: number,
+): boolean {
+  return Boolean(
+    chapter &&
+      chapter.published_at &&
+      chapter.id === requestedId &&
+      chapter.number === requestedNumber,
+  );
+}
+
 function recordKey(readerKey: string, roomId: string, chapterId: string): string {
   return `${readerKey}:${roomId}:${chapterId}`;
 }
@@ -271,16 +366,8 @@ function getActiveStore(): KeeperProgressStore {
   return testStoreOverride ?? supabaseKeeperProgressStore;
 }
 
-/**
- * Resolves a unique per-reader key:
- * - Authenticated user -> `user:<supabaseUserId>`
- * - Guest with valid `x-keeper-visitor` UUID -> `visitor:<uuid>`
- * - Fallback network key -> `network:<ipKey>`
- */
-export async function resolveKeeperReaderKey(
-  request: Request,
-  fallbackIpKey: string | null,
-): Promise<string | null> {
+/** Resolves authenticated progress or a guest identity signed by this server. */
+export async function resolveKeeperReaderIdentity(request: Request): Promise<KeeperProgressIdentity> {
   const authHeader = request.headers.get("authorization");
   if (authHeader?.startsWith("Bearer ")) {
     const token = authHeader.slice("Bearer ".length).trim();
@@ -298,7 +385,7 @@ export async function resolveKeeperReaderKey(
         });
         const { data } = await authClient.auth.getUser(token);
         if (data?.user?.id) {
-          return `user:${data.user.id}`;
+          return { readerKey: `user:${data.user.id}` };
         }
       } catch {
         // Fall back to visitor/network key
@@ -306,12 +393,10 @@ export async function resolveKeeperReaderKey(
     }
   }
 
-  const visitorHeader = request.headers.get("x-keeper-visitor");
-  if (isKeeperVisitorId(visitorHeader)) {
-    return `visitor:${visitorHeader.toLowerCase()}`;
-  }
-
-  return fallbackIpKey ? `network:${fallbackIpKey}` : null;
+  return resolveGuestKeeperProgressIdentity(
+    process.env["KEEPER_PROGRESS_SIGNING_SECRET"]?.trim() || null,
+    request.headers.get("x-keeper-progress-token"),
+  );
 }
 
 export async function getCompletedChapterNumbersForReader(

@@ -8,6 +8,27 @@
       "when": 1797653768625,
       "tag": "0000_protect_chapter_rating_stats",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797754523426,
+      "tag": "0001_limit_private_role_and_rating_lookups",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797754876052,
+      "tag": "0002_protect_compiled_character_personas",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797754935156,
+      "tag": "0003_optimize_character_persona_policy",
+      "breakpoints": true
     }
   ]
 }

@@ -18,7 +18,7 @@ import { buildKeeperTranscriptMessage } from "@/lib/keeper-chat";
 import { filterChaptersForReader } from "@/lib/keeper-progress";
 import {
   getCompletedChapterNumbersForReader,
-  resolveKeeperReaderKey,
+  resolveKeeperReaderIdentity,
 } from "@/lib/keeper-progress.server";
 
 // The Keeper: the public, lighter companion. It only knows published chapter summaries,
@@ -80,7 +80,8 @@ export const Route = createFileRoute("/api/keeper/chat")({
               status: 400,
             });
           }
-          const readerKey = await resolveKeeperReaderKey(request, ipKey);
+          const readerIdentity = await resolveKeeperReaderIdentity(request);
+          const readerKey = readerIdentity.readerKey;
 
           if (ipKey) {
             const ipBurst = await checkRateLimit(

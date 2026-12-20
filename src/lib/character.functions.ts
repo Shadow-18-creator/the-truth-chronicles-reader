@@ -265,20 +265,35 @@ export const saveCharacterPersona = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const { hasAdminRole, canManageSanctuary } = await import("@/lib/room-access.server");
-    await requireCharacterAdministrator(context.userId, async (userId) => {
-      if (await hasAdminRole(context.supabase, userId)) {
-        return true;
+    const isAdmin = await hasAdminRole(context.supabase, context.userId);
+    let room: { id: string; slug: string; author_id: string | null } | null = null;
+    if (data.roomSlug) {
+      const { data: roomRow } = await asRoomPlatformClient(context.supabase)
+        .from("rooms")
+        .select("id, slug, author_id")
+        .eq("slug", data.roomSlug)
+        .maybeSingle();
+      room = roomRow;
+    }
+    await requireCharacterAdministrator(context.userId, async (userId) =>
+      isAdmin || (await canManageSanctuary(context.supabase, room, userId)),
+    );
+    if (!isAdmin && (!data.roomSlug || !room)) {
+      throw new Error("Forbidden: sanctuary owner or admin access required.");
+    }
+
+    const characterId = data.character_id.trim().toLowerCase();
+    const { getCompiledCharacterAsync, isCharacterAssignedToSanctuary, saveCompiledCharacterAsync } =
+      await import("@/lib/character-store.server");
+    if (!isAdmin) {
+      const existing = await getCompiledCharacterAsync(characterId);
+      if (
+        existing &&
+        !isCharacterAssignedToSanctuary(existing, data.roomSlug, room?.id ?? null)
+      ) {
+        throw new Error("This character belongs to another sanctuary.");
       }
-      if (data.roomSlug) {
-        const { data: room } = await asRoomPlatformClient(context.supabase)
-          .from("rooms")
-          .select("slug, author_id")
-          .eq("slug", data.roomSlug)
-          .maybeSingle();
-        return canManageSanctuary(context.supabase, room, userId);
-      }
-      return false;
-    });
+    }
 
     const userPrompt = `Character Name: ${data.character_name}\nRaw Personality: ${data.raw_personality}\nCurrent Story Event Context: ${data.event_context}`;
     const compiledPrompt = await generateCharacterAI(
@@ -286,9 +301,6 @@ export const saveCharacterPersona = createServerFn({ method: "POST" })
       userPrompt,
       data.roomSlug,
     );
-
-    const { saveCompiledCharacterAsync } = await import("@/lib/character-store.server");
-    const characterId = data.character_id.trim().toLowerCase();
 
     await saveCompiledCharacterAsync({
       character_id: characterId,
@@ -299,7 +311,8 @@ export const saveCharacterPersona = createServerFn({ method: "POST" })
       deployment_status: "deployed",
       updated_at: new Date().toISOString(),
       room_slug: data.roomSlug,
-    });
+      room_id: room?.id ?? null,
+    }, { allowCrossSanctuary: isAdmin });
 
     return {
       success: true,

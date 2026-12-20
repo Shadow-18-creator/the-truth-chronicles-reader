@@ -16,7 +16,11 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { getPublicWatcherConfig } from "@/lib/watcher.functions";
 import { KEEPER_DAILY_LIMIT, KEEPER_NAME } from "@/lib/keeper";
-import { getOrCreateKeeperVisitorId } from "@/lib/keeper-progress";
+import {
+  ensureKeeperProgressToken,
+  getOrCreateKeeperVisitorId,
+} from "@/lib/keeper-progress";
+import { PRIMARY_ROOM_SLUG } from "@/lib/rooms";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/watcher")({
@@ -96,10 +100,15 @@ function WatcherPage() {
       const {
         data: { session },
       } = await supabase.auth.getSession();
+      const progressToken = await ensureKeeperProgressToken(
+        PRIMARY_ROOM_SLUG,
+        session?.access_token,
+      );
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
         "X-Keeper-Visitor": getKeeperVisitorId(),
       };
+      if (progressToken) headers["x-keeper-progress-token"] = progressToken;
       if (session?.access_token) headers["Authorization"] = `Bearer ${session.access_token}`;
 
       const res = await fetch("/api/keeper/chat", {

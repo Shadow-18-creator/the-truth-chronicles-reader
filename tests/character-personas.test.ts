@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { requireCharacterAdministrator } from "@/lib/character-authorization";
 import {
   getCompiledCharacter,
+  isCharacterAssignedToSanctuary,
   listPublicCharactersAsync,
   saveCompiledCharacter,
   saveCompiledCharacterAsync,
@@ -51,6 +52,15 @@ describe("Character Personas & Primary Sanctuary Fallback", () => {
     expect(PRIMARY_ROOM_FALLBACK.title).toBe("The Boy Who Saw The Truth");
   });
 
+  it("keeps room-owned persona access scoped to the matching sanctuary", () => {
+    const persona = { room_id: "room-a", room_slug: "sanctuary-a" };
+    expect(isCharacterAssignedToSanctuary(persona, "sanctuary-a", "room-a")).toBe(true);
+    expect(isCharacterAssignedToSanctuary(persona, "sanctuary-b", "room-b")).toBe(false);
+    expect(isCharacterAssignedToSanctuary({ room_id: null }, "sanctuary-a", "room-a")).toBe(
+      false,
+    );
+  });
+
   it("throws explicitly when both character_personas and watcher_sources persistence fail", async () => {
     vi.doMock("@/integrations/supabase/client.server", () => ({
       supabaseAdmin: {
@@ -66,6 +76,12 @@ describe("Character Personas & Primary Sanctuary Fallback", () => {
           }
           if (table === "character_personas") {
             return {
+              select: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({ data: null, error: null }),
+                }),
+              }),
+              insert: async () => ({ error: { message: "permission denied" } }),
               upsert: async () => ({ error: { message: "permission denied" } }),
             };
           }
@@ -73,10 +89,11 @@ describe("Character Personas & Primary Sanctuary Fallback", () => {
             select: () => ({
               eq: () => ({
                 eq: () => ({
-                  maybeSingle: async () => ({ data: null, error: { message: "db error" } }),
+                  maybeSingle: async () => ({ data: null, error: null }),
                 }),
               }),
             }),
+            insert: async () => ({ error: { message: "db error" } }),
           };
         },
       },

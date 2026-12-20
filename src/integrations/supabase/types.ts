@@ -206,6 +206,40 @@ export type Database = {
         }
         Relationships: []
       }
+      character_personas: {
+        Row: {
+          character_id: string
+          character_name: string
+          compiled_system_prompt: string
+          deployment_status: string
+          event_context: string
+          raw_personality: string
+          room_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          character_id: string
+          character_name: string
+          compiled_system_prompt: string
+          deployment_status?: string
+          event_context: string
+          raw_personality: string
+          room_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          character_id?: string
+          character_name?: string
+          compiled_system_prompt?: string
+          deployment_status?: string
+          event_context?: string
+          raw_personality?: string
+          room_id?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       chat_messages: {
         Row: {
           body: string

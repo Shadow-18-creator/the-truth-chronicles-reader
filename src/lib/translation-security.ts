@@ -1,7 +1,15 @@
-export type TranslationWriteAction = "insert" | "replace_unreviewed" | "preserve_reviewed";
+export type TranslationWriteAction =
+  | "insert"
+  | "replace_unreviewed"
+  | "preserve_unreviewed"
+  | "preserve_reviewed";
 
-/** Prevents generated translations from replacing author-reviewed editions. */
-export function getTranslationWriteAction(reviewed: boolean | null): TranslationWriteAction {
+/** Allows shared automatic writes only for new translations or admin regeneration. */
+export function getTranslationWriteAction(
+  reviewed: boolean | null,
+  isAdmin = false,
+): TranslationWriteAction {
   if (reviewed === null) return "insert";
-  return reviewed ? "preserve_reviewed" : "replace_unreviewed";
+  if (reviewed) return "preserve_reviewed";
+  return isAdmin ? "replace_unreviewed" : "preserve_unreviewed";
 }

@@ -35,6 +35,17 @@ export function toPublicCharacter(character: CompiledCharacter): PublicCharacter
   };
 }
 
+/** Fails closed for sanctuary-specific reads when a persona has no matching owner scope. */
+export function isCharacterAssignedToSanctuary(
+  character: Pick<CompiledCharacter, "room_id" | "room_slug">,
+  roomSlug?: string,
+  roomId?: string | null,
+): boolean {
+  if (!roomSlug) return true;
+  if (roomId && character.room_id) return character.room_id === roomId;
+  return character.room_slug === roomSlug;
+}
+
 const PERSONA_SOURCE_KIND = "character_persona";
 
 const DEFAULT_DARIUS_PROMPT =
@@ -147,10 +158,25 @@ type CharacterPersonasClient = {
         }>;
       };
     };
+    insert: (
+      row: Omit<CompiledCharacter, "room_slug">,
+    ) => Promise<{ error: { message: string; code?: string } | null }>;
+    update: (row: Omit<CompiledCharacter, "room_slug">) => {
+      eq: (col: string, val: string) => {
+        eq: (col2: string, val2: string) => {
+          select: (cols: string) => {
+            maybeSingle: () => Promise<{
+              data: { character_id: string } | null;
+              error: { message: string; code?: string } | null;
+            }>;
+          };
+        };
+      };
+    };
     upsert: (
       row: Omit<CompiledCharacter, "room_slug">,
       opts: { onConflict: string },
-    ) => Promise<{ error: { message: string } | null }>;
+    ) => Promise<{ error: { message: string; code?: string } | null }>;
   };
 };
 
@@ -247,12 +273,9 @@ export async function listCompiledCharactersAsync(roomSlug?: string): Promise<Co
 
   const all = Array.from(merged.values());
   if (!roomSlug) return all;
-  return all.filter((c) => {
-    if (resolvedRoomId && c.room_id) {
-      return c.room_id === resolvedRoomId;
-    }
-    return !c.room_slug || c.room_slug === roomSlug;
-  });
+  return all.filter((character) =>
+    isCharacterAssignedToSanctuary(character, roomSlug, resolvedRoomId),
+  );
 }
 
 /**
@@ -271,6 +294,7 @@ export async function getCompiledCharacterAsync(
   roomSlug?: string,
 ): Promise<CompiledCharacter | undefined> {
   const normalized = characterId.trim().toLowerCase();
+  const resolvedRoomId = roomSlug ? await resolveRoomIdBySlug(roomSlug) : null;
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -282,12 +306,15 @@ export async function getCompiledCharacterAsync(
       .eq("character_id", normalized)
       .maybeSingle();
 
-    if (!dedicatedErr && dedicatedRow) {
+    if (
+      !dedicatedErr &&
+      dedicatedRow &&
+      isCharacterAssignedToSanctuary(dedicatedRow, roomSlug, resolvedRoomId)
+    ) {
       return dedicatedRow;
     }
 
     if (roomSlug) {
-      const resolvedRoomId = await resolveRoomIdBySlug(roomSlug);
       if (resolvedRoomId) {
         const { getRoomDatabase } = await import("@/lib/room-integrations.server");
         const roomDb = await getRoomDatabase(resolvedRoomId, roomSlug);
@@ -315,18 +342,23 @@ export async function getCompiledCharacterAsync(
 
     if (!sourceErr && sourceRow) {
       const parsed = parsePersonaFromWatcherRow(sourceRow);
-      if (parsed) return parsed;
+      if (parsed && isCharacterAssignedToSanctuary(parsed, roomSlug, resolvedRoomId)) {
+        return parsed;
+      }
     }
   } catch (err) {
     console.warn("Failed to fetch character persona from Supabase:", err);
   }
-  return getCompiledCharacter(normalized);
+  const local = getCompiledCharacter(normalized);
+  return local && isCharacterAssignedToSanctuary(local, roomSlug, resolvedRoomId)
+    ? local
+    : undefined;
 }
 
 async function upsertPersonaRow(
   client: CharacterPersonasClient,
   row: Omit<CompiledCharacter, "room_slug">,
-): Promise<{ error: { message: string } | null }> {
+): Promise<{ error: { message: string; code?: string } | null }> {
   const firstAttempt = await client
     .from("character_personas")
     .upsert(row, { onConflict: "character_id" });
@@ -342,11 +374,57 @@ async function upsertPersonaRow(
 
 export async function saveCompiledCharacterAsync(
   character: CompiledCharacter,
+  options: { allowCrossSanctuary?: boolean } = {},
 ): Promise<CompiledCharacter[]> {
   const normalizedId = character.character_id.trim().toLowerCase();
   const updatedAt = new Date().toISOString();
   const resolvedRoomId =
     character.room_id ?? (await resolveRoomIdBySlug(character.room_slug)) ?? null;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+  const { data: existingSource, error: existingSourceError } = await supabaseAdmin
+    .from("watcher_sources")
+    .select("id, title, source_url, raw_text, updated_at")
+    .eq("kind", PERSONA_SOURCE_KIND)
+    .eq("source_url", normalizedId)
+    .maybeSingle();
+
+  const personaClient = supabaseAdmin as unknown as CharacterPersonasClient;
+  const { data: existingDedicated, error: existingDedicatedError } = await personaClient
+    .from("character_personas")
+    .select("*")
+    .eq("character_id", normalizedId)
+    .maybeSingle();
+
+
+  if (!options.allowCrossSanctuary) {
+    if (existingSourceError || existingDedicatedError) {
+      throw new Error("Could not verify this character's sanctuary ownership.");
+    }
+    if (existingSource) {
+      const sourcePersona = parsePersonaFromWatcherRow(existingSource);
+      if (
+        !sourcePersona ||
+        !isCharacterAssignedToSanctuary(sourcePersona, character.room_slug, resolvedRoomId)
+      ) {
+        throw new Error("This character belongs to another sanctuary.");
+      }
+    }
+    const localPersona = getCompiledCharacter(normalizedId);
+    if (localPersona && !isCharacterAssignedToSanctuary(localPersona, character.room_slug, resolvedRoomId)) {
+      throw new Error("This character belongs to another sanctuary.");
+    }
+    if (
+      existingDedicated &&
+      !isCharacterAssignedToSanctuary(
+        existingDedicated,
+        character.room_slug,
+        resolvedRoomId,
+      )
+    ) {
+      throw new Error("This character belongs to another sanctuary.");
+    }
+  }
 
   const entry: CompiledCharacter = {
     ...character,
@@ -355,9 +433,6 @@ export async function saveCompiledCharacterAsync(
     updated_at: updatedAt,
   };
 
-  const list = saveCompiledCharacter(entry);
-
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const baseRow: Omit<CompiledCharacter, "room_slug"> = {
     character_id: normalizedId,
     character_name: entry.character_name,
@@ -390,24 +465,41 @@ export async function saveCompiledCharacterAsync(
     }
   }
 
-  const { error: dedicatedErr } = await upsertPersonaRow(
-    supabaseAdmin as unknown as CharacterPersonasClient,
-    baseRow,
-  );
+  let dedicatedErr: { message: string; code?: string } | null = null;
+  if (options.allowCrossSanctuary) {
+    const result = await upsertPersonaRow(personaClient, baseRow);
+    dedicatedErr = result.error;
+  } else if (existingDedicated) {
+    if (!resolvedRoomId) {
+      dedicatedErr = { message: "Sanctuary identity could not be verified." };
+    } else {
+      const { data: updatedPersona, error } = await personaClient
+        .from("character_personas")
+        .update(baseRow)
+        .eq("character_id", normalizedId)
+        .eq("room_id", resolvedRoomId)
+        .select("character_id")
+        .maybeSingle();
+      dedicatedErr = error ?? (updatedPersona ? null : { message: "Character ownership changed." });
+    }
+    if (dedicatedErr) {
+      throw new Error("This character could not be updated without changing sanctuary ownership.");
+    }
+  } else {
+    const { error } = await personaClient.from("character_personas").insert(baseRow);
+    dedicatedErr = error;
+  }
 
   // Sync or fall back to watcher_sources
-  const { data: existingRow, error: findErr } = await supabaseAdmin
-    .from("watcher_sources")
-    .select("id")
-    .eq("kind", PERSONA_SOURCE_KIND)
-    .eq("source_url", normalizedId)
-    .maybeSingle();
-
   const serialized = JSON.stringify(entry);
   let watcherFallbackErr: string | null = null;
 
-  if (existingRow?.id) {
-    const { error: updateErr } = await supabaseAdmin
+  if (!options.allowCrossSanctuary && dedicatedErr?.code === "23505") {
+    throw new Error("This character ID is already in use. Reload and try again.");
+  }
+
+  if (existingSource?.id) {
+    const { data: updatedSource, error: updateErr } = await supabaseAdmin
       .from("watcher_sources")
       .update({
         title: entry.character_name,
@@ -415,9 +507,13 @@ export async function saveCompiledCharacterAsync(
         status: "ready",
         updated_at: updatedAt,
       })
-      .eq("id", existingRow.id);
+      .eq("id", existingSource.id)
+      .eq("raw_text", existingSource.raw_text)
+      .select("id")
+      .maybeSingle();
     if (updateErr) watcherFallbackErr = updateErr.message;
-  } else if (dedicatedErr && !findErr) {
+    else if (!updatedSource) watcherFallbackErr = "Character source changed; reload and retry.";
+  } else if (dedicatedErr && !existingSourceError) {
     const { error: insertErr } = await supabaseAdmin.from("watcher_sources").insert({
       title: entry.character_name,
       kind: PERSONA_SOURCE_KIND,
@@ -428,8 +524,8 @@ export async function saveCompiledCharacterAsync(
       updated_at: updatedAt,
     });
     if (insertErr) watcherFallbackErr = insertErr.message;
-  } else if (findErr) {
-    watcherFallbackErr = findErr.message;
+  } else if (existingSourceError) {
+    watcherFallbackErr = existingSourceError.message;
   }
 
   if (dedicatedErr && watcherFallbackErr) {
@@ -438,5 +534,5 @@ export async function saveCompiledCharacterAsync(
     );
   }
 
-  return list;
+  return saveCompiledCharacter(entry);
 }

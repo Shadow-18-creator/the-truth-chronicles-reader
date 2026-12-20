@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  getOrCreateKeeperVisitorId,
+  ensureKeeperProgressToken,
   MIN_INTERVAL_GAP_MS,
   MIN_READING_DURATION_SECONDS,
   MIN_SCROLL_INTERVALS,
   MIN_SCROLL_PERCENT,
+  rememberKeeperProgressToken,
 } from "@/lib/keeper-progress";
 import { PRIMARY_ROOM_SLUG } from "@/lib/rooms";
 import { toast } from "sonner";
@@ -121,14 +122,14 @@ export function useReadingProgress(params: {
       if (!keepalive && document.visibilityState === "hidden") return;
       recordScrollCheckpoint();
       try {
-        const visitorId = getOrCreateKeeperVisitorId();
         const {
           data: { session },
         } = await supabase.auth.getSession();
+        const progressToken = await ensureKeeperProgressToken(roomSlug, session?.access_token);
         const headers: Record<string, string> = {
           "Content-Type": "application/json",
         };
-        if (visitorId) headers["x-keeper-visitor"] = visitorId;
+        if (progressToken) headers["x-keeper-progress-token"] = progressToken;
         if (session?.access_token) headers["Authorization"] = `Bearer ${session.access_token}`;
 
         const res = await fetch("/api/keeper/progress", {
@@ -145,12 +146,14 @@ export function useReadingProgress(params: {
         });
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as {
+          progressToken?: unknown;
           elapsedSeconds?: number;
           scrollIntervals?: number;
           maxScrollPercent?: number;
           completed?: boolean;
           newlyCompleted?: boolean;
         };
+        rememberKeeperProgressToken(data.progressToken);
 
         // Sync client display with server-anchored authoritative values
         if (typeof data.elapsedSeconds === "number") {

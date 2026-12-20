@@ -5,6 +5,58 @@ export const MIN_SCROLL_PERCENT = 85;
 export const MAX_HEARTBEAT_DELTA_SECONDS = 60;
 
 export const KEEPER_VISITOR_STORAGE_KEY = "truth_chronicles_keeper_visitor_id";
+export const KEEPER_PROGRESS_TOKEN_STORAGE_KEY = "truth_chronicles_keeper_progress_token";
+
+let progressTokenInitialization: Promise<string | null> | null = null;
+
+/** Reads the opaque, server-signed progress identity stored for this browser. */
+export function getKeeperProgressToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(KEEPER_PROGRESS_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Persists only a signed progress token returned by the server, never a caller-chosen UUID. */
+export function rememberKeeperProgressToken(value: unknown): void {
+  if (typeof window === "undefined" || typeof value !== "string" || value.length > 200) return;
+  try {
+    window.localStorage.setItem(KEEPER_PROGRESS_TOKEN_STORAGE_KEY, value);
+  } catch {
+    // Ignore storage quota / privacy mode errors.
+  }
+}
+
+/** Gets a signed guest identity before progress is written, sharing concurrent page requests. */
+export async function ensureKeeperProgressToken(
+  roomSlug: string,
+  accessToken?: string,
+): Promise<string | null> {
+  if (accessToken) return null;
+  const existing = getKeeperProgressToken();
+  if (existing) return existing;
+  if (typeof window === "undefined") return null;
+  if (!progressTokenInitialization) {
+    progressTokenInitialization = (async () => {
+      try {
+        const response = await fetch(
+          `/api/keeper/progress?roomSlug=${encodeURIComponent(roomSlug)}`,
+        );
+        if (!response.ok) return null;
+        const payload = (await response.json()) as { progressToken?: unknown };
+        rememberKeeperProgressToken(payload.progressToken);
+        return getKeeperProgressToken();
+      } catch {
+        return null;
+      }
+    })().finally(() => {
+      progressTokenInitialization = null;
+    });
+  }
+  return progressTokenInitialization;
+}
 
 export interface ReadingProgressState {
   elapsedSeconds: number;
