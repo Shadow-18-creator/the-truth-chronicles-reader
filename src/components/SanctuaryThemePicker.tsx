@@ -119,12 +119,14 @@ export function SanctuaryThemePicker({ roomSlug, currentThemeId }: SanctuaryThem
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-display font-semibold text-sm text-foreground flex items-center gap-1.5 truncate">
-                  {active && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
-                  {theme.name}
-                </span>
-                <Badge variant="outline" className="text-[10px] shrink-0">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-display font-semibold text-sm text-foreground flex items-center gap-1.5">
+                    {active && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
+                    <span>{theme.name}</span>
+                  </span>
+                </div>
+                <Badge variant="outline" className="text-[10px] w-fit">
                   {theme.tone === "light" ? "Light" : theme.vibe}
                 </Badge>
               </div>

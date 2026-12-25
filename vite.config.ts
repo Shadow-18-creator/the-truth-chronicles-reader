@@ -13,14 +13,22 @@ const env = loadEnv("development", process.cwd(), "");
 const publicKey = env.SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
 const projectId = env.SUPABASE_PROJECT_ID || env.VITE_SUPABASE_PROJECT_ID || "";
 const supabaseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL || "";
-const supabaseDefines = {
-  "globalThis.process.env.SUPABASE_ANON_KEY": JSON.stringify(publicKey),
-  "globalThis.process.env.SUPABASE_PROJECT_ID": JSON.stringify(projectId),
-  "globalThis.process.env.SUPABASE_URL": JSON.stringify(supabaseUrl),
-  "process.env.SUPABASE_ANON_KEY": JSON.stringify(publicKey),
-  "process.env.SUPABASE_PROJECT_ID": JSON.stringify(projectId),
-  "process.env.SUPABASE_URL": JSON.stringify(supabaseUrl),
-};
+
+// Only inline non-empty values at build time so production/Lovable Cloud builds
+// never overwrite runtime `process.env.SUPABASE_*` bindings with empty strings.
+const supabaseDefines: Record<string, string> = {};
+if (publicKey) {
+  supabaseDefines["globalThis.process.env.SUPABASE_ANON_KEY"] = JSON.stringify(publicKey);
+  supabaseDefines["process.env.SUPABASE_ANON_KEY"] = JSON.stringify(publicKey);
+}
+if (projectId) {
+  supabaseDefines["globalThis.process.env.SUPABASE_PROJECT_ID"] = JSON.stringify(projectId);
+  supabaseDefines["process.env.SUPABASE_PROJECT_ID"] = JSON.stringify(projectId);
+}
+if (supabaseUrl) {
+  supabaseDefines["globalThis.process.env.SUPABASE_URL"] = JSON.stringify(supabaseUrl);
+  supabaseDefines["process.env.SUPABASE_URL"] = JSON.stringify(supabaseUrl);
+}
 
 const baseMcpPlugin = mcpPlugin() as Plugin;
 const windowsSafeMcpPlugin: Plugin = {
