@@ -5,6 +5,7 @@ import {
   assertAdminOrSuperAdmin,
   canManageSanctuary,
   getAdminOrUserClient,
+  hasAdminRole,
 } from "@/lib/room-access.server";
 import { asRoomPlatformClient } from "@/lib/room-database.types";
 import { SANCTUARY_THEME_IDS } from "@/lib/sanctuary-themes";
@@ -227,7 +228,11 @@ export const updateSanctuaryTheme = createServerFn({ method: "POST" })
       console.error("Could not load sanctuary for theme update:", roomErr.message);
       throw new Error("Could not load sanctuary right now.");
     }
-    if (!room || !(await canManageSanctuary(context.supabase, room, context.userId))) {
+    const isPlatformAdmin = await hasAdminRole(context.supabase, context.userId);
+    if (
+      !room ||
+      (!isPlatformAdmin && !(await canManageSanctuary(context.supabase, room, context.userId)))
+    ) {
       throw new Error("Forbidden: only the sanctuary owner or Super Admin can change this theme.");
     }
 
