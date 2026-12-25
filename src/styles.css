@@ -238,6 +238,48 @@
   will-change: transform;
 }
 
+.astral-css-space {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(ellipse at bottom, #1b2735 0%, #090a0f 100%);
+  overflow: hidden;
+}
+
+@keyframes astral-twinkle {
+  0% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.astral-css-stars {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background: transparent;
+  border-radius: 50%;
+  box-shadow:
+    10vw 20vh #fff,
+    25vw 80vh #fff,
+    40vw 15vh #a8d8ff,
+    55vw 60vh #fff,
+    70vw 30vh #f4d06f,
+    85vw 85vh #fff,
+    15vw 50vh #fff,
+    33vw 35vh #fff,
+    62vw 12vh #a8d8ff,
+    78vw 48vh #fff,
+    92vw 22vh #fff,
+    5vw 90vh #f4d06f,
+    48vw 72vh #fff,
+    81vw 67vh #fff,
+    19vw 10vh #fff;
+  animation: astral-twinkle 4s infinite alternate;
+}
+
 .astral-nebula-1 {
   top: -12%;
   left: -8%;
