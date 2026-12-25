@@ -1,8 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { assertAdminOrSuperAdmin, getAdminOrUserClient } from "@/lib/room-access.server";
+import {
+  assertAdminOrSuperAdmin,
+  canManageSanctuary,
+  getAdminOrUserClient,
+} from "@/lib/room-access.server";
 import { asRoomPlatformClient } from "@/lib/room-database.types";
+import { SANCTUARY_THEME_IDS } from "@/lib/sanctuary-themes";
 
 const createRoomSchema = z
   .object({
@@ -192,4 +197,59 @@ export const claimPrimarySanctuary = createServerFn({ method: "POST" })
 
     if (error) throw new Error(`Could not register primary sanctuary: ${error.message}`);
     return room;
+  });
+
+const updateThemeSchema = z
+  .object({
+    roomSlug: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    themeId: z.enum(SANCTUARY_THEME_IDS),
+  })
+  .strict();
+
+/** Updates the uniform Swift-mode visual theme for a sanctuary (owner or Super Admin only). */
+export const updateSanctuaryTheme = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => updateThemeSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const db = await getAdminOrUserClient(context.supabase);
+    const { data: room, error: roomErr } = await db
+      .from("rooms")
+      .select("id, slug, author_id")
+      .eq("slug", data.roomSlug)
+      .maybeSingle();
+
+    if (roomErr) {
+      console.error("Could not load sanctuary for theme update:", roomErr.message);
+      throw new Error("Could not load sanctuary right now.");
+    }
+    if (!room || !(await canManageSanctuary(context.supabase, room, context.userId))) {
+      throw new Error("Forbidden: only the sanctuary owner or Super Admin can change this theme.");
+    }
+
+    const { error: updErr } = await (
+      db as unknown as {
+        from: (t: "rooms") => {
+          update: (vals: { theme_id: string }) => {
+            eq: (col: string, val: string) => Promise<{ error: { message: string } | null }>;
+          };
+        };
+      }
+    )
+      .from("rooms")
+      .update({ theme_id: data.themeId })
+      .eq("id", room.id);
+
+    if (updErr) {
+      console.error("Could not update sanctuary theme:", updErr.message);
+      throw new Error(
+        "Could not save sanctuary theme. Ensure the sanctuary_themes migration has been applied.",
+      );
+    }
+
+    return { slug: room.slug, themeId: data.themeId };
   });

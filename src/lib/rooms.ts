@@ -15,6 +15,7 @@ export type Room = {
   is_featured: boolean | null;
   status: string | null;
   created_at: string | null;
+  theme_id?: string | null;
 };
 
 export const PRIMARY_ROOM_SLUG = "the-boy-who-saw-the-truth";
@@ -34,6 +35,7 @@ export const PRIMARY_ROOM_FALLBACK: Room = {
   is_featured: true,
   status: "published",
   created_at: "2026-01-01T00:00:00.000Z",
+  theme_id: "obsidian-gold",
 };
 
 function isMissingRoomsTableError(message: string): boolean {
@@ -46,7 +48,16 @@ function isMissingRoomsTableError(message: string): boolean {
 }
 
 const ROOM_COLUMNS =
+  "id, slug, title, author_name, author_id, description, genre, tags, cover_url, banner_url, is_featured, status, created_at, theme_id";
+const ROOM_COLUMNS_LEGACY =
   "id, slug, title, author_name, author_id, description, genre, tags, cover_url, banner_url, is_featured, status, created_at";
+
+function isMissingThemeColumnError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("theme_id") && (lower.includes("does not exist") || lower.includes("schema"))
+  );
+}
 
 export async function fetchRooms(searchQuery?: string): Promise<Room[]> {
   let query = asRoomPlatformClient(supabase)
@@ -61,7 +72,24 @@ export async function fetchRooms(searchQuery?: string): Promise<Room[]> {
     query = query.or(`title.ilike.${q},author_name.ilike.${q},description.ilike.${q}`);
   }
 
-  const { data, error } = await query;
+  let { data, error } = await query;
+  if (error && isMissingThemeColumnError(error.message)) {
+    let fallbackQuery = asRoomPlatformClient(supabase)
+      .from("rooms")
+      .select(ROOM_COLUMNS_LEGACY)
+      .eq("status", "published")
+      .order("is_featured", { ascending: false })
+      .order("created_at", { ascending: false });
+    if (searchQuery?.trim()) {
+      const q = `%${searchQuery.trim().toLowerCase()}%`;
+      fallbackQuery = fallbackQuery.or(
+        `title.ilike.${q},author_name.ilike.${q},description.ilike.${q}`,
+      );
+    }
+    const retry = await fallbackQuery;
+    data = retry.data as typeof data;
+    error = retry.error;
+  }
   if (error) {
     if (isMissingRoomsTableError(error.message)) {
       if (!searchQuery?.trim()) return [PRIMARY_ROOM_FALLBACK];
@@ -72,15 +100,25 @@ export async function fetchRooms(searchQuery?: string): Promise<Room[]> {
     }
     throw new Error(`Could not load sanctuaries: ${error.message}`);
   }
-  return data ?? [];
+  return (data ?? []) as unknown as Room[];
 }
 
 export async function fetchRoomBySlug(slug: string): Promise<Room | null> {
-  const { data, error } = await asRoomPlatformClient(supabase)
+  let { data, error } = await asRoomPlatformClient(supabase)
     .from("rooms")
     .select(ROOM_COLUMNS)
     .eq("slug", slug)
     .maybeSingle();
+
+  if (error && isMissingThemeColumnError(error.message)) {
+    const retry = await asRoomPlatformClient(supabase)
+      .from("rooms")
+      .select(ROOM_COLUMNS_LEGACY)
+      .eq("slug", slug)
+      .maybeSingle();
+    data = retry.data as typeof data;
+    error = retry.error;
+  }
 
   if (error) {
     if (slug === PRIMARY_ROOM_SLUG && isMissingRoomsTableError(error.message)) {
@@ -91,5 +129,5 @@ export async function fetchRoomBySlug(slug: string): Promise<Room | null> {
   if (!data && slug === PRIMARY_ROOM_SLUG) {
     return PRIMARY_ROOM_FALLBACK;
   }
-  return data;
+  return data as unknown as Room | null;
 }

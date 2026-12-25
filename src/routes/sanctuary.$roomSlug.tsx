@@ -1,6 +1,7 @@
 import { createFileRoute, Outlet, Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { fetchRoomBySlug, type Room } from "@/lib/rooms";
+import { normalizeSanctuaryThemeId } from "@/lib/sanctuary-themes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,8 +69,10 @@ function SanctuaryLayout() {
     );
   }
 
+  const themeId = normalizeSanctuaryThemeId(room.theme_id);
+
   return (
-    <div className="min-h-screen bg-background">
+    <div data-sanctuary-theme={themeId} className="min-h-screen bg-background text-foreground">
       {/* Sanctuary Sub-Header & Navigation */}
       <div className="sticky top-16 z-30 border-b border-border/50 backdrop-blur-md bg-card/60">
         <div className="container mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
