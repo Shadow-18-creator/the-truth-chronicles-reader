@@ -217,18 +217,98 @@ export const updateSanctuaryTheme = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => updateThemeSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const db = await getAdminOrUserClient(context.supabase);
-    const { data: room, error: roomErr } = await db
+    const isPlatformAdmin = await hasAdminRole(context.supabase, context.userId);
+    let db = await getAdminOrUserClient(context.supabase);
+
+    let { data: room, error: roomErr } = await db
       .from("rooms")
       .select("id, slug, author_id")
       .eq("slug", data.roomSlug)
       .maybeSingle();
 
-    if (roomErr) {
-      console.error("Could not load sanctuary for theme update:", roomErr.message);
-      throw new Error("Could not load sanctuary right now.");
+    if (roomErr && db !== asRoomPlatformClient(context.supabase)) {
+      console.warn(
+        "Admin rooms lookup failed during theme update, retrying with caller client:",
+        roomErr.message,
+      );
+      db = asRoomPlatformClient(context.supabase);
+      const retry = await db
+        .from("rooms")
+        .select("id, slug, author_id")
+        .eq("slug", data.roomSlug)
+        .maybeSingle();
+      room = retry.data;
+      roomErr = retry.error;
     }
-    const isPlatformAdmin = await hasAdminRole(context.supabase, context.userId);
+
+    if (roomErr) {
+      const lower = roomErr.message.toLowerCase();
+      console.error("Could not load sanctuary for theme update:", roomErr.message);
+      if (
+        lower.includes("could not find the table") ||
+        lower.includes("pgrst205") ||
+        lower.includes('relation "public.rooms" does not exist')
+      ) {
+        throw new Error(
+          "The rooms table is missing in Supabase. Run the multi_room_super_platform and sanctuary_themes migrations.",
+        );
+      }
+      throw new Error(`Could not load sanctuary right now: ${roomErr.message}`);
+    }
+
+    if (!room && isPlatformAdmin && data.roomSlug === "the-boy-who-saw-the-truth") {
+      const { data: profile } = await context.supabase
+        .from("profiles")
+        .select("display_name, username")
+        .eq("id", context.userId)
+        .maybeSingle();
+      const ownerName = profile?.display_name?.trim() || profile?.username?.trim() || "Super Admin";
+      const { data: created, error: createErr } = await (
+        db as unknown as {
+          from: (t: "rooms") => {
+            upsert: (
+              vals: Record<string, unknown>,
+              opts: { onConflict: string },
+            ) => {
+              select: (cols: string) => {
+                single: () => Promise<{
+                  data: { id: string; slug: string; author_id: string | null } | null;
+                  error: { message: string } | null;
+                }>;
+              };
+            };
+          };
+        }
+      )
+        .from("rooms")
+        .upsert(
+          {
+            slug: "the-boy-who-saw-the-truth",
+            title: "The Boy Who Saw The Truth",
+            author_name: ownerName,
+            author_id: context.userId,
+            description:
+              "A serial novel of veils and shadows. Journey with the seeker through mystical halls, hidden lore, and forgotten truths.",
+            genre: "Dark Fantasy",
+            tags: ["chronicle", "mystery", "magic", "prophecy"],
+            is_featured: true,
+            status: "published",
+            theme_id: data.themeId,
+          },
+          { onConflict: "slug" },
+        )
+        .select("id, slug, author_id")
+        .single();
+
+      if (createErr || !created) {
+        console.error("Could not auto-register primary sanctuary:", createErr?.message);
+        throw new Error(
+          "Could not save sanctuary theme. Ensure the sanctuary_themes migration has been applied.",
+        );
+      }
+      return { slug: created.slug, themeId: data.themeId };
+    }
+
     if (
       !room ||
       (!isPlatformAdmin && !(await canManageSanctuary(context.supabase, room, context.userId)))
