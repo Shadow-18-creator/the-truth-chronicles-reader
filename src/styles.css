@@ -196,3 +196,116 @@
     animation: shimmer 3s ease-in-out infinite;
   }
 }
+
+/* ============================================================================
+ * Astral Mode — Immersive gold & blue layered atmosphere (zero layout shift)
+ * Active only when html[data-ui-mode="astral"]. Swift Mode stays static & fast.
+ * ============================================================================ */
+
+@keyframes astral-drift-1 {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4%, 3%, 0) scale(1.08);
+  }
+}
+
+@keyframes astral-drift-2 {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1.05);
+  }
+  50% {
+    transform: translate3d(-5%, -4%, 0) scale(1);
+  }
+}
+
+@keyframes astral-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.astral-nebula {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(72px);
+  will-change: transform;
+}
+
+.astral-nebula-1 {
+  top: -12%;
+  left: -8%;
+  width: 55vw;
+  height: 55vw;
+  max-width: 720px;
+  max-height: 720px;
+  background: radial-gradient(circle, oklch(0.42 0.16 260 / 32%) 0%, transparent 70%);
+  animation: astral-drift-1 22s ease-in-out infinite;
+}
+
+.astral-nebula-2 {
+  bottom: -18%;
+  right: -10%;
+  width: 60vw;
+  height: 60vw;
+  max-width: 780px;
+  max-height: 780px;
+  background: radial-gradient(circle, oklch(0.36 0.14 235 / 28%) 0%, transparent 70%);
+  animation: astral-drift-2 28s ease-in-out infinite;
+}
+
+.astral-nebula-3 {
+  top: 32%;
+  left: 38%;
+  width: 42vw;
+  height: 42vw;
+  max-width: 540px;
+  max-height: 540px;
+  background: radial-gradient(circle, oklch(0.78 0.14 80 / 12%) 0%, transparent 68%);
+  animation: astral-drift-1 30s ease-in-out infinite reverse;
+}
+
+.astral-astrolabe {
+  color: oklch(0.82 0.14 82);
+  animation: astral-spin 110s linear infinite;
+  will-change: transform;
+}
+
+html[data-ui-mode="astral"] body {
+  background: radial-gradient(
+    ellipse at top,
+    oklch(0.18 0.065 262) 0%,
+    oklch(0.11 0.04 265) 55%,
+    oklch(0.08 0.03 268) 100%
+  );
+  background-attachment: fixed;
+}
+
+html[data-ui-mode="astral"] header {
+  box-shadow: 0 4px 30px oklch(0.78 0.14 80 / 8%);
+  border-bottom-color: oklch(0.78 0.14 80 / 28%);
+}
+
+html[data-ui-mode="astral"] main a:hover,
+html[data-ui-mode="astral"] main button:hover {
+  transition-duration: 220ms;
+}
+
+html[data-ui-mode="astral"] .text-glow {
+  text-shadow:
+    0 0 28px oklch(0.82 0.16 82 / 55%),
+    0 0 60px oklch(0.55 0.18 260 / 28%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .astral-nebula,
+  .astral-astrolabe {
+    animation: none;
+  }
+}

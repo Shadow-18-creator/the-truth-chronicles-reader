@@ -16,10 +16,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { getPublicWatcherConfig } from "@/lib/watcher.functions";
 import { KEEPER_DAILY_LIMIT, KEEPER_NAME } from "@/lib/keeper";
-import {
-  ensureKeeperProgressToken,
-  getOrCreateKeeperVisitorId,
-} from "@/lib/keeper-progress";
+import { ensureKeeperProgressToken, getOrCreateKeeperVisitorId } from "@/lib/keeper-progress";
 import { PRIMARY_ROOM_SLUG } from "@/lib/rooms";
 import { supabase } from "@/integrations/supabase/client";
 

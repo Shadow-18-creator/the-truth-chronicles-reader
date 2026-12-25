@@ -104,9 +104,7 @@ export async function resolveGuestKeeperProgressIdentity(
   if (existingId) return { readerKey: `visitor:${existingId}` };
   const progressToken = await createKeeperProgressToken(secret);
   const visitorId = progressToken.split(".")[0];
-  return visitorId
-    ? { readerKey: `visitor:${visitorId}`, progressToken }
-    : { readerKey: null };
+  return visitorId ? { readerKey: `visitor:${visitorId}`, progressToken } : { readerKey: null };
 }
 
 /** Confirms a progress update targets the published chapter the reader actually opened. */
@@ -117,9 +115,9 @@ export function isPublishedProgressChapter(
 ): boolean {
   return Boolean(
     chapter &&
-      chapter.published_at &&
-      chapter.id === requestedId &&
-      chapter.number === requestedNumber,
+    chapter.published_at &&
+    chapter.id === requestedId &&
+    chapter.number === requestedNumber,
   );
 }
 
@@ -367,7 +365,9 @@ function getActiveStore(): KeeperProgressStore {
 }
 
 /** Resolves authenticated progress or a guest identity signed by this server. */
-export async function resolveKeeperReaderIdentity(request: Request): Promise<KeeperProgressIdentity> {
+export async function resolveKeeperReaderIdentity(
+  request: Request,
+): Promise<KeeperProgressIdentity> {
   const authHeader = request.headers.get("authorization");
   if (authHeader?.startsWith("Bearer ")) {
     const token = authHeader.slice("Bearer ".length).trim();

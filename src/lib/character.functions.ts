@@ -275,22 +275,23 @@ export const saveCharacterPersona = createServerFn({ method: "POST" })
         .maybeSingle();
       room = roomRow;
     }
-    await requireCharacterAdministrator(context.userId, async (userId) =>
-      isAdmin || (await canManageSanctuary(context.supabase, room, userId)),
+    await requireCharacterAdministrator(
+      context.userId,
+      async (userId) => isAdmin || (await canManageSanctuary(context.supabase, room, userId)),
     );
     if (!isAdmin && (!data.roomSlug || !room)) {
       throw new Error("Forbidden: sanctuary owner or admin access required.");
     }
 
     const characterId = data.character_id.trim().toLowerCase();
-    const { getCompiledCharacterAsync, isCharacterAssignedToSanctuary, saveCompiledCharacterAsync } =
-      await import("@/lib/character-store.server");
+    const {
+      getCompiledCharacterAsync,
+      isCharacterAssignedToSanctuary,
+      saveCompiledCharacterAsync,
+    } = await import("@/lib/character-store.server");
     if (!isAdmin) {
       const existing = await getCompiledCharacterAsync(characterId);
-      if (
-        existing &&
-        !isCharacterAssignedToSanctuary(existing, data.roomSlug, room?.id ?? null)
-      ) {
+      if (existing && !isCharacterAssignedToSanctuary(existing, data.roomSlug, room?.id ?? null)) {
         throw new Error("This character belongs to another sanctuary.");
       }
     }
@@ -302,17 +303,20 @@ export const saveCharacterPersona = createServerFn({ method: "POST" })
       data.roomSlug,
     );
 
-    await saveCompiledCharacterAsync({
-      character_id: characterId,
-      character_name: data.character_name.trim(),
-      raw_personality: data.raw_personality.trim(),
-      event_context: data.event_context.trim(),
-      compiled_system_prompt: compiledPrompt,
-      deployment_status: "deployed",
-      updated_at: new Date().toISOString(),
-      room_slug: data.roomSlug,
-      room_id: room?.id ?? null,
-    }, { allowCrossSanctuary: isAdmin });
+    await saveCompiledCharacterAsync(
+      {
+        character_id: characterId,
+        character_name: data.character_name.trim(),
+        raw_personality: data.raw_personality.trim(),
+        event_context: data.event_context.trim(),
+        compiled_system_prompt: compiledPrompt,
+        deployment_status: "deployed",
+        updated_at: new Date().toISOString(),
+        room_slug: data.roomSlug,
+        room_id: room?.id ?? null,
+      },
+      { allowCrossSanctuary: isAdmin },
+    );
 
     return {
       success: true,

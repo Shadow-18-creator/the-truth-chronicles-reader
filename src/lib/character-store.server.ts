@@ -162,8 +162,14 @@ type CharacterPersonasClient = {
       row: Omit<CompiledCharacter, "room_slug">,
     ) => Promise<{ error: { message: string; code?: string } | null }>;
     update: (row: Omit<CompiledCharacter, "room_slug">) => {
-      eq: (col: string, val: string) => {
-        eq: (col2: string, val2: string) => {
+      eq: (
+        col: string,
+        val: string,
+      ) => {
+        eq: (
+          col2: string,
+          val2: string,
+        ) => {
           select: (cols: string) => {
             maybeSingle: () => Promise<{
               data: { character_id: string } | null;
@@ -396,7 +402,6 @@ export async function saveCompiledCharacterAsync(
     .eq("character_id", normalizedId)
     .maybeSingle();
 
-
   if (!options.allowCrossSanctuary) {
     if (existingSourceError || existingDedicatedError) {
       throw new Error("Could not verify this character's sanctuary ownership.");
@@ -411,16 +416,15 @@ export async function saveCompiledCharacterAsync(
       }
     }
     const localPersona = getCompiledCharacter(normalizedId);
-    if (localPersona && !isCharacterAssignedToSanctuary(localPersona, character.room_slug, resolvedRoomId)) {
+    if (
+      localPersona &&
+      !isCharacterAssignedToSanctuary(localPersona, character.room_slug, resolvedRoomId)
+    ) {
       throw new Error("This character belongs to another sanctuary.");
     }
     if (
       existingDedicated &&
-      !isCharacterAssignedToSanctuary(
-        existingDedicated,
-        character.room_slug,
-        resolvedRoomId,
-      )
+      !isCharacterAssignedToSanctuary(existingDedicated, character.room_slug, resolvedRoomId)
     ) {
       throw new Error("This character belongs to another sanctuary.");
     }

@@ -7,13 +7,27 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/lib/auth-context";
+import { UiModeProvider, useUiMode } from "@/lib/ui-mode";
 import { SiteHeader } from "@/components/SiteHeader";
+import { UiModePicker } from "@/components/UiModePicker";
 import { Toaster } from "@/components/ui/sonner";
+
+const LazyAstralAtmosphere = lazy(() => import("@/components/AstralAtmosphere"));
+
+function AstralLayer() {
+  const { mode } = useUiMode();
+  if (mode !== "astral") return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyAstralAtmosphere />
+    </Suspense>
+  );
+}
 
 function NotFoundComponent() {
   return (
@@ -144,6 +158,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           url: "https://the-truth-chronicles-reader.lovable.app",
         }),
       },
+      {
+        children: `try{var m=localStorage.getItem("ttc_ui_mode");document.documentElement.dataset.uiMode=(m==="astral"||m==="swift")?m:"swift";}catch(e){document.documentElement.dataset.uiMode="swift";}`,
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -172,19 +189,23 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <div className="min-h-screen flex flex-col">
-          <SiteHeader />
-          <main className="flex-1">
-            <Outlet />
-          </main>
-          <footer className="border-t border-border/40 py-8 text-center text-sm text-muted-foreground">
-            <p className="font-display tracking-widest text-xs uppercase">
-              The Boy Who Saw The Truth
-            </p>
-            <p className="mt-2">Tread softly — the veil is thin.</p>
-          </footer>
-        </div>
-        <Toaster />
+        <UiModeProvider>
+          <AstralLayer />
+          <div className="min-h-screen flex flex-col">
+            <SiteHeader />
+            <main className="flex-1">
+              <Outlet />
+            </main>
+            <footer className="border-t border-border/40 py-8 text-center text-sm text-muted-foreground">
+              <p className="font-display tracking-widest text-xs uppercase">
+                The Boy Who Saw The Truth
+              </p>
+              <p className="mt-2">Tread softly — the veil is thin.</p>
+            </footer>
+          </div>
+          <UiModePicker />
+          <Toaster />
+        </UiModeProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

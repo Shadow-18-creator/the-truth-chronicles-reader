@@ -207,7 +207,9 @@ export const Route = createFileRoute("/api/watcher/chat")({
                   .select("number, title, summary, published_at")
                   .not("published_at", "is", null);
                 return roomDatabase.usesPlatformDatabase
-                  ? roomChapters.eq("room_id", requestedRoom.id).order("number", { ascending: true })
+                  ? roomChapters
+                      .eq("room_id", requestedRoom.id)
+                      .order("number", { ascending: true })
                   : roomChapters.order("number", { ascending: true });
               }
               if (

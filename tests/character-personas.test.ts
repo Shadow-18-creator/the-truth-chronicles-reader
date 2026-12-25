@@ -56,9 +56,7 @@ describe("Character Personas & Primary Sanctuary Fallback", () => {
     const persona = { room_id: "room-a", room_slug: "sanctuary-a" };
     expect(isCharacterAssignedToSanctuary(persona, "sanctuary-a", "room-a")).toBe(true);
     expect(isCharacterAssignedToSanctuary(persona, "sanctuary-b", "room-b")).toBe(false);
-    expect(isCharacterAssignedToSanctuary({ room_id: null }, "sanctuary-a", "room-a")).toBe(
-      false,
-    );
+    expect(isCharacterAssignedToSanctuary({ room_id: null }, "sanctuary-a", "room-a")).toBe(false);
   });
 
   it("throws explicitly when both character_personas and watcher_sources persistence fail", async () => {

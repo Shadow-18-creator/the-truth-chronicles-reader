@@ -141,7 +141,9 @@ describe("Firebase auth configuration & session bridge", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
-          users: [{ localId: "firebase-user-1", email: "unverified@example.com", emailVerified: false }],
+          users: [
+            { localId: "firebase-user-1", email: "unverified@example.com", emailVerified: false },
+          ],
         }),
         { status: 200 },
       ),

@@ -47,12 +47,15 @@ export const Route = createFileRoute("/api/keeper/progress")({
           const roomSlug = url.searchParams.get("roomSlug")?.trim() || PRIMARY_ROOM_SLUG;
           const identity = await resolveKeeperReaderIdentity(request);
           if (!identity.readerKey) {
-            return progressResponse({
-              completedChapters: [],
-              totalReadingSeconds: 0,
-              totalScrollIntervals: 0,
-              chapters: [],
-            }, identity);
+            return progressResponse(
+              {
+                completedChapters: [],
+                totalReadingSeconds: 0,
+                totalScrollIntervals: 0,
+                chapters: [],
+              },
+              identity,
+            );
           }
 
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -62,12 +65,15 @@ export const Route = createFileRoute("/api/keeper/progress")({
             .eq("slug", roomSlug)
             .maybeSingle();
           if (!room?.id) {
-            return progressResponse({
-              completedChapters: [],
-              totalReadingSeconds: 0,
-              totalScrollIntervals: 0,
-              chapters: [],
-            }, identity);
+            return progressResponse(
+              {
+                completedChapters: [],
+                totalReadingSeconds: 0,
+                totalScrollIntervals: 0,
+                chapters: [],
+              },
+              identity,
+            );
           }
 
           const summary = await getReaderActivitySummary(identity.readerKey, room.id);

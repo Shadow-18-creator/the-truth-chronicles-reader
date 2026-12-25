@@ -23,8 +23,10 @@ import {
   Pencil,
   Eye,
   Sparkles,
+  Zap,
 } from "lucide-react";
 import { SeekerAvatar } from "@/components/SeekerAvatar";
+import { useUiMode } from "@/lib/ui-mode";
 
 const navItems = [
   { to: "/explore", label: "Sanctuaries", icon: Sparkles },
@@ -41,6 +43,7 @@ const navItems = [
 
 export function SiteHeader() {
   const { user, isAdmin, isSuperAdmin, signOut } = useAuth();
+  const { mode, toggleMode } = useUiMode();
   const fetchHeaderProfile = useServerFn(getHeaderProfile);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { data: profile } = useQuery({
@@ -126,6 +129,33 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleMode}
+            title={
+              mode === "astral"
+                ? "Switch to Swift Mode (fast, low-power)"
+                : "Switch to Astral Mode (immersive gold & blue)"
+            }
+            aria-label={mode === "astral" ? "Switch to Swift Mode" : "Switch to Astral Mode"}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-sans transition-colors ${
+              mode === "astral"
+                ? "border-primary/60 bg-primary/15 text-primary"
+                : "border-border/60 bg-muted/40 text-muted-foreground hover:text-foreground hover:border-primary/40"
+            }`}
+          >
+            {mode === "astral" ? (
+              <>
+                <Sparkles className="h-3 w-3" />
+                <span className="hidden sm:inline">Astral</span>
+              </>
+            ) : (
+              <>
+                <Zap className="h-3 w-3" />
+                <span className="hidden sm:inline">Swift</span>
+              </>
+            )}
+          </button>
           {user ? (
             <>
               <DropdownMenu>

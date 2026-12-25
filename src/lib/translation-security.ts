@@ -1,8 +1,5 @@
 export type TranslationWriteAction =
-  | "insert"
-  | "replace_unreviewed"
-  | "preserve_unreviewed"
-  | "preserve_reviewed";
+  "insert" | "replace_unreviewed" | "preserve_unreviewed" | "preserve_reviewed";
 
 /** Allows shared automatic writes only for new translations or admin regeneration. */
 export function getTranslationWriteAction(
