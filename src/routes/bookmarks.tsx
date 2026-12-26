@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { Bookmark } from "lucide-react";
 
 export const Route = createFileRoute("/bookmarks")({
@@ -16,7 +17,11 @@ export const Route = createFileRoute("/bookmarks")({
       { name: "robots", content: "noindex" },
     ],
   }),
-  component: BookmarksPage,
+  component: () => (
+    <ProtectedRoute redirectTo="/bookmarks" loadingText="Loading your bookmarks…">
+      <BookmarksPage />
+    </ProtectedRoute>
+  ),
 });
 
 type BookmarkedChapterItem = {

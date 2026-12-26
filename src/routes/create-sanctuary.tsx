@@ -1,7 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/lib/auth-context";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { createRoomForAuthor } from "@/lib/room-setup.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,11 +11,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/create-sanctuary")({
-  component: CreateSanctuaryPage,
+  component: () => (
+    <ProtectedRoute redirectTo="/create-sanctuary">
+      <CreateSanctuaryPage />
+    </ProtectedRoute>
+  ),
 });
 
 function CreateSanctuaryPage() {
-  const { user, loading } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const createRoom = useServerFn(createRoomForAuthor);
   const [title, setTitle] = useState("");
@@ -23,12 +28,6 @@ function CreateSanctuaryPage() {
   const [description, setDescription] = useState("");
   const [genre, setGenre] = useState("Fantasy");
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (!loading && !user) {
-      void navigate({ to: "/auth", search: { next: "/create-sanctuary" } });
-    }
-  }, [loading, user, navigate]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -54,7 +53,6 @@ function CreateSanctuaryPage() {
     }
   };
 
-  if (loading) return <div className="container mx-auto px-4 py-20 text-center">Loading…</div>;
   if (!user) return null;
 
   return (

@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth-context";
-import { useEffect, useState } from "react";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
@@ -37,11 +38,19 @@ export const Route = createFileRoute("/super-admin")({
   head: () => ({
     meta: [{ title: "Super Admin Platform Hub" }, { name: "robots", content: "noindex" }],
   }),
-  component: SuperAdminPage,
+  component: () => (
+    <ProtectedRoute
+      requireSuperAdmin
+      redirectTo="/super-admin"
+      loadingText="Verifying Super Admin…"
+    >
+      <SuperAdminPage />
+    </ProtectedRoute>
+  ),
 });
 
 function SuperAdminPage() {
-  const { user, isSuperAdmin, loading } = useAuth();
+  const { user, isSuperAdmin } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -49,12 +58,6 @@ function SuperAdminPage() {
   const createSanctuaryFn = useServerFn(superAdminCreateSanctuary);
   const assignOwnerFn = useServerFn(assignSanctuaryOwner);
   const claimPrimaryFn = useServerFn(claimPrimarySanctuary);
-
-  useEffect(() => {
-    if (!loading && (!user || !isSuperAdmin)) {
-      navigate({ to: "/auth" });
-    }
-  }, [loading, user, isSuperAdmin, navigate]);
 
   const { data: rooms = [], refetch } = useQuery({
     queryKey: ["super-admin-rooms"],
@@ -152,28 +155,7 @@ function SuperAdminPage() {
     }
   };
 
-  if (loading || !user) {
-    return (
-      <div className="container mx-auto px-4 py-20 text-center text-muted-foreground">
-        Verifying Super Admin…
-      </div>
-    );
-  }
-
-  if (!isSuperAdmin) {
-    return (
-      <div className="container mx-auto max-w-md px-4 py-20 text-center">
-        <ShieldCheck className="mx-auto mb-4 h-12 w-12 text-destructive" />
-        <h1 className="font-display text-2xl font-bold">Access Restricted</h1>
-        <p className="mt-2 text-muted-foreground">
-          Only the platform Super Admin can access this hub.
-        </p>
-        <Button asChild className="mt-6" variant="outline">
-          <Link to="/">Return to Platform</Link>
-        </Button>
-      </div>
-    );
-  }
+  if (!user) return null;
 
   return (
     <div className="container mx-auto max-w-6xl px-4 py-12">
