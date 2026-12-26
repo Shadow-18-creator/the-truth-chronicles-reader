@@ -86,31 +86,7 @@ truth-chronicles-reader-multiverse/
 
 ---
 
-## Getting Started
 
-### Prerequisites
-
-- **Node.js** 20+ (tested on Node.js 22/26) and **npm**
-- A **Supabase** project (with migrations from `supabase/migrations/` applied)
-
-### Installation
-
-```bash
-# 1. Install dependencies
-npm install
-
-# 2. Create your local environment file from the template
-cp .env.example .env
-
-# 3. Fill in your Supabase and API keys inside .env
-#    Generate ROOM_CREDENTIALS_MASTER_KEY with:
-node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-
-# 4. Start the development server
-npm run dev
-```
-
----
 
 ## Environment Variables
 
