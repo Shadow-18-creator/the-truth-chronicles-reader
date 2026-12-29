@@ -8,7 +8,12 @@ import {
   hasAdminRole,
 } from "@/lib/room-access.server";
 import { asRoomPlatformClient } from "@/lib/room-database.types";
-import { SANCTUARY_THEME_IDS } from "@/lib/sanctuary-themes";
+import {
+  DEFAULT_SANCTUARY_THEME_ID,
+  normalizeSanctuaryThemeId,
+  SANCTUARY_THEME_IDS,
+  type SanctuaryThemeId,
+} from "@/lib/sanctuary-themes";
 
 const createRoomSchema = z
   .object({
@@ -200,6 +205,186 @@ export const claimPrimarySanctuary = createServerFn({ method: "POST" })
     return room;
   });
 
+const SANCTUARY_THEME_SOURCE_KIND = "sanctuary_theme";
+
+const roomSlugSchema = z
+  .object({
+    roomSlug: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  })
+  .strict();
+
+function isMissingRoomsOrThemeError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("could not find the table") ||
+    lower.includes("pgrst205") ||
+    lower.includes('relation "public.rooms" does not exist') ||
+    (lower.includes("theme_id") && (lower.includes("does not exist") || lower.includes("schema")))
+  );
+}
+
+function parseSavedTheme(rawText: string | null | undefined): SanctuaryThemeId | null {
+  if (!rawText) return null;
+  try {
+    const parsed = JSON.parse(rawText) as { themeId?: unknown };
+    return typeof parsed?.themeId === "string" ? normalizeSanctuaryThemeId(parsed.themeId) : null;
+  } catch {
+    return null;
+  }
+}
+
+type WatcherSourcesClient = {
+  from: (table: "watcher_sources") => {
+    select: (cols: string) => {
+      eq: (
+        col: string,
+        val: string,
+      ) => {
+        eq: (
+          col2: string,
+          val2: string,
+        ) => {
+          order: (
+            col3: string,
+            opts: { ascending: boolean },
+          ) => {
+            limit: (n: number) => {
+              maybeSingle: () => Promise<{
+                data: { id?: string; raw_text?: string } | null;
+                error: { message: string } | null;
+              }>;
+            };
+          };
+        };
+      };
+    };
+    insert: (vals: Record<string, unknown>) => Promise<{ error: { message: string } | null }>;
+    update: (vals: Record<string, unknown>) => {
+      eq: (col: string, val: string) => Promise<{ error: { message: string } | null }>;
+    };
+  };
+};
+
+async function saveThemeFallback(
+  db: unknown,
+  roomSlug: string,
+  themeId: SanctuaryThemeId,
+  userId: string,
+): Promise<void> {
+  const client = db as WatcherSourcesClient;
+  const now = new Date().toISOString();
+  const payload = JSON.stringify({ roomSlug, themeId, updatedBy: userId, updatedAt: now });
+
+  const { data: existing, error: findErr } = await client
+    .from("watcher_sources")
+    .select("id")
+    .eq("kind", SANCTUARY_THEME_SOURCE_KIND)
+    .eq("source_url", roomSlug)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (findErr) {
+    throw new Error(`Could not look up saved theme record: ${findErr.message}`);
+  }
+
+  if (existing?.id) {
+    const { error: updErr } = await client
+      .from("watcher_sources")
+      .update({
+        title: `Sanctuary Theme: ${roomSlug}`,
+        raw_text: payload,
+        status: "ready",
+        updated_at: now,
+      })
+      .eq("id", existing.id);
+    if (updErr) throw new Error(`Could not update sanctuary theme: ${updErr.message}`);
+    return;
+  }
+
+  const { error: insErr } = await client.from("watcher_sources").insert({
+    kind: SANCTUARY_THEME_SOURCE_KIND,
+    title: `Sanctuary Theme: ${roomSlug}`,
+    source_url: roomSlug,
+    raw_text: payload,
+    status: "ready",
+    chunk_count: 0,
+    created_by: userId,
+    updated_at: now,
+  });
+  if (insErr) throw new Error(`Could not save sanctuary theme: ${insErr.message}`);
+}
+
+/** Public read of a sanctuary's active Swift-mode theme (rooms.theme_id, with watcher_sources fallback). */
+export const getSanctuaryTheme = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => roomSlugSchema.parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    try {
+      const { data: room, error: roomErr } = await (
+        supabaseAdmin as unknown as {
+          from: (t: "rooms") => {
+            select: (cols: string) => {
+              eq: (
+                col: string,
+                val: string,
+              ) => {
+                maybeSingle: () => Promise<{
+                  data: { theme_id?: string | null } | null;
+                  error: { message: string } | null;
+                }>;
+              };
+            };
+          };
+        }
+      )
+        .from("rooms")
+        .select("theme_id")
+        .eq("slug", data.roomSlug)
+        .maybeSingle();
+
+      if (!roomErr && room?.theme_id) {
+        return {
+          roomSlug: data.roomSlug,
+          themeId: normalizeSanctuaryThemeId(room.theme_id),
+          storage: "rooms" as const,
+        };
+      }
+    } catch {
+      // Fall through to watcher_sources lookup.
+    }
+
+    try {
+      const { data: saved } = await (supabaseAdmin as unknown as WatcherSourcesClient)
+        .from("watcher_sources")
+        .select("raw_text")
+        .eq("kind", SANCTUARY_THEME_SOURCE_KIND)
+        .eq("source_url", data.roomSlug)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const parsed = parseSavedTheme(saved?.raw_text);
+      if (parsed) {
+        return { roomSlug: data.roomSlug, themeId: parsed, storage: "watcher_sources" as const };
+      }
+    } catch {
+      // Fall back to default theme if admin env vars are unavailable.
+    }
+
+    return {
+      roomSlug: data.roomSlug,
+      themeId: DEFAULT_SANCTUARY_THEME_ID,
+      storage: "default" as const,
+    };
+  });
+
 const updateThemeSchema = z
   .object({
     roomSlug: z
@@ -242,17 +427,21 @@ export const updateSanctuaryTheme = createServerFn({ method: "POST" })
     }
 
     if (roomErr) {
-      const lower = roomErr.message.toLowerCase();
-      console.error("Could not load sanctuary for theme update:", roomErr.message);
-      if (
-        lower.includes("could not find the table") ||
-        lower.includes("pgrst205") ||
-        lower.includes('relation "public.rooms" does not exist')
-      ) {
-        throw new Error(
-          "The rooms table is missing in Supabase. Run the multi_room_super_platform and sanctuary_themes migrations.",
-        );
+      if (isMissingRoomsOrThemeError(roomErr.message)) {
+        if (!isPlatformAdmin) {
+          throw new Error(
+            "Forbidden: only the Super Admin can save themes while the rooms table is unavailable.",
+          );
+        }
+        const adminDb = await getAdminOrUserClient(context.supabase);
+        await saveThemeFallback(adminDb, data.roomSlug, data.themeId, context.userId);
+        return {
+          slug: data.roomSlug,
+          themeId: data.themeId,
+          storage: "watcher_sources" as const,
+        };
       }
+      console.error("Could not load sanctuary for theme update:", roomErr.message);
       throw new Error(`Could not load sanctuary right now: ${roomErr.message}`);
     }
 
@@ -301,12 +490,18 @@ export const updateSanctuaryTheme = createServerFn({ method: "POST" })
         .single();
 
       if (createErr || !created) {
+        if (createErr && isMissingRoomsOrThemeError(createErr.message)) {
+          await saveThemeFallback(db, data.roomSlug, data.themeId, context.userId);
+          return {
+            slug: data.roomSlug,
+            themeId: data.themeId,
+            storage: "watcher_sources" as const,
+          };
+        }
         console.error("Could not auto-register primary sanctuary:", createErr?.message);
-        throw new Error(
-          "Could not save sanctuary theme. Ensure the sanctuary_themes migration has been applied.",
-        );
+        throw new Error(`Could not save sanctuary theme: ${createErr?.message ?? "unknown error"}`);
       }
-      return { slug: created.slug, themeId: data.themeId };
+      return { slug: created.slug, themeId: data.themeId, storage: "rooms" as const };
     }
 
     if (
@@ -330,11 +525,17 @@ export const updateSanctuaryTheme = createServerFn({ method: "POST" })
       .eq("id", room.id);
 
     if (updErr) {
+      if (isMissingRoomsOrThemeError(updErr.message)) {
+        await saveThemeFallback(db, data.roomSlug, data.themeId, context.userId);
+        return {
+          slug: data.roomSlug,
+          themeId: data.themeId,
+          storage: "watcher_sources" as const,
+        };
+      }
       console.error("Could not update sanctuary theme:", updErr.message);
-      throw new Error(
-        "Could not save sanctuary theme. Ensure the sanctuary_themes migration has been applied.",
-      );
+      throw new Error(`Could not save sanctuary theme: ${updErr.message}`);
     }
 
-    return { slug: room.slug, themeId: data.themeId };
+    return { slug: room.slug, themeId: data.themeId, storage: "rooms" as const };
   });

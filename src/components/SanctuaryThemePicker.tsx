@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Loader2, Palette } from "lucide-react";
@@ -28,6 +28,10 @@ export function SanctuaryThemePicker({ roomSlug, currentThemeId }: SanctuaryThem
   const qc = useQueryClient();
   const updateThemeFn = useServerFn(updateSanctuaryTheme);
 
+  useEffect(() => {
+    setSelected(initial);
+  }, [initial]);
+
   const previewTheme = (id: SanctuaryThemeId) => {
     setSelected(id);
     if (typeof document !== "undefined") {
@@ -42,8 +46,11 @@ export function SanctuaryThemePicker({ roomSlug, currentThemeId }: SanctuaryThem
     setSaving(true);
     try {
       await updateThemeFn({ data: { roomSlug, themeId: selected } });
-      await qc.invalidateQueries({ queryKey: ["sanctuary-room", roomSlug] });
-      toast.success("Sanctuary theme updated.");
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["sanctuary-room", roomSlug] }),
+        qc.invalidateQueries({ queryKey: ["sanctuary-theme", roomSlug] }),
+      ]);
+      toast.success("Sanctuary theme saved.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not save sanctuary theme.");
     } finally {

@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 import { useServerFn } from "@tanstack/react-start";
 import { SanctuaryThemePicker } from "@/components/SanctuaryThemePicker";
+import { getSanctuaryTheme } from "@/lib/room-setup.functions";
 import {
   clearRoomIntegration,
   getRoomIntegrationStatus,
@@ -35,10 +36,18 @@ function SanctuarySettingsPage() {
   const saveIntegration = useServerFn(saveRoomIntegration);
   const clearIntegration = useServerFn(clearRoomIntegration);
   const fetchIntegrationStatus = useServerFn(getRoomIntegrationStatus);
+  const getThemeFn = useServerFn(getSanctuaryTheme);
 
   const { data: room } = useQuery({
     queryKey: ["sanctuary-room", roomSlug],
     queryFn: () => fetchRoomBySlug(roomSlug),
+  });
+
+  const { data: savedTheme } = useQuery({
+    queryKey: ["sanctuary-theme", roomSlug],
+    queryFn: () => getThemeFn({ data: { roomSlug } }),
+    enabled: Boolean(room),
+    staleTime: 30_000,
   });
 
   const isOwner = Boolean(
@@ -142,7 +151,10 @@ function SanctuarySettingsPage() {
       ) : (
         <div className="space-y-8">
           {canEditTheme && (
-            <SanctuaryThemePicker roomSlug={roomSlug} currentThemeId={room?.theme_id} />
+            <SanctuaryThemePicker
+              roomSlug={roomSlug}
+              currentThemeId={savedTheme?.themeId ?? room?.theme_id}
+            />
           )}
           {isOwner && (
             <form onSubmit={handleSave} className="space-y-8">

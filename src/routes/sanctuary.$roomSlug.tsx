@@ -1,6 +1,8 @@
 import { createFileRoute, Outlet, Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { fetchRoomBySlug, type Room } from "@/lib/rooms";
+import { getSanctuaryTheme } from "@/lib/room-setup.functions";
 import { normalizeSanctuaryThemeId } from "@/lib/sanctuary-themes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +23,7 @@ export const Route = createFileRoute("/sanctuary/$roomSlug")({
 
 function SanctuaryLayout() {
   const { roomSlug } = useParams({ from: "/sanctuary/$roomSlug" });
+  const getThemeFn = useServerFn(getSanctuaryTheme);
 
   const {
     data: room,
@@ -31,6 +34,13 @@ function SanctuaryLayout() {
   } = useQuery({
     queryKey: ["sanctuary-room", roomSlug],
     queryFn: () => fetchRoomBySlug(roomSlug),
+  });
+
+  const { data: savedTheme } = useQuery({
+    queryKey: ["sanctuary-theme", roomSlug],
+    queryFn: () => getThemeFn({ data: { roomSlug } }),
+    enabled: Boolean(room),
+    staleTime: 30_000,
   });
 
   if (isLoading) {
@@ -69,7 +79,7 @@ function SanctuaryLayout() {
     );
   }
 
-  const themeId = normalizeSanctuaryThemeId(room.theme_id);
+  const themeId = normalizeSanctuaryThemeId(savedTheme?.themeId ?? room.theme_id);
 
   return (
     <div data-sanctuary-theme={themeId} className="min-h-screen bg-background text-foreground">
