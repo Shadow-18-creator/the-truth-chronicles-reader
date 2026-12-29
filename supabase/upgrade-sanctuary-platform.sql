@@ -181,13 +181,16 @@ FROM (
 LEFT JOIN public.profiles AS p ON p.id = admin_role.user_id
 WHERE r.slug = 'the-boy-who-saw-the-truth' AND r.author_id IS NULL;
 
--- 5. Link Existing Tables to Sanctuaries (additive room_id / sanctuary_id columns)
+-- 5. Link Existing Tables to Sanctuaries (additive room_id / sanctuary_id columns & indexes)
 DO $$
 BEGIN
   IF to_regclass('public.chapters') IS NOT NULL THEN
     ALTER TABLE public.chapters ADD COLUMN IF NOT EXISTS room_id UUID REFERENCES public.rooms(id) ON DELETE CASCADE;
     ALTER TABLE public.chapters ADD COLUMN IF NOT EXISTS source_chapter_id UUID;
     UPDATE public.chapters SET room_id = (SELECT id FROM public.rooms WHERE slug = 'the-boy-who-saw-the-truth' LIMIT 1) WHERE room_id IS NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS chapters_room_source_idx
+      ON public.chapters (room_id, source_chapter_id)
+      WHERE source_chapter_id IS NOT NULL;
   END IF;
   IF to_regclass('public.watcher_config') IS NOT NULL THEN
     ALTER TABLE public.watcher_config ADD COLUMN IF NOT EXISTS room_id UUID REFERENCES public.rooms(id) ON DELETE CASCADE;
@@ -201,19 +204,15 @@ BEGIN
   END IF;
   IF to_regclass('public.chat_rooms') IS NOT NULL THEN
     ALTER TABLE public.chat_rooms ADD COLUMN IF NOT EXISTS sanctuary_id UUID REFERENCES public.rooms(id) ON DELETE CASCADE;
+    CREATE UNIQUE INDEX IF NOT EXISTS chat_rooms_one_author_hall_per_sanctuary_idx
+      ON public.chat_rooms (sanctuary_id)
+      WHERE sanctuary_id IS NOT NULL AND kind = 'author';
+  END IF;
+  IF to_regclass('public.chat_messages') IS NOT NULL THEN
+    CREATE INDEX IF NOT EXISTS chat_messages_room_created_idx
+      ON public.chat_messages (room_id, created_at DESC);
   END IF;
 END $$;
-
-CREATE UNIQUE INDEX IF NOT EXISTS chapters_room_source_idx
-  ON public.chapters (room_id, source_chapter_id)
-  WHERE source_chapter_id IS NOT NULL;
-
-CREATE UNIQUE INDEX IF NOT EXISTS chat_rooms_one_author_hall_per_sanctuary_idx
-  ON public.chat_rooms (sanctuary_id)
-  WHERE sanctuary_id IS NOT NULL AND kind = 'author';
-
-CREATE INDEX IF NOT EXISTS chat_messages_room_created_idx
-  ON public.chat_messages (room_id, created_at DESC);
 
 -- 6. Encrypted Per-Sanctuary Integration Vault (Host Keys)
 CREATE TABLE IF NOT EXISTS public.room_integrations (
