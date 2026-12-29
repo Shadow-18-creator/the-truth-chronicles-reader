@@ -65,4 +65,31 @@ describe("rate-limit.server", () => {
     expect(result.allowed).toBe(false);
     expect(result.remaining).toBe(0);
   });
+
+  it("enforces in-memory rate limits when increment_rate_limit RPC is missing (PGRST202)", async () => {
+    process.env.SUPABASE_URL = "https://example.supabase.co";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-key";
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            code: "PGRST202",
+            message: "Could not find the function public.increment_rate_limit in the schema cache",
+          }),
+          { status: 404, headers: { "Content-Type": "application/json" } },
+        ),
+    );
+
+    const first = await checkRateLimit("user-5", "chat_send", 2, 1);
+    const second = await checkRateLimit("user-5", "chat_send", 2, 1);
+    const third = await checkRateLimit("user-5", "chat_send", 2, 1);
+
+    expect(first.allowed).toBe(true);
+    expect(first.remaining).toBe(1);
+    expect(second.allowed).toBe(true);
+    expect(second.remaining).toBe(0);
+    expect(third.allowed).toBe(false);
+    expect(third.remaining).toBe(0);
+  });
 });

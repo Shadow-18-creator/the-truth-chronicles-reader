@@ -11,6 +11,18 @@ export type RateLimitResult = {
 
 const memoryBuckets = new Map<string, { count: number; expiresAt: number }>();
 
+function isMissingRateLimitRpcError(code?: string | null, message?: string | null): boolean {
+  const normalizedCode = (code ?? "").toUpperCase();
+  const normalizedMessage = (message ?? "").toLowerCase();
+  return (
+    normalizedCode === "PGRST202" ||
+    normalizedCode === "42883" ||
+    (normalizedMessage.includes("increment_rate_limit") &&
+      (normalizedMessage.includes("could not find") ||
+        normalizedMessage.includes("does not exist")))
+  );
+}
+
 function getBucket(windowMinutes: number): Date {
   const now = new Date();
   const epoch = Math.floor(now.getTime() / 1000 / 60 / windowMinutes);
@@ -86,7 +98,7 @@ export async function checkRateLimit(
           args: Record<string, unknown>,
         ) => Promise<{
           data: Array<{ allowed: boolean; current_count: number }> | null;
-          error: { message: string } | null;
+          error: { code?: string; message: string } | null;
         }>;
       }
     ).rpc("increment_rate_limit", {
@@ -95,6 +107,14 @@ export async function checkRateLimit(
       p_bucket: bucket,
       p_limit: limit,
     });
+
+    if (error && isMissingRateLimitRpcError(error.code, error.message)) {
+      console.warn(
+        "Rate limit RPC increment_rate_limit missing in database; enforcing in-memory fallback:",
+        error.message,
+      );
+      return checkMemoryRateLimit(key, action, limit, windowMinutes);
+    }
 
     if (error || !Array.isArray(data) || data.length === 0) {
       // Fail closed on unexpected database errors
