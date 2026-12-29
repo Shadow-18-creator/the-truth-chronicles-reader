@@ -39,6 +39,7 @@ export function SanctuaryThemePicker({ roomSlug, currentThemeId }: SanctuaryThem
       if (container instanceof HTMLElement) {
         container.dataset.sanctuaryTheme = id;
       }
+      window.dispatchEvent(new CustomEvent("sanctuary:theme-preview", { detail: id }));
     }
   };
 

@@ -2,6 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  getSanctuaryAstralPalette,
+  SANCTUARY_ASTRAL_PALETTES,
+} from "@/lib/sanctuary-astral-palettes";
+import {
   DEFAULT_SANCTUARY_THEME_ID,
   getSanctuaryTheme,
   isValidSanctuaryThemeId,
@@ -37,5 +41,23 @@ describe("Per-Sanctuary Swift-Mode UI Themes", () => {
     for (const id of SANCTUARY_THEME_IDS) {
       expect(css).toContain(`[data-sanctuary-theme="${id}"]`);
     }
+  });
+
+  it("defines bespoke Astral Mode aurora palettes matching all 10 sanctuary themes", () => {
+    expect(Object.keys(SANCTUARY_ASTRAL_PALETTES)).toHaveLength(10);
+    for (const theme of SANCTUARY_THEMES) {
+      const palette = getSanctuaryAstralPalette(theme.id);
+      expect(palette.isLight).toBe(theme.tone === "light");
+      expect(palette.base).toHaveLength(3);
+      expect(palette.auroraA).toHaveLength(3);
+      expect(palette.auroraB).toHaveLength(3);
+      expect(palette.auroraC).toHaveLength(3);
+      expect(palette.starA).toHaveLength(3);
+      expect(palette.starB).toHaveLength(3);
+      expect(palette.css.base.length).toBeGreaterThan(10);
+    }
+    expect(getSanctuaryAstralPalette("unknown-theme")).toEqual(
+      SANCTUARY_ASTRAL_PALETTES["obsidian-gold"],
+    );
   });
 });

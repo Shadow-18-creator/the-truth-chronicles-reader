@@ -365,6 +365,17 @@ html[data-ui-mode="astral"] .text-glow {
     color 180ms ease;
 }
 
+/* Sanctuary-only Astral Mode: reveal the themed WebGL aurora canvas strictly inside the sanctuary */
+[data-sanctuary-theme][data-sanctuary-astral="on"] {
+  background: transparent;
+}
+
+[data-sanctuary-theme][data-sanctuary-astral="on"] .text-glow {
+  text-shadow:
+    0 0 24px color-mix(in oklch, var(--primary) 52%, transparent),
+    0 0 54px color-mix(in oklch, var(--accent) 26%, transparent);
+}
+
 [data-sanctuary-theme="obsidian-gold"] {
   --background: oklch(0.12 0.04 265);
   --foreground: oklch(0.94 0.02 90);
