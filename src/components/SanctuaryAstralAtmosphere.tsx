@@ -129,7 +129,16 @@ function compileShader(
 
 type SanctuaryAstralAtmosphereProps = {
   themeId: SanctuaryThemeId;
+  showParticles?: boolean;
 };
+
+const PARTICLE_DOTS = Array.from({ length: 18 }, (_, i) => ({
+  left: `${(i * 19 + 7) % 98}%`,
+  top: `${(i * 29 + 11) % 94}%`,
+  size: `${2 + (i % 3)}px`,
+  delay: `${(i * 0.7).toFixed(1)}s`,
+  duration: `${7 + (i % 5) * 1.6}s`,
+}));
 
 /**
  * Sanctuary-only Astral Mode atmosphere:
@@ -137,7 +146,10 @@ type SanctuaryAstralAtmosphereProps = {
  * - Matches whichever of the 10 templates is active (live-swaps on preview without restarting WebGL).
  * - Automatically falls back to CSS clouds & twinkling motes if WebGL is unavailable.
  */
-export function SanctuaryAstralAtmosphere({ themeId }: SanctuaryAstralAtmosphereProps) {
+export function SanctuaryAstralAtmosphere({
+  themeId,
+  showParticles = true,
+}: SanctuaryAstralAtmosphereProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const paletteRef = useRef(getSanctuaryAstralPalette(themeId));
   const [useCssFallback, setUseCssFallback] = useState(false);
@@ -306,6 +318,27 @@ export function SanctuaryAstralAtmosphere({ themeId }: SanctuaryAstralAtmosphere
         </div>
       ) : (
         <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
+      )}
+
+      {showParticles && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          {PARTICLE_DOTS.map((dot, idx) => (
+            <span
+              key={idx}
+              className="sanctuary-ambient-mote absolute rounded-full"
+              style={{
+                left: dot.left,
+                top: dot.top,
+                width: dot.size,
+                height: dot.size,
+                backgroundColor: palette.css.mote,
+                opacity: palette.isLight ? 0.35 : 0.65,
+                animationDelay: dot.delay,
+                animationDuration: dot.duration,
+              }}
+            />
+          ))}
+        </div>
       )}
     </div>
   );

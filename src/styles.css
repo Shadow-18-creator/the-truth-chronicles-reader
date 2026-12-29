@@ -376,6 +376,29 @@ html[data-ui-mode="astral"] .text-glow {
     0 0 54px color-mix(in oklch, var(--accent) 26%, transparent);
 }
 
+@keyframes sanctuary-mote-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.9);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate3d(10px, -22px, 0) scale(1.25);
+    opacity: 0.85;
+  }
+}
+
+.sanctuary-ambient-mote {
+  animation: sanctuary-mote-float 9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sanctuary-ambient-mote {
+    animation: none;
+  }
+}
+
 [data-sanctuary-theme="obsidian-gold"] {
   --background: oklch(0.12 0.04 265);
   --foreground: oklch(0.94 0.02 90);

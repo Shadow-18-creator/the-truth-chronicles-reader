@@ -5,6 +5,14 @@ import { fetchRoomBySlug } from "@/lib/rooms";
 import { getRoomChapters } from "@/lib/room-data.functions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import {
+  buildSanctuaryInviteText,
+  getLastRead,
+  getReadingStreak,
+  type LastReadEntry,
+} from "@/lib/reader-experience";
 import {
   BookOpen,
   Eye,
@@ -13,6 +21,9 @@ import {
   Feather,
   MessageSquare,
   Users,
+  Flame,
+  Share2,
+  Play,
 } from "lucide-react";
 
 export const Route = createFileRoute("/sanctuary/$roomSlug/")({
@@ -36,13 +47,29 @@ function SanctuaryIndexPage() {
   if (!room) return null;
 
   const latestChapter = chapters[chapters.length - 1] ?? chapters[0];
+  const [lastRead, setLastRead] = useState<LastReadEntry | null>(null);
+  const [streak, setStreak] = useState(0);
+
+  useEffect(() => {
+    setLastRead(getLastRead(roomSlug));
+    setStreak(getReadingStreak());
+  }, [roomSlug]);
+
+  const handleCopyInvite = () => {
+    const url = typeof window !== "undefined" ? window.location.href : "";
+    const text = buildSanctuaryInviteText(room.title, room.author_name, url);
+    navigator.clipboard
+      ?.writeText(text)
+      .then(() => toast.success("Sanctuary invite copied to clipboard."))
+      .catch(() => toast.error("Could not copy invite."));
+  };
 
   return (
     <div>
       {/* Sanctuary Hero Banner */}
       <section className="relative overflow-hidden border-b border-border/40 py-24 md:py-32 bg-gradient-to-b from-card/40 via-background to-background">
         <div className="container mx-auto px-4 text-center max-w-4xl space-y-6">
-          <div className="flex items-center justify-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <Badge
               variant="outline"
               className="border-primary/50 text-primary uppercase tracking-widest text-xs py-1 px-3"
@@ -52,6 +79,14 @@ function SanctuaryIndexPage() {
             {room.is_featured && (
               <Badge className="bg-gold-gradient text-gold-foreground text-xs">
                 Featured Universe
+              </Badge>
+            )}
+            {streak > 0 && (
+              <Badge
+                variant="outline"
+                className="border-amber-500/40 text-amber-400 text-xs py-1 px-2.5 gap-1"
+              >
+                <Flame className="h-3.5 w-3.5" /> {streak} day streak
               </Badge>
             )}
           </div>
@@ -75,11 +110,30 @@ function SanctuaryIndexPage() {
 
           {/* Action CTAs */}
           <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
-            {latestChapter ? (
+            {lastRead && (
               <Button
                 asChild
                 size="lg"
                 className="bg-gold-gradient text-gold-foreground font-sans px-8 shadow-lg shadow-primary/10"
+              >
+                <Link
+                  to="/sanctuary/$roomSlug/chapters/$chapterSlug"
+                  params={{ roomSlug, chapterSlug: lastRead.chapterSlug }}
+                >
+                  <Play className="h-4 w-4 mr-2" /> Continue Ch. {lastRead.chapterNumber}
+                </Link>
+              </Button>
+            )}
+            {latestChapter ? (
+              <Button
+                asChild
+                size="lg"
+                variant={lastRead ? "outline" : "default"}
+                className={
+                  lastRead
+                    ? "border-primary/40 hover:bg-primary/10 px-6"
+                    : "bg-gold-gradient text-gold-foreground font-sans px-8 shadow-lg shadow-primary/10"
+                }
               >
                 <Link
                   to="/sanctuary/$roomSlug/chapters/$chapterSlug"
@@ -99,6 +153,16 @@ function SanctuaryIndexPage() {
                 </Link>
               </Button>
             )}
+
+            <Button
+              type="button"
+              size="lg"
+              variant="outline"
+              onClick={handleCopyInvite}
+              className="border-border hover:bg-card px-5"
+            >
+              <Share2 className="h-4 w-4 mr-2 text-primary" /> Copy Invite
+            </Button>
 
             <Button
               asChild

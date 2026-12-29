@@ -9,6 +9,7 @@ import {
   normalizeSanctuaryThemeId,
   type SanctuaryThemeId,
 } from "@/lib/sanctuary-themes";
+import { loadReaderPreferences, type ReaderPreferences } from "@/lib/reader-experience";
 import { useUiMode } from "@/lib/ui-mode";
 
 const LazySanctuaryAstralAtmosphere = lazy(() =>
@@ -38,6 +39,7 @@ function SanctuaryLayout() {
   const getThemeFn = useServerFn(getSanctuaryTheme);
   const { mode } = useUiMode();
   const [previewThemeId, setPreviewThemeId] = useState<SanctuaryThemeId | null>(null);
+  const [readerPrefs, setReaderPrefs] = useState<ReaderPreferences>(() => loadReaderPreferences());
 
   useEffect(() => {
     const onPreview = (event: Event) => {
@@ -46,8 +48,16 @@ function SanctuaryLayout() {
         setPreviewThemeId(detail);
       }
     };
+    const onPrefs = (event: Event) => {
+      const detail = (event as CustomEvent<ReaderPreferences>).detail;
+      if (detail) setReaderPrefs(detail);
+    };
     window.addEventListener("sanctuary:theme-preview", onPreview);
-    return () => window.removeEventListener("sanctuary:theme-preview", onPreview);
+    window.addEventListener("sanctuary:reader-prefs", onPrefs);
+    return () => {
+      window.removeEventListener("sanctuary:theme-preview", onPreview);
+      window.removeEventListener("sanctuary:reader-prefs", onPrefs);
+    };
   }, []);
 
   useEffect(() => {
@@ -109,7 +119,7 @@ function SanctuaryLayout() {
   }
 
   const themeId = previewThemeId ?? normalizeSanctuaryThemeId(savedTheme?.themeId ?? room.theme_id);
-  const isAstral = mode === "astral";
+  const isAstral = mode === "astral" && !readerPrefs.batterySaver;
 
   return (
     <div
@@ -119,7 +129,10 @@ function SanctuaryLayout() {
     >
       {isAstral && (
         <Suspense fallback={null}>
-          <LazySanctuaryAstralAtmosphere themeId={themeId} />
+          <LazySanctuaryAstralAtmosphere
+            themeId={themeId}
+            showParticles={readerPrefs.ambientParticles}
+          />
         </Suspense>
       )}
       <div className="relative z-10">
