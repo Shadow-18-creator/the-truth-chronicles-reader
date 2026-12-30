@@ -24,6 +24,7 @@ import {
   Eye,
   Sparkles,
   Zap,
+  Menu,
 } from "lucide-react";
 import { SeekerAvatar } from "@/components/SeekerAvatar";
 import { useUiMode } from "@/lib/ui-mode";
@@ -129,6 +130,55 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label="Open navigation menu"
+                className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-md border border-border/60 bg-muted/40 text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors"
+              >
+                <Menu className="h-4 w-4" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60 md:hidden">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <DropdownMenuItem key={item.to} asChild>
+                    <Link to={item.to} className="cursor-pointer">
+                      <Icon className="h-4 w-4" />
+                      {item.label}
+                    </Link>
+                  </DropdownMenuItem>
+                );
+              })}
+              {(isSuperAdmin || isAdmin) && <DropdownMenuSeparator />}
+              {isSuperAdmin && (
+                <DropdownMenuItem asChild>
+                  <Link to="/super-admin" className="cursor-pointer text-primary font-medium">
+                    <ShieldCheck className="h-4 w-4" />
+                    Super Admin
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              {isAdmin && (
+                <>
+                  <DropdownMenuItem asChild>
+                    <Link to="/admin" className="cursor-pointer">
+                      <ShieldCheck className="h-4 w-4" />
+                      Scriptorium
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to="/admin/train-watcher" className="cursor-pointer">
+                      <Eye className="h-4 w-4" />
+                      Train Watcher
+                    </Link>
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <button
             type="button"
             onClick={toggleMode}

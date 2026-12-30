@@ -44,4 +44,11 @@ describe("Responsive Layout & Cross-Device Usability Checks", () => {
     expect(picker).toContain("grid-cols-1 sm:grid-cols-2 lg:grid-cols-3");
     expect(picker).toContain("w-full sm:w-auto");
   });
+
+  it("provides a mobile hamburger navigation menu exposing all desktop header features", () => {
+    const header = readSrc("components", "SiteHeader.tsx");
+    expect(header).toContain('aria-label="Open navigation menu"');
+    expect(header).toContain("md:hidden");
+    expect(header).toContain("navItems.map");
+  });
 });
