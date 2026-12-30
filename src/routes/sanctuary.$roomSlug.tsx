@@ -139,40 +139,44 @@ function SanctuaryLayout() {
       <div className="relative z-10">
         {/* Sanctuary Sub-Header & Navigation */}
         <div className="sticky top-16 z-30 border-b border-border/50 backdrop-blur-md bg-card/60">
-          <div className="container mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+          <div className="container mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               <Link
                 to="/"
-                className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 px-2.5 py-1 rounded bg-muted/40 hover:bg-muted transition-colors"
+                className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-muted/40 hover:bg-muted transition-colors shrink-0 whitespace-nowrap"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Truth Chronicles Hub</span>
+                <span className="hidden sm:inline">Truth Chronicles Hub</span>
+                <span className="sm:hidden">Hub</span>
               </Link>
 
-              <span className="text-border">|</span>
+              <span className="text-border shrink-0">|</span>
 
-              <div className="flex items-center gap-2">
-                <span className="font-display font-bold text-sm md:text-base text-glow">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-display font-bold text-sm md:text-base text-glow truncate">
                   {room.title}
                 </span>
                 <Badge
                   variant="outline"
-                  className="text-[10px] py-0 px-2 border-primary/40 text-primary"
+                  className="text-[10px] py-0 px-2 border-primary/40 text-primary hidden sm:inline-flex shrink-0"
                 >
                   {room.genre || "Sanctuary"}
                 </Badge>
-                <span className="text-xs text-muted-foreground hidden sm:inline">
+                <span className="text-xs text-muted-foreground hidden md:inline whitespace-nowrap">
                   by <strong className="text-foreground">{room.author_name}</strong>
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-1 overflow-x-auto text-xs font-sans">
+            <nav
+              aria-label="Sanctuary navigation"
+              className="flex items-center gap-1 overflow-x-auto pb-0.5 lg:pb-0 -mx-1 px-1 text-xs font-sans w-full lg:w-auto"
+            >
               <Link
                 to="/sanctuary/$roomSlug"
                 params={{ roomSlug }}
                 activeProps={{ className: "text-primary bg-primary/10 font-medium" }}
-                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <Moon className="h-3.5 w-3.5" /> Overview
               </Link>
@@ -181,7 +185,7 @@ function SanctuaryLayout() {
                 to="/sanctuary/$roomSlug/chapters"
                 params={{ roomSlug }}
                 activeProps={{ className: "text-primary bg-primary/10 font-medium" }}
-                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <BookOpen className="h-3.5 w-3.5" /> Chapters
               </Link>
@@ -190,7 +194,7 @@ function SanctuaryLayout() {
                 to="/sanctuary/$roomSlug/keeper"
                 params={{ roomSlug }}
                 activeProps={{ className: "text-primary bg-primary/10 font-medium" }}
-                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <Eye className="h-3.5 w-3.5" /> The Keeper
               </Link>
@@ -199,7 +203,7 @@ function SanctuaryLayout() {
                 to="/sanctuary/$roomSlug/halls"
                 params={{ roomSlug }}
                 activeProps={{ className: "text-primary bg-primary/10 font-medium" }}
-                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <MessageSquare className="h-3.5 w-3.5" /> Author Room
               </Link>
@@ -208,7 +212,7 @@ function SanctuaryLayout() {
                 to="/sanctuary/$roomSlug/characters"
                 params={{ roomSlug }}
                 activeProps={{ className: "text-primary bg-primary/10 font-medium" }}
-                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <Users className="h-3.5 w-3.5" /> Characters
               </Link>
@@ -217,7 +221,7 @@ function SanctuaryLayout() {
                 to="/sanctuary/$roomSlug/lore"
                 params={{ roomSlug }}
                 activeProps={{ className: "text-primary bg-primary/10 font-medium" }}
-                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <Compass className="h-3.5 w-3.5" /> Lore
               </Link>
@@ -226,7 +230,7 @@ function SanctuaryLayout() {
                 to="/sanctuary/$roomSlug/admin"
                 params={{ roomSlug }}
                 activeProps={{ className: "text-primary bg-primary/10 font-medium" }}
-                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <ShieldCheck className="h-3.5 w-3.5 text-primary" /> Scriptorium
               </Link>
@@ -235,11 +239,11 @@ function SanctuaryLayout() {
                 to="/sanctuary/$roomSlug/settings"
                 params={{ roomSlug }}
                 activeProps={{ className: "text-primary bg-primary/10 font-medium" }}
-                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <Settings className="h-3.5 w-3.5" /> Host Keys
               </Link>
-            </div>
+            </nav>
           </div>
         </div>
 

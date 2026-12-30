@@ -44,9 +44,6 @@ function SanctuaryIndexPage() {
     queryFn: () => fetchChapters({ data: { roomSlug } }),
   });
 
-  if (!room) return null;
-
-  const latestChapter = chapters[chapters.length - 1] ?? chapters[0];
   const [lastRead, setLastRead] = useState<LastReadEntry | null>(null);
   const [streak, setStreak] = useState(0);
 
@@ -54,6 +51,10 @@ function SanctuaryIndexPage() {
     setLastRead(getLastRead(roomSlug));
     setStreak(getReadingStreak());
   }, [roomSlug]);
+
+  if (!room) return null;
+
+  const latestChapter = chapters[chapters.length - 1] ?? chapters[0];
 
   const handleCopyInvite = () => {
     const url = typeof window !== "undefined" ? window.location.href : "";
@@ -67,8 +68,8 @@ function SanctuaryIndexPage() {
   return (
     <div>
       {/* Sanctuary Hero Banner */}
-      <section className="relative overflow-hidden border-b border-border/40 py-24 md:py-32 bg-gradient-to-b from-card/40 via-background to-background">
-        <div className="container mx-auto px-4 text-center max-w-4xl space-y-6">
+      <section className="relative overflow-hidden border-b border-border/40 py-14 sm:py-20 md:py-28 bg-gradient-to-b from-card/40 via-background to-background">
+        <div className="container mx-auto px-4 text-center max-w-4xl space-y-5 sm:space-y-6">
           <div className="flex flex-wrap items-center justify-center gap-2">
             <Badge
               variant="outline"
@@ -91,7 +92,7 @@ function SanctuaryIndexPage() {
             )}
           </div>
 
-          <h1 className="font-display text-4xl sm:text-6xl md:text-7xl font-bold text-glow tracking-tight leading-tight">
+          <h1 className="font-display text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-bold text-glow tracking-tight leading-tight">
             {room.title}
           </h1>
 
@@ -109,7 +110,7 @@ function SanctuaryIndexPage() {
           )}
 
           {/* Action CTAs */}
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-center gap-3 sm:gap-4 pt-4">
             {lastRead && (
               <Button
                 asChild

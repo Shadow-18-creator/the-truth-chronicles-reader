@@ -556,7 +556,7 @@ function SanctuaryChapterReader() {
           <div className="mb-4 flex flex-wrap items-center justify-center gap-2 rounded-lg border border-border/40 bg-card/30 px-3 py-2 text-xs">
             <Languages className="h-4 w-4 text-primary shrink-0" />
             <Select value={pendingLanguageCode} onValueChange={setPendingLanguageCode}>
-              <SelectTrigger className="h-8 w-[180px] text-xs">
+              <SelectTrigger className="h-8 w-full sm:w-[190px] text-xs">
                 <SelectValue placeholder="Language" />
               </SelectTrigger>
               <SelectContent>
@@ -685,11 +685,11 @@ function SanctuaryChapterReader() {
                 >
                   {p}
                 </p>
-                <div className="absolute -left-11 top-1 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="mt-1.5 pl-4 flex items-center gap-3 md:mt-0 md:pl-0 md:absolute md:-left-11 md:top-1 md:flex-col md:gap-1 opacity-70 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                   <button
                     type="button"
                     onClick={() => void toggleLineBookmark(idx)}
-                    className="text-muted-foreground hover:text-primary"
+                    className="inline-flex items-center gap-1 text-[11px] md:text-base text-muted-foreground hover:text-primary"
                     aria-label="Bookmark this passage"
                     title="Bookmark passage"
                   >
@@ -698,15 +698,17 @@ function SanctuaryChapterReader() {
                     ) : (
                       <Bookmark className="h-4 w-4" />
                     )}
+                    <span className="md:hidden">{marked ? "Saved" : "Save"}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => copyQuote(p)}
-                    className="text-muted-foreground hover:text-primary"
+                    className="inline-flex items-center gap-1 text-[11px] md:text-base text-muted-foreground hover:text-primary"
                     aria-label="Copy quote"
                     title="Copy formatted quote"
                   >
                     <Quote className="h-3.5 w-3.5" />
+                    <span className="md:hidden">Quote</span>
                   </button>
                 </div>
               </div>
@@ -839,7 +841,7 @@ function SanctuaryChapterReader() {
         </section>
 
         {/* Pagination Navigation */}
-        <div className="mt-12 pt-8 border-t border-border/40 flex items-center justify-between gap-4">
+        <div className="mt-12 pt-8 border-t border-border/40 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
           {prevChapter ? (
             <Button asChild variant="outline" size="sm">
               <Link

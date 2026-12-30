@@ -202,7 +202,7 @@ function SanctuaryLorePage() {
       {view === "graph" ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Interactive SVG Graph */}
-          <div className="lg:col-span-2 rounded-2xl border border-border/50 bg-card/50 p-3 overflow-hidden">
+          <div className="lg:col-span-2 rounded-2xl border border-border/50 bg-card/50 p-2 sm:p-3 overflow-x-auto">
             {positioned.length === 0 ? (
               <div className="py-24 text-center text-sm text-muted-foreground">
                 No lore entities match this filter yet.
@@ -210,7 +210,7 @@ function SanctuaryLorePage() {
             ) : (
               <svg
                 viewBox="0 0 760 460"
-                className="w-full h-auto select-none"
+                className="w-full min-w-[320px] h-auto select-none"
                 role="img"
                 aria-label="Interactive sanctuary lore graph"
               >

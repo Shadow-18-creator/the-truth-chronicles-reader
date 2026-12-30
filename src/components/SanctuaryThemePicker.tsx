@@ -77,7 +77,7 @@ export function SanctuaryThemePicker({ roomSlug, currentThemeId }: SanctuaryThem
           type="button"
           onClick={() => void handleSave()}
           disabled={saving || selected === initial}
-          className="bg-gold-gradient text-gold-foreground shrink-0"
+          className="bg-gold-gradient text-gold-foreground w-full sm:w-auto shrink-0"
         >
           {saving ? (
             <>
