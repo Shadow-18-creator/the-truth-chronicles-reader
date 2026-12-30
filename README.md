@@ -205,7 +205,7 @@ npm test && npx tsc --noEmit && npm run lint && npm run build
 
 ## Test Suite & Security Coverage
 
-The project includes **34 Vitest test files (178 passing tests)** verifying core functionality, AI evaluation benchmarks, API constraints, server load capacity, and security boundaries. See the full audit at [`docs/FEATURE-VERIFICATION-REPORT.md`](./docs/FEATURE-VERIFICATION-REPORT.md).
+The project includes **37 Vitest test files (189 passing tests)** verifying core functionality, AI evaluation benchmarks, adversarial/edge-case resilience, API constraints, server load capacity, and security boundaries. See the full audit at [`docs/FEATURE-VERIFICATION-REPORT.md`](./docs/FEATURE-VERIFICATION-REPORT.md).
 
 - **API Auth, Contracts & Validation** (`tests/api-auth-constraints.test.ts`, `tests/api-endpoints.test.ts`, `tests/translate-api.test.ts`): Enforces 401 on unauthenticated `/api/watcher/chat`, `/api/watcher/tts`, and `/api/profile/avatar` requests; validates 400 rejections on malformed `/api/keeper/chat`, `/api/keeper/progress`, `/api/sanctuary/sync`, `/api/auth/firebase-exchange`, and `/api/public/translate` payloads; validates UUID/IP-hashing, theme allowlist, and translation catalog contracts.
 - **Rate Limiting, Concurrency & Server Load Capacity** (`tests/rate-limit.test.ts`, `tests/rate-limit-load.test.ts`, `tests/server-load-capacity.test.ts`): Verifies atomic `increment_rate_limit` fail-closed behavior, `PGRST202` in-memory fallback enforcement, 100-request burst precision, 5,500+ rapid key checks within budget, 200 concurrent cache-read deduplication, bounded 100-entry eviction, and multi-sanctuary isolation under load.
