@@ -202,17 +202,30 @@ npm test && npx tsc --noEmit && npm run lint && npm run build
     - Hybrid lore retrieval combining token overlap, title boost, exact phrase match, and 30-day recency weighting so updated canon outranks stale drafts.
     - Compact Story Bible entity filtering (`buildCompactStoryBibleContext`) and pre-LLM prose/pacing metrics (`extractDraftMetrics`: sentence variance, dialogue ratio, filler/filter words, repeated words) injected into `/api/watcher/chat`.
     - Safe structured Watcher issue parsing (`parseStructuredWatcherIssues`), upgraded Keeper prompts (`buildKeeperCitationPrompt`) with inline `[Ch. X]` citations and strict in-world spoiler refusals, optional Character voice/mood/relationship/chapter-lock directives (`buildCharacterVoiceBlock`), and task-based model tiering (`selectModelTier`).
+16. **Interactive Lore Graph & Timeline Explorer** (`src/lib/lore-graph.ts`, `src/routes/sanctuary.$roomSlug.lore.tsx`):
+    - Deterministic SVG radial node graph & chronological timeline linking **Characters**, **Locations**, **Relics**, **Factions**, and **Events** built automatically from published chapters and deployed characters.
+    - Spoiler-safe chapter filtering (`filterLoreGraphForReader`) with dangling-edge removal and an author/admin **Full Canon / Reader View** toggle.
+17. **Lightweight Parallel Swarm Agents (Lore, Watcher & UI)**:
+    - **Lore Mapping Swarm** (`src/lib/lore-swarm.ts`): runs `EntityExtractorAgent`, `RelationLinkerAgent` (cross-chapter mention discovery), and `SpoilerGuardAgent` locally in milliseconds with zero LLM calls.
+    - **Watcher Pre-Analysis Swarm** (`src/lib/watcher-swarm.ts`): runs `ContinuityScoutAgent`, `ProsePacingAgent`, and `CharacterFocusAgent` concurrently via `Promise.all` before the single Watcher completion call.
+    - **UI Swarm** (`src/lib/ui-swarm.ts`): includes `PerformanceTunerAgent` (auto-pauses Astral motion on reduced motion, low unplugged battery, low FPS, or low memory), `PrefetchPlannerAgent` (idle-time next-chapter prefetch), and `ContrastGuardAgent` (WCAG AA `>= 4.5:1` verification across all 10 themes).
+18. **2D Character Avatars** (`src/components/CharacterAvatar.tsx`, `src/components/AdminPersonaDrawer.tsx`):
+    - Authors can attach a 2D portrait to any character persona by **uploading** (`PNG/JPG/WebP` up to `1.5 MB` to the `avatars` bucket with inline data-URL fallback), **generating with AI** right inside the Persona Drawer (`/api/profile/avatar`), or pasting an `https://` URL.
+    - Portraits are sanitized server-side (`sanitizeCharacterAvatarUrl`), preserved in public projections (`toPublicCharacter`) without leaking private notes/system prompts, and rendered beside character names on persona cards and chat replies.
+19. **Full Mobile, Tablet & Desktop Responsiveness**:
+    - Mobile hamburger menu in `SiteHeader.tsx` exposing all desktop links (`Sanctuaries`, `Halls`, `Bookmarks`, `Seekers`, `Super Admin`, `Scriptorium`, `Train Watcher`).
+    - Swipeable non-wrapping sanctuary navigation, touch-accessible chapter **Save** / **Quote** buttons, stacked mobile CTAs/pagination, and horizontally scrollable Lore Graph.
 
 ## Test Suite & Security Coverage
 
-The project includes **37 Vitest test files (189 passing tests)** verifying core functionality, AI evaluation benchmarks, adversarial/edge-case resilience, API constraints, server load capacity, and security boundaries. See the full audit at [`docs/FEATURE-VERIFICATION-REPORT.md`](./docs/FEATURE-VERIFICATION-REPORT.md).
+The project includes **41 Vitest test files (204 passing tests)** verifying core functionality, AI evaluation benchmarks, parallel swarms, responsive UI, adversarial/edge-case resilience, API constraints, server load capacity, and security boundaries. See the full audit at [`docs/FEATURE-VERIFICATION-REPORT.md`](./docs/FEATURE-VERIFICATION-REPORT.md).
 
 - **API Auth, Contracts & Validation** (`tests/api-auth-constraints.test.ts`, `tests/api-endpoints.test.ts`, `tests/translate-api.test.ts`): Enforces 401 on unauthenticated `/api/watcher/chat`, `/api/watcher/tts`, and `/api/profile/avatar` requests; validates 400 rejections on malformed `/api/keeper/chat`, `/api/keeper/progress`, `/api/sanctuary/sync`, `/api/auth/firebase-exchange`, and `/api/public/translate` payloads; validates UUID/IP-hashing, theme allowlist, and translation catalog contracts.
 - **Rate Limiting, Concurrency & Server Load Capacity** (`tests/rate-limit.test.ts`, `tests/rate-limit-load.test.ts`, `tests/server-load-capacity.test.ts`): Verifies atomic `increment_rate_limit` fail-closed behavior, `PGRST202` in-memory fallback enforcement, 100-request burst precision, 5,500+ rapid key checks within budget, 200 concurrent cache-read deduplication, bounded 100-entry eviction, and multi-sanctuary isolation under load.
 - **Vault Crypto & Master-Key Rotation** (`tests/vault-crypto.test.ts`, `tests/room-integrations.server.test.ts`): Verifies AES-256-GCM encryption/decryption, unique random nonces, multi-version key rotation (`V1` → `V2`), invalid/missing key rejection, and tampered-ciphertext rejection.
 - **Access Control, Isolation & Migration** (`tests/room-access.test.ts`, `tests/sanctuary-isolation.test.ts`, `tests/room-migration.test.ts`, `tests/room-memory-cache.test.ts`): Verifies `admin`, `super_admin`, and sanctuary owner authorization, static RLS migration checks across sensitive tables, idempotent BYOK migration with cleanup-after-verify safety, and ephemeral cache TTL/eviction/concurrency deduplication.
 - **Multi-Provider AI & SSRF** (`tests/room-ai.server.test.ts`, `tests/tinyfish.server.test.ts`, `tests/watcher-url.test.ts`): Verifies Lovable/OpenAI/Gemini routing, TinyFish secret redaction, and SSRF/URL validation (including cloud metadata, IPv4-mapped IPv6, credentials, and redirects).
-- **AI Quality & Evaluation Suite** (`tests/ai-evals.test.ts`): Tests hybrid lore retrieval with recency bias, Story Bible entity filtering, local prose/pacing metrics, safe Watcher JSON issue parsing (including malformed output), Keeper chapter-citation/spoiler-refusal prompts, Character voice/chapter-lock directives, and model tiering.
+- **AI Quality, Swarms, Lore Graph & Responsiveness** (`tests/ai-evals.test.ts`, `tests/swarm-agents.test.ts`, `tests/ui-swarm.test.ts`, `tests/lore-graph.test.ts`, `tests/responsive-layout.test.ts`, `tests/keeper-adversarial-evals.test.ts`, `tests/unicode-long-draft-edge-cases.test.ts`, `tests/persona-theme-edge-cases.test.ts`): Tests hybrid lore retrieval with recency bias, Story Bible entity filtering, local prose/pacing metrics, safe Watcher JSON parsing, Lore/Watcher/UI swarms, WCAG AA contrast across all 10 themes, spoiler-filtered Lore Graph layout, responsive/mobile header layouts, prompt-injection containment, Unicode/60k-char drafts, and 2D character avatar public projection safety.
 - **Reader Experience, Themes, Watcher, Keeper, Personas, MCP & Journeys** (`tests/reader-experience.test.ts`, `tests/sanctuary-themes.test.ts`, `tests/ui-mode.test.ts`, `tests/watcher-lore.test.ts`, `tests/watcher.test.ts`, `tests/keeper-progress.test.ts`, `tests/keeper-progress-auth.test.ts`, `tests/keeper.test.ts`, `tests/keeper-chat.test.ts`, `tests/character-personas.test.ts`, `tests/mcp-server.test.ts`, `tests/room-sync.test.ts`, `tests/firebase-auth.test.ts`, `tests/translation-catalog.test.ts`, `tests/translation-security.test.ts`, `tests/security-journeys.test.ts`, `tests/utils.test.ts`).
 
 ## Architecture Diagram
@@ -231,10 +244,8 @@ flowchart LR
 
 UI screenshots and verification captures can be placed under `docs/screenshots/` (for example, `docs/screenshots/sanctuary-hall.png` and `docs/screenshots/admin-vault.png`) and linked here as they are added.
 
-## Contributing
+## License & Rights
 
-Contributions are welcome! Please read [CONTRIBUTING.md](./CONTRIBUTING.md) for local setup, coding standards, and pull request verification steps.
+**All Rights Reserved.**
 
-## License
-
-This project is licensed under the MIT License — see [LICENSE](./LICENSE) for details.
+This repository and its contents (including source code, design, lore, characters, themes, and documentation) are proprietary and **not** licensed under the MIT License or any open-source license. No permission is granted to copy, modify, distribute, sublicense, or use this project or its assets without explicit prior written permission from the project owner.
