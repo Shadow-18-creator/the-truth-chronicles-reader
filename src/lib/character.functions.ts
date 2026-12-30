@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { buildCharacterVoiceBlock } from "@/lib/ai-quality";
 import { requireCharacterAdministrator } from "@/lib/character-authorization";
 import type { CompiledCharacter } from "@/lib/character-store.server";
 import { asRoomPlatformClient } from "@/lib/room-database.types";
@@ -18,6 +19,10 @@ export interface ChatCharacterInput {
   character_id: string;
   user_query: string;
   roomSlug?: string;
+  sample_lines?: string[];
+  mood?: string;
+  relationship?: string;
+  max_chapter?: number;
 }
 
 export interface SavePersonaResult {
@@ -398,8 +403,18 @@ export const chatWithCharacter = createServerFn({ method: "POST" })
       } satisfies ChatCharacterResult;
     }
 
+    const voiceBlock = buildCharacterVoiceBlock({
+      sampleLines: data.sample_lines,
+      mood: data.mood,
+      relationship: data.relationship,
+      maxChapter: data.max_chapter,
+    });
+    const fullSystemPrompt = voiceBlock
+      ? `${character.compiled_system_prompt}\n\n${voiceBlock}`
+      : character.compiled_system_prompt;
+
     const reply = await generateCharacterAI(
-      character.compiled_system_prompt,
+      fullSystemPrompt,
       data.user_query.trim(),
       data.roomSlug ?? character.room_slug,
     );

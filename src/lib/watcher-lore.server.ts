@@ -1,7 +1,10 @@
+import { rankHybridLoreSources } from "@/lib/ai-quality";
+
 export interface WatcherLoreSource {
   title: string;
   raw_text?: string | null;
   content?: string | null;
+  updated_at?: string | null;
 }
 
 /**
@@ -17,40 +20,16 @@ export function buildWatcherRetrievalQuery(lastUserMessage: string, draft?: stri
 }
 
 /**
- * Lightweight keyword/entity fallback over watcher_sources when vector embeddings
- * are unavailable or return sparse results.
+ * Hybrid keyword/title/phrase/recency fallback over watcher_sources when vector
+ * embeddings are unavailable or return sparse results.
  */
 export function searchWatcherLoreFallback(
   sources: readonly WatcherLoreSource[],
   queryText: string,
   maxItems = 5,
 ): string {
-  const tokens = Array.from(
-    new Set(
-      queryText
-        .toLowerCase()
-        .split(/[^a-z0-9]+/)
-        .filter((t) => t.length >= 4),
-    ),
-  );
-  if (tokens.length === 0 || sources.length === 0) return "";
-
-  const scored = sources
-    .map((src) => {
-      const body = (src.raw_text ?? src.content ?? "").trim();
-      if (!body) return { title: src.title, body: "", score: 0 };
-      const haystack = `${src.title}\n${body}`.toLowerCase();
-      let score = 0;
-      for (const token of tokens) {
-        if (haystack.includes(token)) score += 1;
-      }
-      return { title: src.title, body, score };
-    })
-    .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, maxItems);
-
-  return scored.map((item) => `[${item.title}]\n${item.body.slice(0, 1500)}`).join("\n\n");
+  const ranked = rankHybridLoreSources(sources, queryText, maxItems);
+  return ranked.map((item) => `[${item.title}]\n${item.body.slice(0, 1500)}`).join("\n\n");
 }
 
 export function buildWatcherTaskInstruction(
