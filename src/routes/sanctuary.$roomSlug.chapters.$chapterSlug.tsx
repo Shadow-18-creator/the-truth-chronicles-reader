@@ -7,6 +7,7 @@ import { useUiMode } from "@/lib/ui-mode";
 import { fetchRoomBySlug } from "@/lib/rooms";
 import { getChapterRatingStats } from "@/lib/chapter.functions";
 import { getRoomChapter, getRoomChapters } from "@/lib/room-data.functions";
+import { runPrefetchPlannerAgent } from "@/lib/ui-swarm";
 import {
   aggregateChapterReactions,
   estimateReadingStats,
@@ -135,6 +136,33 @@ function SanctuaryChapterReader() {
   const prevChapter = currentIndex > 0 ? chapters[currentIndex - 1] : null;
   const nextChapter =
     currentIndex >= 0 && currentIndex < chapters.length - 1 ? chapters[currentIndex + 1] : null;
+
+  // Idle background prefetch swarm: warm the next/previous chapter for instant page turns.
+  useEffect(() => {
+    if (!chapter || chapters.length === 0) return;
+    const plan = runPrefetchPlannerAgent(chapters, chapter.slug);
+    if (!plan.nextSlug) return;
+    const nextSlug = plan.nextSlug;
+
+    const runPrefetch = () => {
+      void qc.prefetchQuery({
+        queryKey: ["sanctuary-chapter", roomSlug, nextSlug],
+        queryFn: () => fetchChapter({ data: { roomSlug, chapterSlug: nextSlug } }),
+        staleTime: 60_000,
+      });
+    };
+
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(runPrefetch, { timeout: 2000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(runPrefetch, 400);
+    return () => window.clearTimeout(timer);
+  }, [chapter, chapters, roomSlug, qc, fetchChapter]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

@@ -11,6 +11,7 @@ import {
 } from "@/lib/sanctuary-themes";
 import { loadReaderPreferences, type ReaderPreferences } from "@/lib/reader-experience";
 import { useUiMode } from "@/lib/ui-mode";
+import { runPerformanceTunerAgent } from "@/lib/ui-swarm";
 
 const LazySanctuaryAstralAtmosphere = lazy(() =>
   import("@/components/SanctuaryAstralAtmosphere").then((m) => ({
@@ -41,6 +42,20 @@ function SanctuaryLayout() {
   const { mode } = useUiMode();
   const [previewThemeId, setPreviewThemeId] = useState<SanctuaryThemeId | null>(null);
   const [readerPrefs, setReaderPrefs] = useState<ReaderPreferences>(() => loadReaderPreferences());
+  const [autoPauseAurora, setAutoPauseAurora] = useState(false);
+
+  useEffect(() => {
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const deviceMemoryGb =
+      typeof navigator !== "undefined"
+        ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory
+        : undefined;
+    const decision = runPerformanceTunerAgent({ prefersReducedMotion, deviceMemoryGb });
+    setAutoPauseAurora(decision.pauseAurora);
+  }, []);
 
   useEffect(() => {
     const onPreview = (event: Event) => {
@@ -120,7 +135,7 @@ function SanctuaryLayout() {
   }
 
   const themeId = previewThemeId ?? normalizeSanctuaryThemeId(savedTheme?.themeId ?? room.theme_id);
-  const isAstral = mode === "astral" && !readerPrefs.batterySaver;
+  const isAstral = mode === "astral" && !readerPrefs.batterySaver && !autoPauseAurora;
 
   return (
     <div
