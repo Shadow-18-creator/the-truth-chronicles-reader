@@ -52,6 +52,7 @@ import { Route as SanctuaryRoomSlugAdminRouteImport } from './routes/sanctuary.$
 import { Route as SanctuaryRoomSlugCharactersRouteImport } from './routes/sanctuary.$roomSlug.characters'
 import { Route as SanctuaryRoomSlugHallsRouteImport } from './routes/sanctuary.$roomSlug.halls'
 import { Route as SanctuaryRoomSlugKeeperRouteImport } from './routes/sanctuary.$roomSlug.keeper'
+import { Route as SanctuaryRoomSlugLoreRouteImport } from './routes/sanctuary.$roomSlug.lore'
 import { Route as SanctuaryRoomSlugSettingsRouteImport } from './routes/sanctuary.$roomSlug.settings'
 import { Route as SanctuaryRoomSlugChaptersIndexRouteImport } from './routes/sanctuary.$roomSlug.chapters.index'
 import { Route as SanctuaryRoomSlugChaptersChapterSlugRouteImport } from './routes/sanctuary.$roomSlug.chapters.$chapterSlug'
@@ -275,6 +276,11 @@ const SanctuaryRoomSlugKeeperRoute = SanctuaryRoomSlugKeeperRouteImport.update({
   path: '/keeper',
   getParentRoute: () => SanctuaryRoomSlugRoute,
 } as any)
+const SanctuaryRoomSlugLoreRoute = SanctuaryRoomSlugLoreRouteImport.update({
+  id: '/lore',
+  path: '/lore',
+  getParentRoute: () => SanctuaryRoomSlugRoute,
+} as any)
 const SanctuaryRoomSlugSettingsRoute =
   SanctuaryRoomSlugSettingsRouteImport.update({
     id: '/settings',
@@ -337,6 +343,7 @@ export interface FileRoutesByFullPath {
   '/sanctuary/$roomSlug/characters': typeof SanctuaryRoomSlugCharactersRoute
   '/sanctuary/$roomSlug/halls': typeof SanctuaryRoomSlugHallsRoute
   '/sanctuary/$roomSlug/keeper': typeof SanctuaryRoomSlugKeeperRoute
+  '/sanctuary/$roomSlug/lore': typeof SanctuaryRoomSlugLoreRoute
   '/sanctuary/$roomSlug/settings': typeof SanctuaryRoomSlugSettingsRoute
   '/sanctuary/$roomSlug/': typeof SanctuaryRoomSlugIndexRoute
   '/sanctuary/$roomSlug/chapters/$chapterSlug': typeof SanctuaryRoomSlugChaptersChapterSlugRoute
@@ -382,6 +389,7 @@ export interface FileRoutesByTo {
   '/sanctuary/$roomSlug/characters': typeof SanctuaryRoomSlugCharactersRoute
   '/sanctuary/$roomSlug/halls': typeof SanctuaryRoomSlugHallsRoute
   '/sanctuary/$roomSlug/keeper': typeof SanctuaryRoomSlugKeeperRoute
+  '/sanctuary/$roomSlug/lore': typeof SanctuaryRoomSlugLoreRoute
   '/sanctuary/$roomSlug/settings': typeof SanctuaryRoomSlugSettingsRoute
   '/sanctuary/$roomSlug': typeof SanctuaryRoomSlugIndexRoute
   '/sanctuary/$roomSlug/chapters/$chapterSlug': typeof SanctuaryRoomSlugChaptersChapterSlugRoute
@@ -431,6 +439,7 @@ export interface FileRoutesById {
   '/sanctuary/$roomSlug/characters': typeof SanctuaryRoomSlugCharactersRoute
   '/sanctuary/$roomSlug/halls': typeof SanctuaryRoomSlugHallsRoute
   '/sanctuary/$roomSlug/keeper': typeof SanctuaryRoomSlugKeeperRoute
+  '/sanctuary/$roomSlug/lore': typeof SanctuaryRoomSlugLoreRoute
   '/sanctuary/$roomSlug/settings': typeof SanctuaryRoomSlugSettingsRoute
   '/sanctuary/$roomSlug/': typeof SanctuaryRoomSlugIndexRoute
   '/sanctuary/$roomSlug/chapters/$chapterSlug': typeof SanctuaryRoomSlugChaptersChapterSlugRoute
@@ -481,6 +490,7 @@ export interface FileRouteTypes {
     | '/sanctuary/$roomSlug/characters'
     | '/sanctuary/$roomSlug/halls'
     | '/sanctuary/$roomSlug/keeper'
+    | '/sanctuary/$roomSlug/lore'
     | '/sanctuary/$roomSlug/settings'
     | '/sanctuary/$roomSlug/'
     | '/sanctuary/$roomSlug/chapters/$chapterSlug'
@@ -526,6 +536,7 @@ export interface FileRouteTypes {
     | '/sanctuary/$roomSlug/characters'
     | '/sanctuary/$roomSlug/halls'
     | '/sanctuary/$roomSlug/keeper'
+    | '/sanctuary/$roomSlug/lore'
     | '/sanctuary/$roomSlug/settings'
     | '/sanctuary/$roomSlug'
     | '/sanctuary/$roomSlug/chapters/$chapterSlug'
@@ -574,6 +585,7 @@ export interface FileRouteTypes {
     | '/sanctuary/$roomSlug/characters'
     | '/sanctuary/$roomSlug/halls'
     | '/sanctuary/$roomSlug/keeper'
+    | '/sanctuary/$roomSlug/lore'
     | '/sanctuary/$roomSlug/settings'
     | '/sanctuary/$roomSlug/'
     | '/sanctuary/$roomSlug/chapters/$chapterSlug'
@@ -916,6 +928,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SanctuaryRoomSlugKeeperRouteImport
       parentRoute: typeof SanctuaryRoomSlugRoute
     }
+    '/sanctuary/$roomSlug/lore': {
+      id: '/sanctuary/$roomSlug/lore'
+      path: '/lore'
+      fullPath: '/sanctuary/$roomSlug/lore'
+      preLoaderRoute: typeof SanctuaryRoomSlugLoreRouteImport
+      parentRoute: typeof SanctuaryRoomSlugRoute
+    }
     '/sanctuary/$roomSlug/settings': {
       id: '/sanctuary/$roomSlug/settings'
       path: '/settings'
@@ -987,6 +1006,7 @@ interface SanctuaryRoomSlugRouteChildren {
   SanctuaryRoomSlugCharactersRoute: typeof SanctuaryRoomSlugCharactersRoute
   SanctuaryRoomSlugHallsRoute: typeof SanctuaryRoomSlugHallsRoute
   SanctuaryRoomSlugKeeperRoute: typeof SanctuaryRoomSlugKeeperRoute
+  SanctuaryRoomSlugLoreRoute: typeof SanctuaryRoomSlugLoreRoute
   SanctuaryRoomSlugSettingsRoute: typeof SanctuaryRoomSlugSettingsRoute
   SanctuaryRoomSlugIndexRoute: typeof SanctuaryRoomSlugIndexRoute
   SanctuaryRoomSlugChaptersChapterSlugRoute: typeof SanctuaryRoomSlugChaptersChapterSlugRoute
@@ -998,6 +1018,7 @@ const SanctuaryRoomSlugRouteChildren: SanctuaryRoomSlugRouteChildren = {
   SanctuaryRoomSlugCharactersRoute: SanctuaryRoomSlugCharactersRoute,
   SanctuaryRoomSlugHallsRoute: SanctuaryRoomSlugHallsRoute,
   SanctuaryRoomSlugKeeperRoute: SanctuaryRoomSlugKeeperRoute,
+  SanctuaryRoomSlugLoreRoute: SanctuaryRoomSlugLoreRoute,
   SanctuaryRoomSlugSettingsRoute: SanctuaryRoomSlugSettingsRoute,
   SanctuaryRoomSlugIndexRoute: SanctuaryRoomSlugIndexRoute,
   SanctuaryRoomSlugChaptersChapterSlugRoute:

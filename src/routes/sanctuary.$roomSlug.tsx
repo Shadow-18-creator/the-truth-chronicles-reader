@@ -28,6 +28,7 @@ import {
   Moon,
   MessageSquare,
   Users,
+  Compass,
 } from "lucide-react";
 
 export const Route = createFileRoute("/sanctuary/$roomSlug")({
@@ -210,6 +211,15 @@ function SanctuaryLayout() {
                 className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
               >
                 <Users className="h-3.5 w-3.5" /> Characters
+              </Link>
+
+              <Link
+                to="/sanctuary/$roomSlug/lore"
+                params={{ roomSlug }}
+                activeProps={{ className: "text-primary bg-primary/10 font-medium" }}
+                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
+              >
+                <Compass className="h-3.5 w-3.5" /> Lore
               </Link>
 
               <Link
