@@ -11,6 +11,7 @@ export interface CompiledCharacter {
   updated_at: string;
   room_slug?: string;
   room_id?: string | null;
+  avatar_url?: string | null;
 }
 
 /** Public-safe projection exposed to unauthenticated readers (no private notes or system prompt). */
@@ -21,6 +22,7 @@ export interface PublicCharacter {
   updated_at: string;
   room_slug?: string;
   room_id?: string | null;
+  avatar_url?: string | null;
 }
 
 /** Strips private author notes and compiled system prompts from a character persona record. */
@@ -32,6 +34,7 @@ export function toPublicCharacter(character: CompiledCharacter): PublicCharacter
     updated_at: character.updated_at,
     ...(character.room_slug ? { room_slug: character.room_slug } : {}),
     ...(character.room_id !== undefined ? { room_id: character.room_id } : {}),
+    ...(character.avatar_url ? { avatar_url: character.avatar_url } : {}),
   };
 }
 

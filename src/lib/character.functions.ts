@@ -13,6 +13,7 @@ export interface SavePersonaInput {
   raw_personality: string;
   event_context: string;
   roomSlug?: string;
+  avatar_url?: string | null;
 }
 
 export interface ChatCharacterInput {
@@ -31,6 +32,7 @@ export interface SavePersonaResult {
   character_name: string;
   compiled_system_prompt: string;
   deployment_status: string;
+  avatar_url?: string | null;
   error?: string;
 }
 
@@ -259,6 +261,19 @@ async function generateCharacterAI(
   return callLovableCloudGateway(systemPrompt, userPrompt);
 }
 
+function sanitizeCharacterAvatarUrl(raw: string | null | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
+    return trimmed.slice(0, 2000);
+  }
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(trimmed)) {
+    // Cap inline data URLs at ~2MB to keep payload and storage healthy
+    return trimmed.length <= 2_500_000 ? trimmed : null;
+  }
+  return null;
+}
+
 export const saveCharacterPersona = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: SavePersonaInput) => {
@@ -308,6 +323,8 @@ export const saveCharacterPersona = createServerFn({ method: "POST" })
       data.roomSlug,
     );
 
+    const avatarUrl = sanitizeCharacterAvatarUrl(data.avatar_url);
+
     await saveCompiledCharacterAsync(
       {
         character_id: characterId,
@@ -319,6 +336,7 @@ export const saveCharacterPersona = createServerFn({ method: "POST" })
         updated_at: new Date().toISOString(),
         room_slug: data.roomSlug,
         room_id: room?.id ?? null,
+        avatar_url: avatarUrl,
       },
       { allowCrossSanctuary: isAdmin },
     );
@@ -329,6 +347,7 @@ export const saveCharacterPersona = createServerFn({ method: "POST" })
       character_name: data.character_name.trim(),
       compiled_system_prompt: compiledPrompt,
       deployment_status: "deployed",
+      avatar_url: avatarUrl,
     } satisfies SavePersonaResult;
   });
 

@@ -10,7 +10,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Bot, Send, Loader2, Sparkles, AlertCircle, RotateCcw, MessagesSquare } from "lucide-react";
+import { Sparkles, Send, Loader2, AlertCircle, RotateCcw } from "lucide-react";
+import { CharacterAvatar } from "@/components/CharacterAvatar";
 import {
   chatWithCharacter,
   getAvailableCharacters,
@@ -195,9 +196,11 @@ export function CharacterChatWidget({
     <div className="rounded-2xl border border-border/60 bg-card/50 backdrop-blur-md overflow-hidden flex flex-col shadow-xl">
       <div className="px-4 py-3 border-b border-border/40 bg-card/80 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="h-9 w-9 rounded-full bg-primary/15 border border-primary/40 flex items-center justify-center text-primary">
-            <Bot className="h-4 w-4" />
-          </div>
+          <CharacterAvatar
+            name={activeCharName}
+            avatarUrl={activeCharRecord?.avatar_url}
+            className="h-9 w-9"
+          />
           <div>
             <Select
               value={selectedCharId}
@@ -242,7 +245,13 @@ export function CharacterChatWidget({
       <div className="p-4 sm:p-6 min-h-[380px] max-h-[480px] overflow-y-auto space-y-4 flex-1">
         {messages.length === 0 && (
           <div className="py-16 text-center text-muted-foreground space-y-2">
-            <MessagesSquare className="h-8 w-8 text-primary/60 mx-auto" />
+            <div className="flex justify-center">
+              <CharacterAvatar
+                name={activeCharName}
+                avatarUrl={activeCharRecord?.avatar_url}
+                className="h-14 w-14"
+              />
+            </div>
             <p className="font-display text-lg text-foreground">{activeCharName}</p>
             {activeCharRecord?.event_context && (
               <p className="text-xs font-body italic max-w-md mx-auto">
@@ -260,8 +269,17 @@ export function CharacterChatWidget({
               key={idx}
               className={`flex flex-col max-w-[85%] ${isUser ? "ml-auto items-end" : "mr-auto items-start"}`}
             >
-              <div className="mb-1 text-[11px] font-sans text-muted-foreground">
-                {isUser ? `Seeker • ${m.timestamp}` : `${activeCharName} • ${m.timestamp}`}
+              <div className="mb-1 flex items-center gap-1.5 text-[11px] font-sans text-muted-foreground">
+                {!isUser && (
+                  <CharacterAvatar
+                    name={activeCharName}
+                    avatarUrl={activeCharRecord?.avatar_url}
+                    className="h-5 w-5"
+                  />
+                )}
+                <span>
+                  {isUser ? `Seeker • ${m.timestamp}` : `${activeCharName} • ${m.timestamp}`}
+                </span>
               </div>
 
               {m.isNotFound ? (

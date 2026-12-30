@@ -6,6 +6,7 @@ import { fetchRoomBySlug } from "@/lib/rooms";
 import { getAvailableCharacters, getManageableCharacters } from "@/lib/character.functions";
 import { useAuth } from "@/lib/auth-context";
 import { CharacterChatWidget } from "@/components/CharacterChatWidget";
+import { CharacterAvatar } from "@/components/CharacterAvatar";
 import { AdminPersonaDrawer } from "@/components/AdminPersonaDrawer";
 import { Badge } from "@/components/ui/badge";
 import { Sparkles, Users } from "lucide-react";
@@ -76,9 +77,16 @@ function SanctuaryCharactersPage() {
               }`}
             >
               <div className="flex items-center justify-between gap-2 mb-1.5">
-                <span className="font-display font-bold text-base text-foreground truncate">
-                  {ch.character_name}
-                </span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <CharacterAvatar
+                    name={ch.character_name}
+                    avatarUrl={ch.avatar_url}
+                    className="h-9 w-9"
+                  />
+                  <span className="font-display font-bold text-base text-foreground truncate">
+                    {ch.character_name}
+                  </span>
+                </div>
                 <Sparkles className="h-3.5 w-3.5 text-primary shrink-0" />
               </div>
               <p className="text-xs text-muted-foreground font-body italic line-clamp-2">

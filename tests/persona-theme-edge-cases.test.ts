@@ -33,10 +33,12 @@ describe("Persona Isolation & Theme Fallback Edge Cases", () => {
       updated_at: "2026-12-30T00:00:00.000Z",
       room_slug: "the-boy-who-saw-the-truth",
       room_id: "room-1",
+      avatar_url: "https://example.com/darius.png",
     };
 
     const pub = toPublicCharacter(compiled) as unknown as Record<string, unknown>;
     expect(pub.character_id).toBe("darius");
+    expect(pub.avatar_url).toBe("https://example.com/darius.png");
     expect(pub.raw_personality).toBeUndefined();
     expect(pub.compiled_system_prompt).toBeUndefined();
     expect(pub.deployment_status).toBeUndefined();
