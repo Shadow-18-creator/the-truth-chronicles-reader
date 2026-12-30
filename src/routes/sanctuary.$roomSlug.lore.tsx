@@ -7,13 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
 import { getAvailableCharacters } from "@/lib/character.functions";
-import {
-  buildSanctuaryLoreGraph,
-  computeLoreLayout,
-  filterLoreGraphForReader,
-  LORE_KIND_META,
-  type LoreNodeKind,
-} from "@/lib/lore-graph";
+import { computeLoreLayout, LORE_KIND_META, type LoreNodeKind } from "@/lib/lore-graph";
+import { runLoreMappingSwarm } from "@/lib/lore-swarm";
 import { getRoomChapters } from "@/lib/room-data.functions";
 import { fetchRoomBySlug } from "@/lib/rooms";
 
@@ -65,15 +60,19 @@ function SanctuaryLorePage() {
     [chapters],
   );
 
-  const fullGraph = useMemo(
-    () => buildSanctuaryLoreGraph(roomSlug, chapters, characters),
-    [roomSlug, chapters, characters],
+  const swarmReport = useMemo(
+    () =>
+      runLoreMappingSwarm({
+        roomSlug,
+        chapters,
+        characters,
+        completedChapters: publishedChapterNumbers,
+        showAll: canRevealAll && authorMode,
+      }),
+    [roomSlug, chapters, characters, publishedChapterNumbers, canRevealAll, authorMode],
   );
-
-  const { visible: spoilerSafeGraph, hiddenNodeCount } = useMemo(
-    () => filterLoreGraphForReader(fullGraph, publishedChapterNumbers, canRevealAll && authorMode),
-    [fullGraph, publishedChapterNumbers, canRevealAll, authorMode],
-  );
+  const spoilerSafeGraph = swarmReport.graph;
+  const hiddenNodeCount = swarmReport.hiddenNodeCount;
 
   const filteredNodes = useMemo(
     () =>
