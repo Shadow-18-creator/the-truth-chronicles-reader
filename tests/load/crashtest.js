@@ -70,6 +70,7 @@ export default function () {
     // Sends a deliberately malformed payload to verify fast 4xx rejection (no 5xx crashes).
     const translateBad = http.post(`${BASE_URL}/api/public/translate`, JSON.stringify({}), {
       headers: { ...headers, "Content-Type": "application/json" },
+      responseCallback: http.expectedStatuses(400, 429),
     });
     check(translateBad, {
       "translate rejects bad payload cleanly (400/429)": (r) =>
