@@ -38,14 +38,15 @@ export function runLoreMappingSwarm(params: {
   // Agent 2: RelationLinkerAgent (cross-chapter mention discovery)
   const extraEdges: LoreEdge[] = [];
   const existingEdgeKeys = new Set(baseGraph.edges.map((e) => `${e.from}->${e.to}`));
-  const nonEventNodes = baseGraph.nodes.filter((n) => n.kind !== "event");
+  const nonEventNodes = baseGraph.nodes
+    .filter((n) => n.kind !== "event")
+    .map((entity) => ({ entity, token: entity.label.toLowerCase().trim() }))
+    .filter((entry) => entry.token.length >= 3);
 
   for (const ch of params.chapters) {
     const eventId = `event-ch-${ch.number}`;
     const haystack = `${ch.title} ${ch.summary ?? ""}`.toLowerCase();
-    for (const entity of nonEventNodes) {
-      const token = entity.label.toLowerCase().trim();
-      if (token.length < 3) continue;
+    for (const { entity, token } of nonEventNodes) {
       if (!haystack.includes(token)) continue;
       const edgeKey = `${entity.id}->${eventId}`;
       if (existingEdgeKeys.has(edgeKey)) continue;

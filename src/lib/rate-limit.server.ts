@@ -10,6 +10,25 @@ export type RateLimitResult = {
 };
 
 const memoryBuckets = new Map<string, { count: number; expiresAt: number }>();
+const MAX_MEMORY_BUCKETS = 20_000;
+const SWEEP_INTERVAL_MS = 30_000;
+let lastSweepAtMs = 0;
+let cachedAdminKey = "";
+let cachedAdminClient: ReturnType<typeof createClient<Database>> | null = null;
+
+function getAdminClient(
+  url: string,
+  serviceKey: string,
+): ReturnType<typeof createClient<Database>> {
+  const cacheKey = `${url}|${serviceKey}`;
+  if (!cachedAdminClient || cachedAdminKey !== cacheKey) {
+    cachedAdminClient = createClient<Database>(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    cachedAdminKey = cacheKey;
+  }
+  return cachedAdminClient;
+}
 
 function isMissingRateLimitRpcError(code?: string | null, message?: string | null): boolean {
   const normalizedCode = (code ?? "").toUpperCase();
@@ -23,15 +42,21 @@ function isMissingRateLimitRpcError(code?: string | null, message?: string | nul
   );
 }
 
-function getBucket(windowMinutes: number): Date {
-  const now = new Date();
-  const epoch = Math.floor(now.getTime() / 1000 / 60 / windowMinutes);
-  return new Date(epoch * windowMinutes * 60 * 1000);
+function getBucketWindow(
+  windowMinutes: number,
+  nowMs = Date.now(),
+): {
+  bucketStartMs: number;
+  expiresAt: number;
+} {
+  const windowMs = windowMinutes * 60_000;
+  const bucketStartMs = Math.floor(nowMs / windowMs) * windowMs;
+  return { bucketStartMs, expiresAt: bucketStartMs + windowMs };
 }
 
 /**
  * Synchronous in-process atomic bucket check used when `SUPABASE_SERVICE_ROLE_KEY`
- * is absent (e.g. local dev/tests) without failing open.
+ * is absent (e.g. local dev/tests) or when the DB RPC is missing, without failing open.
  */
 export function checkMemoryRateLimit(
   key: string,
@@ -39,31 +64,43 @@ export function checkMemoryRateLimit(
   limit: number,
   windowMinutes: number,
 ): RateLimitResult {
-  const bucketDate = getBucket(windowMinutes);
-  const resetAt = new Date(bucketDate.getTime() + windowMinutes * 60 * 1000);
-  const memKey = `${key}:${action}:${bucketDate.toISOString()}`;
-
   const now = Date.now();
-  if (memoryBuckets.size > 5000) {
-    for (const [k, entry] of memoryBuckets.entries()) {
-      if (entry.expiresAt <= now) memoryBuckets.delete(k);
+  const { bucketStartMs, expiresAt } = getBucketWindow(windowMinutes, now);
+  const resetAt = new Date(expiresAt);
+  const memKey = `${key}|${action}|${bucketStartMs}`;
+
+  const existing = memoryBuckets.get(memKey);
+  if (existing && existing.expiresAt > now) {
+    if (existing.count >= limit) {
+      return { allowed: false, remaining: 0, resetAt };
+    }
+    existing.count += 1;
+    return { allowed: true, remaining: Math.max(0, limit - existing.count), resetAt };
+  }
+
+  // Amortized O(1) cleanup: sweep expired entries at most once per SWEEP_INTERVAL_MS
+  // and evict strictly on new insertions at capacity (eliminates O(N) per-request scans).
+  if (memoryBuckets.size >= MAX_MEMORY_BUCKETS) {
+    if (now - lastSweepAtMs >= SWEEP_INTERVAL_MS) {
+      lastSweepAtMs = now;
+      for (const [k, entry] of memoryBuckets.entries()) {
+        if (entry.expiresAt <= now) memoryBuckets.delete(k);
+      }
+    }
+    if (memoryBuckets.size >= MAX_MEMORY_BUCKETS) {
+      const oldest = memoryBuckets.keys().next().value;
+      if (oldest) memoryBuckets.delete(oldest);
     }
   }
 
-  const existing = memoryBuckets.get(memKey);
-  const current = existing && existing.expiresAt > now ? existing.count : 0;
-  if (current >= limit) {
-    return { allowed: false, remaining: 0, resetAt };
-  }
-
-  const next = current + 1;
-  memoryBuckets.set(memKey, { count: next, expiresAt: resetAt.getTime() });
-  return { allowed: true, remaining: Math.max(0, limit - next), resetAt };
+  memoryBuckets.set(memKey, { count: 1, expiresAt });
+  return { allowed: true, remaining: Math.max(0, limit - 1), resetAt };
 }
 
 /** Clears the in-memory rate-limit store (for tests). */
 export function resetMemoryRateLimits(): void {
   memoryBuckets.clear();
+  lastSweepAtMs = 0;
 }
 
 /**
@@ -82,14 +119,12 @@ export async function checkRateLimit(
     return checkMemoryRateLimit(key, action, limit, windowMinutes);
   }
 
-  const bucketDate = getBucket(windowMinutes);
-  const bucket = bucketDate.toISOString();
-  const resetAt = new Date(bucketDate.getTime() + windowMinutes * 60 * 1000);
+  const { bucketStartMs, expiresAt } = getBucketWindow(windowMinutes);
+  const bucket = new Date(bucketStartMs).toISOString();
+  const resetAt = new Date(expiresAt);
 
   try {
-    const supabaseAdmin = createClient<Database>(url, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
+    const supabaseAdmin = getAdminClient(url, serviceKey);
 
     const { data, error } = await (
       supabaseAdmin as unknown as {

@@ -78,6 +78,17 @@ const STOP_WORDS = new Set([
 
 const FILLER_WORDS = ["very", "just", "suddenly", "really", "literally", "began to", "started to"];
 const FILTER_WORDS = ["saw", "felt", "noticed", "heard", "watched", "wondered", "realized"];
+// Pre-compiled at module load to eliminate repeated RegExp compilation under heavy load.
+const FILLER_REGEXES = FILLER_WORDS.map(
+  (phrase) => new RegExp(`\\b${phrase.replace(/\s+/g, "\\s+")}\\b`, "g"),
+);
+const FILTER_REGEXES = FILTER_WORDS.map(
+  (phrase) => new RegExp(`\\b${phrase.replace(/\s+/g, "\\s+")}\\b`, "g"),
+);
+const DIALOGUE_REGEX = /["“][^"”]*["”]/g;
+const NON_ALNUM_REGEX = /[^a-z0-9]/g;
+const SENTENCE_SPLIT_REGEX = /[.!?]+/;
+const WHITESPACE_SPLIT_REGEX = /\s+/;
 
 /**
  * Ranks lore sources using hybrid scoring: token overlap + title boost +
@@ -182,33 +193,30 @@ export function extractDraftMetrics(draft: string): DraftProseMetrics {
     };
   }
 
-  const wordsList = trimmed.split(/\s+/).filter(Boolean);
+  const wordsList = trimmed.split(WHITESPACE_SPLIT_REGEX).filter(Boolean);
   const words = wordsList.length;
 
   const sentencesList = trimmed
-    .split(/[.!?]+/)
+    .split(SENTENCE_SPLIT_REGEX)
     .map((s) => s.trim())
     .filter(Boolean);
   const sentences = Math.max(1, sentencesList.length);
-  const lengths = sentencesList.map((s) => s.split(/\s+/).filter(Boolean).length);
+  const lengths = sentencesList.map((s) => s.split(WHITESPACE_SPLIT_REGEX).filter(Boolean).length);
   const avg = lengths.reduce((sum, len) => sum + len, 0) / sentences;
   const variance = lengths.reduce((sum, len) => sum + (len - avg) ** 2, 0) / sentences;
 
-  const quotedMatches = trimmed.match(/["“][^"”]*["”]/g) ?? [];
+  const quotedMatches = trimmed.match(DIALOGUE_REGEX) ?? [];
   const dialogueWords = quotedMatches
-    .map((q) => q.split(/\s+/).filter(Boolean).length)
+    .map((q) => q.split(WHITESPACE_SPLIT_REGEX).filter(Boolean).length)
     .reduce((sum, n) => sum + n, 0);
 
   const lower = trimmed.toLowerCase();
-  const countPhrases = (list: readonly string[]) =>
-    list.reduce((total, phrase) => {
-      const re = new RegExp(`\\b${phrase.replace(/\s+/g, "\\s+")}\\b`, "g");
-      return total + (lower.match(re)?.length ?? 0);
-    }, 0);
+  const countRegexes = (list: readonly RegExp[]) =>
+    list.reduce((total, re) => total + (lower.match(re)?.length ?? 0), 0);
 
   const freq = new Map<string, number>();
   for (const w of wordsList) {
-    const clean = w.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const clean = w.toLowerCase().replace(NON_ALNUM_REGEX, "");
     if (clean.length < 5 || STOP_WORDS.has(clean)) continue;
     freq.set(clean, (freq.get(clean) ?? 0) + 1);
   }
@@ -224,8 +232,8 @@ export function extractDraftMetrics(draft: string): DraftProseMetrics {
     avgSentenceLength: Number(avg.toFixed(1)),
     sentenceLengthStdDev: Number(Math.sqrt(variance).toFixed(1)),
     dialogueRatio: Number(Math.min(1, dialogueWords / Math.max(1, words)).toFixed(2)),
-    fillerWordCount: countPhrases(FILLER_WORDS),
-    filterWordCount: countPhrases(FILTER_WORDS),
+    fillerWordCount: countRegexes(FILLER_REGEXES),
+    filterWordCount: countRegexes(FILTER_REGEXES),
     topRepeatedWords,
   };
 }
