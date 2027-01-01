@@ -14,6 +14,8 @@ type CacheEntry<T> = {
 
 const memoryCache = new Map<string, CacheEntry<unknown>>();
 const inFlightRequests = new Map<string, Promise<unknown>>();
+let cacheHits = 0;
+let cacheMisses = 0;
 
 function evictIfNeeded(): void {
   if (memoryCache.size < MAX_CACHE_ENTRIES) return;
@@ -40,8 +42,10 @@ export async function getOrStreamFromMemory<T>(
 ): Promise<T> {
   const existing = memoryCache.get(key);
   if (existing && existing.expiresAt > Date.now()) {
+    cacheHits += 1;
     return existing.value as T;
   }
+  cacheMisses += 1;
 
   const activeFlight = inFlightRequests.get(key);
   if (activeFlight) {
@@ -77,9 +81,29 @@ export function invalidateRoomMemoryCache(roomSlugOrId: string): void {
 export function clearRoomMemoryCache(): void {
   memoryCache.clear();
   inFlightRequests.clear();
+  cacheHits = 0;
+  cacheMisses = 0;
 }
 
 /** Returns current ephemeral cache entry count (useful for diagnostics/tests). */
 export function getMemoryCacheSize(): number {
   return memoryCache.size;
+}
+
+/** Returns lightweight cache hit/miss observability metrics. */
+export function getRoomMemoryCacheStats(): {
+  size: number;
+  maxEntries: number;
+  hits: number;
+  misses: number;
+  hitRate: number;
+} {
+  const total = cacheHits + cacheMisses;
+  return {
+    size: memoryCache.size,
+    maxEntries: MAX_CACHE_ENTRIES,
+    hits: cacheHits,
+    misses: cacheMisses,
+    hitRate: total === 0 ? 0 : Number((cacheHits / total).toFixed(4)),
+  };
 }

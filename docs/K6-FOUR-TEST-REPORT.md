@@ -29,8 +29,10 @@
 5. **Error-counter accuracy fix:**
    - During this run, k6's `connection_errors` counter fired on exactly **`1/5`** of requests (`1021`, `2178`, `1524`, `1545`) because k6 sets `error_code = 1400` on the intentional `400` bad-payload probe (`POST /api/public/translate`). True TCP/network errors and HTTP `5xx` errors were **`0`**. `recordErrors()` in `tests/load/crashtest.js` has been updated to only count `status === 0` or `error_code` in `[1000, 1399]` as connection errors.
 
-## Recommended Next Steps
+## Recommended Next Steps (Status)
 
-1. Run the **Soak test** (`5–10 min`) against the **compiled production build** (`npm run build; npm run preview` via Wrangler) to confirm RAM plateaus flat in production.
-2. Run against a **remote staging deployment** from a separate k6 host to remove local-machine CPU contention.
-3. Compare Supabase **direct (`5432`)** vs **Transaction Pooler (`6543`)** when running authenticated DB-backed k6 tests.
+1. **Production Soak Script — Implemented:** Added [`tests/load/soaktest.js`](../tests/load/soaktest.js) (`5m` configurable soak with zero-error `http_5xx_errors` & `connection_errors` thresholds). Run it against `npm run build; npm run preview` (Wrangler) or a staging deployment.
+2. **Edge CDN Caching & Security Headers — Implemented:** Added [`public/_headers`](../public/_headers) serving `/assets/*` as `public, max-age=31536000, immutable` straight from Cloudflare Edge plus baseline security headers.
+3. **Cache Observability — Implemented:** Added `getRoomMemoryCacheStats()` to [`src/lib/room-memory-cache.server.ts`](../src/lib/room-memory-cache.server.ts) (`size`, `maxEntries`, `hits`, `misses`, `hitRate`).
+4. **Supabase Transaction Pooler (`6543`) Helper — Implemented:** Added [`src/lib/supabase-pooler.ts`](../src/lib/supabase-pooler.ts) (`analyzeSupabasePoolerUrl`) to validate and recommend pooled port `6543` (`?pgbouncer=true`) for serverless/edge deployments.
+5. **Remaining Infrastructure Step:** Apply `supabase/upgrade-sanctuary-platform.sql` on your live DB and run `tests/load/soaktest.js` from a remote host against your staging URL.
