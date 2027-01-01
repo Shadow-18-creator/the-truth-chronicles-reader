@@ -102,11 +102,21 @@ function ExplorePage() {
             {filteredRooms.map((room) => (
               <div
                 key={room.slug}
-                className="group relative p-6 rounded-2xl border border-border/60 bg-gradient-to-b from-card/80 to-card/40 backdrop-blur-md hover:border-primary/60 transition-all duration-300 shadow-sm hover:shadow-xl hover:shadow-primary/5 flex flex-col justify-between"
+                className="group relative overflow-hidden p-6 rounded-2xl border border-border/60 bg-gradient-to-b from-card/80 to-card/40 backdrop-blur-md hover:border-primary/60 transition-all duration-300 shadow-sm hover:shadow-xl hover:shadow-primary/5 flex flex-col justify-between"
               >
+                {room.banner_url && /^https?:\/\//i.test(room.banner_url) && (
+                  <div className="pointer-events-none absolute inset-0 -z-10">
+                    <img
+                      src={room.banner_url}
+                      alt=""
+                      className="h-full w-full object-cover opacity-20"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-b from-card/60 via-card/85 to-card" />
+                  </div>
+                )}
                 <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <Badge variant="outline" className="text-xs border-primary/40 text-primary">
                           {room.genre || "Mystic"}
@@ -120,21 +130,30 @@ function ExplorePage() {
                       <h2 className="font-display text-2xl font-bold group-hover:text-primary transition-colors mt-2">
                         {room.title}
                       </h2>
+
+                      <div className="flex items-center gap-2 pt-1 text-sm text-muted-foreground">
+                        <User className="h-4 w-4 text-primary" />
+                        <span>
+                          Author: <strong className="text-foreground">{room.author_name}</strong>
+                        </span>
+                      </div>
+
+                      {room.description && (
+                        <p className="pt-3 text-sm text-muted-foreground line-clamp-3 leading-relaxed">
+                          {room.description}
+                        </p>
+                      )}
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
-                    <User className="h-4 w-4 text-primary" />
-                    <span>
-                      Author: <strong className="text-foreground">{room.author_name}</strong>
-                    </span>
+                    {room.cover_url && /^https?:\/\//i.test(room.cover_url) && (
+                      <img
+                        src={room.cover_url}
+                        alt={`${room.title} cover`}
+                        loading="lazy"
+                        className="w-20 sm:w-24 aspect-[2/3] shrink-0 rounded-lg object-cover border border-border/60 shadow-lg"
+                      />
+                    )}
                   </div>
-
-                  {room.description && (
-                    <p className="mt-4 text-sm text-muted-foreground line-clamp-3 leading-relaxed">
-                      {room.description}
-                    </p>
-                  )}
 
                   {room.tags && room.tags.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mt-4">

@@ -172,11 +172,21 @@ function TruthChroniclesAppHome() {
             return (
               <div
                 key={room.slug}
-                className="group relative rounded-2xl border border-border/60 bg-gradient-to-b from-card/90 to-card/50 backdrop-blur-md p-8 hover:border-primary/60 transition-all hover:shadow-2xl hover:shadow-primary/5 flex flex-col justify-between"
+                className="group relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-b from-card/90 to-card/50 backdrop-blur-md p-8 hover:border-primary/60 transition-all hover:shadow-2xl hover:shadow-primary/5 flex flex-col justify-between"
               >
+                {room.banner_url && /^https?:\/\//i.test(room.banner_url) && (
+                  <div className="pointer-events-none absolute inset-0 -z-10">
+                    <img
+                      src={room.banner_url}
+                      alt=""
+                      className="h-full w-full object-cover opacity-20"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-b from-card/60 via-card/85 to-card" />
+                  </div>
+                )}
                 <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <Badge variant="outline" className="text-xs border-primary/40 text-primary">
                           {room.genre || "Mystic"}
@@ -194,21 +204,30 @@ function TruthChroniclesAppHome() {
                       <h3 className="font-display text-2xl sm:text-3xl font-bold group-hover:text-primary transition-colors pt-2">
                         {room.title}
                       </h3>
+
+                      <div className="flex items-center gap-2 pt-2 text-sm text-muted-foreground">
+                        <Feather className="h-4 w-4 text-primary" />
+                        <span>
+                          Author: <strong className="text-foreground">{room.author_name}</strong>
+                        </span>
+                      </div>
+
+                      {room.description && (
+                        <p className="pt-3 font-body text-base text-muted-foreground italic leading-relaxed">
+                          "{room.description}"
+                        </p>
+                      )}
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-2 mt-3 text-sm text-muted-foreground">
-                    <Feather className="h-4 w-4 text-primary" />
-                    <span>
-                      Author: <strong className="text-foreground">{room.author_name}</strong>
-                    </span>
+                    {room.cover_url && /^https?:\/\//i.test(room.cover_url) && (
+                      <img
+                        src={room.cover_url}
+                        alt={`${room.title} cover`}
+                        loading="lazy"
+                        className="w-20 sm:w-28 aspect-[2/3] shrink-0 rounded-lg object-cover border border-border/60 shadow-lg"
+                      />
+                    )}
                   </div>
-
-                  {room.description && (
-                    <p className="mt-4 font-body text-base text-muted-foreground italic leading-relaxed">
-                      "{room.description}"
-                    </p>
-                  )}
 
                   {/* Room Tags */}
                   {room.tags && room.tags.length > 0 && (
