@@ -23,7 +23,7 @@ An interactive serialized fiction platform, multi-sanctuary author host, and AI-
 
 ## Overview
 
-**The Truth Chronicles** powers both the primary story (_The Boy Who Saw The Truth_) and independent author sanctuaries. Readers can read chapters in 22 languages, bookmark individual passages, leave real-time whispers (comments), join community chat halls, explore interactive Lore Graphs, and converse with **The Keeper** — a spoiler-safe story companion anchored to server-verified reading progress. Authors and Super Admins manage sanctuaries, encrypted API Vaults, **The Scriptorium**, and **The Watcher** (an authenticated AI writing studio with hybrid RAG lore retrieval and isolated public-web research).
+**The Truth Chronicles** powers both the primary story (_The Boy Who Saw The Truth_) and independent author sanctuaries. Readers can read chapters in 117 languages, bookmark individual passages, leave real-time whispers (comments), join community chat halls, explore interactive Lore Graphs, and converse with **The Keeper** — a spoiler-safe story companion anchored to server-verified reading progress. Authors and Super Admins manage sanctuaries, encrypted API Vaults, **The Scriptorium**, and **The Watcher** (an authenticated AI writing studio with hybrid RAG lore retrieval and isolated public-web research).
 
 ---
 
@@ -31,7 +31,7 @@ An interactive serialized fiction platform, multi-sanctuary author host, and AI-
 
 ### Reader Experience
 - **Immersive Chapter Reader (`/chapters/$slug`, `/sanctuary/$roomSlug/chapters/$chapterSlug`)**: 5-star chapter ratings, instant reaction pills with live counts, chapter & hover paragraph bookmarks, copy-quote attribution, live Realtime Whispers, top scroll progress bar, reading time/word count, keyboard navigation (`←` / `→`), Continue Reading resume, daily reading streak, and `Aa` reading preferences. Chapter summaries remain strictly author/Keeper data and are hidden from readers on chapter reading pages.
-- **Multilingual Translations (`/api/public/translate`)**: 22-language catalog (`src/lib/translation-catalog.ts`) with RTL support for Arabic (`ar`) and Urdu (`ur`).
+- **Multilingual Translations (`/api/public/translate`)**: Searchable 117-language catalog (`src/lib/translation-catalog.ts`, `src/components/TranslationLanguagePicker.tsx`) with English/native/code/group search and RTL support for 11 RTL languages (including Arabic, Urdu, Hebrew, Persian, Pashto, Sindhi, Kashmiri, Dhivehi, Uyghur, Yiddish, and Kurdish Sorani).
 - **Dual UI Modes (Swift & Astral)**: Fast low-power Swift mode by default plus immersive gold/blue Astral mode, with **10 per-sanctuary Swift themes** and **10 matching sanctuary-only Astral WebGL shaders** (`src/lib/sanctuary-themes.ts`, `src/components/SanctuaryAstralAtmosphere.tsx`).
 - **Interactive Lore Graph & Timeline (`/sanctuary/$roomSlug/lore`)**: Deterministic SVG radial graph & timeline with spoiler-safe chapter filtering (`src/lib/lore-graph.ts`).
 - **Community Chat Halls (`/chat`, `/chat/$slug`)**: Partitioned Global Halls and per-sanctuary Author Rooms with message likes, pagination, and moderation.
@@ -108,7 +108,7 @@ truth-chronicles-reader-multiverse/
 - `GET / POST /api/keeper/progress` — Server-anchored reading progress checkpoints.
 - `POST /api/keeper/tts` — Keeper voice synthesis.
 - `POST /api/profile/avatar` — Authenticated seeker & character 2D portrait generation/upload.
-- `POST /api/public/translate` — On-demand 22-language chapter translation.
+- `POST /api/public/translate` — On-demand 117-language chapter translation.
 - `POST /api/sanctuary/sync` — HMAC-SHA256 verified BYOK Author DB cache-invalidation webhook.
 - `POST /api/watcher/chat` — Author-only AI writing studio chat with hybrid RAG & Watcher swarm.
 - `POST /api/watcher/tts` — Author-only Watcher voice synthesis.

@@ -20,7 +20,8 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { getChapterRatingStats } from "@/lib/chapter.functions";
 import { useReadingProgress } from "@/hooks/use-reading-progress";
-import { getTranslationLanguage, TRANSLATION_LANGUAGES } from "@/lib/translation-catalog";
+import { getTranslationLanguage } from "@/lib/translation-catalog";
+import { TranslationLanguagePicker } from "@/components/TranslationLanguagePicker";
 import type { Database } from "@/integrations/supabase/types";
 import {
   Select,
@@ -33,10 +34,6 @@ import {
 } from "@/components/ui/select";
 
 type Chapter = Database["public"]["Tables"]["chapters"]["Row"];
-
-const translationGroups = Array.from(
-  new Set(TRANSLATION_LANGUAGES.map((language) => language.group)),
-);
 
 export const Route = createFileRoute("/chapters/$slug")({
   loader: async ({ params }): Promise<{ chapter: Chapter }> => {
@@ -402,26 +399,11 @@ function ChapterPage() {
               >
                 Language
               </label>
-              <Select value={pendingLanguageCode} onValueChange={setPendingLanguageCode}>
-                <SelectTrigger id="chapter-language" aria-label="Choose chapter language">
-                  <SelectValue placeholder="Choose a language" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="en">English · Original</SelectItem>
-                  {translationGroups.map((group) => (
-                    <SelectGroup key={group}>
-                      <SelectLabel>{group}</SelectLabel>
-                      {TRANSLATION_LANGUAGES.filter((language) => language.group === group).map(
-                        (language) => (
-                          <SelectItem key={language.code} value={language.code}>
-                            {language.nativeName} · {language.name}
-                          </SelectItem>
-                        ),
-                      )}
-                    </SelectGroup>
-                  ))}
-                </SelectContent>
-              </Select>
+              <TranslationLanguagePicker
+                id="chapter-language"
+                value={pendingLanguageCode}
+                onValueChange={setPendingLanguageCode}
+              />
             </div>
             <Button
               onClick={() => setLanguageCode(pendingLanguageCode)}

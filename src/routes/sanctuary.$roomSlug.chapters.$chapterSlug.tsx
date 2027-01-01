@@ -24,7 +24,8 @@ import {
   type ReaderLineSpacing,
   type ReaderPreferences,
 } from "@/lib/reader-experience";
-import { TRANSLATION_LANGUAGES, getTranslationLanguage } from "@/lib/translation-catalog";
+import { getTranslationLanguage } from "@/lib/translation-catalog";
+import { TranslationLanguagePicker } from "@/components/TranslationLanguagePicker";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -579,22 +580,14 @@ function SanctuaryChapterReader() {
             </div>
           )}
 
-          {/* 22-Language Chapter Translation Picker */}
+          {/* Searchable 100+ Language Chapter Translation Picker */}
           <div className="mb-4 flex flex-wrap items-center justify-center gap-2 rounded-lg border border-border/40 bg-card/30 px-3 py-2 text-xs">
             <Languages className="h-4 w-4 text-primary shrink-0" />
-            <Select value={pendingLanguageCode} onValueChange={setPendingLanguageCode}>
-              <SelectTrigger className="h-8 w-full sm:w-[190px] text-xs">
-                <SelectValue placeholder="Language" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="en">English (Original)</SelectItem>
-                {TRANSLATION_LANGUAGES.map((lang) => (
-                  <SelectItem key={lang.code} value={lang.code}>
-                    {lang.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <TranslationLanguagePicker
+              value={pendingLanguageCode}
+              onValueChange={setPendingLanguageCode}
+              compact
+            />
             <Button
               size="sm"
               variant="outline"
