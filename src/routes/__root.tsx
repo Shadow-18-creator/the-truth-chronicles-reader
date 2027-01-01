@@ -201,6 +201,9 @@ function RootComponent() {
                 The Boy Who Saw The Truth
               </p>
               <p className="mt-2">Tread softly — the veil is thin.</p>
+              <p className="mt-2 text-xs text-muted-foreground/80">
+                © 2026–2027 Devansh Sharma. All rights reserved.
+              </p>
             </footer>
           </div>
           <UiModePicker />
