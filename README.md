@@ -1,6 +1,6 @@
 # The Truth Chronicles — Reader Multiverse
 
-An interactive fiction reading platform, multiverse sanctuary host, and AI-assisted author studio built with **TanStack Start**, **React 19**, **TypeScript**, **Tailwind CSS v4**, and **Supabase**.
+An interactive serialized fiction platform, multi-sanctuary author host, and AI-assisted studio built with **TanStack Start**, **React 19**, **TypeScript**, **Tailwind CSS v4**, **Nitro (`cloudflare-module`)**, and **Supabase**.
 
 ---
 
@@ -10,53 +10,62 @@ An interactive fiction reading platform, multiverse sanctuary host, and AI-assis
 - [Key Features](#key-features)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
-- [Getting Started](#getting-started)
+- [API Endpoints](#api-endpoints)
 - [Environment Variables](#environment-variables)
 - [Available Scripts](#available-scripts)
-- [Testing](#testing)
+- [Testing & Verification](#testing--verification)
+- [Performance & Load Reports](#performance--load-reports)
 - [Architecture & Security Principles](#architecture--security-principles)
+- [Audit Reports & Documentation](#audit-reports--documentation)
+- [License & Rights](#license--rights)
 
 ---
 
 ## Overview
 
-**The Truth Chronicles** powers both the primary story (_The Boy Who Saw The Truth_) and a multiverse of independent author sanctuaries. Readers can read chapters in 22 languages, bookmark individual passages, leave real-time whispers (comments), join community chat halls, and converse with **The Keeper**—a public, spoiler-safe story companion. Authors and admins have access to **The Scriptorium** and **The Watcher**, an authenticated AI studio backed by a RAG knowledge library, writing-craft guidance, voice narration, and isolated public-web research.
+**The Truth Chronicles** powers both the primary story (_The Boy Who Saw The Truth_) and independent author sanctuaries. Readers can read chapters in 22 languages, bookmark individual passages, leave real-time whispers (comments), join community chat halls, explore interactive Lore Graphs, and converse with **The Keeper** — a spoiler-safe story companion anchored to server-verified reading progress. Authors and Super Admins manage sanctuaries, encrypted API Vaults, **The Scriptorium**, and **The Watcher** (an authenticated AI writing studio with hybrid RAG lore retrieval and isolated public-web research).
 
 ---
 
 ## Key Features
 
 ### Reader Experience
+- **Immersive Chapter Reader (`/chapters/$slug`, `/sanctuary/$roomSlug/chapters/$chapterSlug`)**: 5-star chapter ratings, instant reaction pills with live counts, chapter & hover paragraph bookmarks, copy-quote attribution, live Realtime Whispers, top scroll progress bar, reading time/word count, keyboard navigation (`←` / `→`), Continue Reading resume, daily reading streak, and `Aa` reading preferences. Chapter summaries remain strictly author/Keeper data and are hidden from readers on chapter reading pages.
+- **Multilingual Translations (`/api/public/translate`)**: 22-language catalog (`src/lib/translation-catalog.ts`) with RTL support for Arabic (`ar`) and Urdu (`ur`).
+- **Dual UI Modes (Swift & Astral)**: Fast low-power Swift mode by default plus immersive gold/blue Astral mode, with **10 per-sanctuary Swift themes** and **10 matching sanctuary-only Astral WebGL shaders** (`src/lib/sanctuary-themes.ts`, `src/components/SanctuaryAstralAtmosphere.tsx`).
+- **Interactive Lore Graph & Timeline (`/sanctuary/$roomSlug/lore`)**: Deterministic SVG radial graph & timeline with spoiler-safe chapter filtering (`src/lib/lore-graph.ts`).
+- **Community Chat Halls (`/chat`, `/chat/$slug`)**: Partitioned Global Halls and per-sanctuary Author Rooms with message likes, pagination, and moderation.
+- **Seeker Profiles & 2D Avatars (`/profile`, `/u/$username`)**: Custom bios, reading stats, and uploaded or AI-generated 2D seeker & character portraits (`src/components/CharacterAvatar.tsx`).
+- **Responsive Design**: Mobile hamburger navigation in `SiteHeader.tsx` exposing all desktop routes, swipeable sanctuary sub-navigation, and touch-friendly controls.
 
-- **Chapter Reader (`/chapters`, `/chapters/$slug`)**: Immersive reading view with chapter ratings, paragraph-level & chapter-level bookmarks (`/bookmarks`), and real-time comments (_Whispers_).
-- **Multilingual Translations (`/api/public/translate`)**: On-demand translation catalog (`src/lib/translation-catalog.ts`) supporting 22 languages across Indian, European, East Asian, and other language groups, including RTL layout support for Arabic (`ar`) and Urdu (`ur`).
-- **Community Chat Halls (`/chat`, `/chat/$slug`)**: Real-time Supabase-powered chat rooms with message likes, pagination, and author/admin moderation.
-- **Seeker Profiles (`/profile`, `/u/$username`)**: Custom bios, reading stats, and uploaded or AI-generated 2D seeker portraits (`/api/profile/avatar`).
+### Multiverse Sanctuaries & Governance
+- **Sanctuary Hub & Directory (`/`, `/explore`)**: Displays published sanctuaries with safe `http(s)://` **book cover (`cover_url`, 2:3 portrait)** and **faded banner backdrop (`banner_url`)** artwork rendered with `isolate`/`z-0`/`z-10` stacking context. **Enter Sanctuary** routes directly to `/sanctuary/$roomSlug`. Streamlined top header excludes individual sanctuary shortcuts.
+- **Hardened Sanctuary Creation (`/create-sanctuary`, `/super-admin`)**: Shared `src/lib/slug.ts` (`normalizeSanctuarySlug`, `SANCTUARY_SLUG_REGEX`) ensures manual/uppercase slugs normalize before Zod validation. Distinct error reporting surfaces `23505` duplicate slugs, missing `public.rooms` tables, or raw DB errors. Super Admin creations default to `draft` until provisioned.
+- **AES-256-GCM Encrypted Email Ownership Assignment (`/super-admin`, `/claim-sanctuary`)**: Super Admins assign ownership by Gmail/email. Existing verified accounts are assigned immediately; pending authors receive a 7-day, single-use claim token (stored only as a SHA-256 hash) bound to the **AES-256-GCM encrypted email** in `public.sanctuary_owner_invites` (`service_role` only). Claims verify `email_confirmed_at`, compare emails with `timingSafeEqualString`, and mark claimed atomically before updating `rooms.author_id`.
+- **Encrypted Multi-Author Vault (`/admin/vault`, `/sanctuary/$roomSlug/settings`)**: Per-sanctuary Supabase URL, publishable key, service-role key, AI key, ElevenLabs key/voice ID, TinyFish key, and sync webhook secret are encrypted at rest with **AES-256-GCM** (`ROOM_CREDENTIALS_MASTER_KEY`, versioned key rotation `V1`/`V2`+). Includes compensating rollback in `provisionSanctuaryFromVault`.
+- **Medium-Friendly Client Password Policy (`src/lib/password-policy.ts`)**: Shared `validatePassword` helper allowing medium-strength passwords (`>= 6` characters, no forced symbols/uppercase) on `/auth` and `/profile` (server-side Supabase Auth settings also apply).
 
-### Multiverse Sanctuaries
-
-- **Sanctuary Directory & Creation (`/explore`, `/create-sanctuary`)**: Discover published sanctuaries or launch a new private draft sanctuary.
-- **Per-Sanctuary Hubs (`/sanctuary/$roomSlug/*`)**: Dedicated landing page, chapter index, chapter reader, public Keeper, author admin panel, and integration settings.
-- **Encrypted Integration Vault (`src/lib/room-integrations.server.ts`)**: Per-sanctuary Supabase, AI provider, and ElevenLabs voice credentials are encrypted at rest with AES-256-GCM using `ROOM_CREDENTIALS_MASTER_KEY`.
-
-### AI Companions & MCP
-
-- **The Keeper (`/api/keeper.chat`, `/api/keeper.tts`)**: Public reader companion restricted to published chapter summaries, protected by UUID visitor validation and per-device/per-IP rate limiting (`src/lib/keeper.ts`).
-- **The Watcher (`/watcher`, `/admin/watcher`, `/admin/train-watcher`)**: Author-only studio with RAG knowledge ingestion (`src/lib/watcher-ingest.server.ts`), craft rules (`src/lib/watcher-craft.ts`), voice presets (`src/lib/watcher-voices.ts`), and TinyFish public-web research isolation (`src/lib/tinyfish.server.ts`).
-- **Model Context Protocol (`/mcp`, `/.mcp/*`)**: Exposes tools (`list-chapters`, `get-chapter`, `bookmark-chapter`, `list-bookmarks`, `post-comment`, `whoami`) under `src/lib/mcp/tools/`.
+### AI Companions, Swarms & MCP
+- **The Keeper (`/api/keeper/chat`, `/api/keeper/tts`, `/api/keeper/progress`)**: Public spoiler-safe companion gated by server-anchored reading progress in `keeper_reader_progress`, UUID visitor validation, and hashed IP rate limits.
+- **The Watcher (`/watcher`, `/admin/watcher`, `/admin/train-watcher`)**: Author-only AI studio with hybrid RAG lore retrieval (`src/lib/ai-quality.ts`), prose/pacing metrics, craft rules, voice narration, and isolated TinyFish web research (`src/lib/tinyfish.server.ts`).
+- **Lightweight Parallel Swarm Agents**:
+  - **Lore Swarm (`src/lib/lore-swarm.ts`)**: `EntityExtractorAgent`, `RelationLinkerAgent`, `SpoilerGuardAgent`.
+  - **Watcher Swarm (`src/lib/watcher-swarm.ts`)**: `ContinuityScoutAgent`, `ProsePacingAgent`, `CharacterFocusAgent`.
+  - **UI Swarm (`src/lib/ui-swarm.ts`)**: `PerformanceTunerAgent`, `PrefetchPlannerAgent`, `ContrastGuardAgent`.
+- **Model Context Protocol (`/mcp`, `/.mcp/*`)**: Exposes `list_chapters`, `get_chapter`, `list_my_bookmarks`, `bookmark_chapter`, `post_comment`, and `whoami`.
 
 ---
 
 ## Tech Stack
 
-| Layer                   | Technologies                                                                   |
-| ----------------------- | ------------------------------------------------------------------------------ |
-| **Framework & Routing** | TanStack Start, TanStack Router, TanStack Query, React 19, TypeScript          |
-| **Build & Runtime**     | Vite 7, Nitro, Node.js                                                         |
-| **Styling & UI**        | Tailwind CSS v4, Radix UI primitives, Lucide icons, Sonner                     |
-| **Backend & Data**      | Supabase (Postgres, Auth, Storage, Realtime, RLS)                              |
-| **AI & Integrations**   | `@lovable.dev/ai-gateway`, `@lovable.dev/mcp-js`, TinyFish API, ElevenLabs TTS |
-| **Quality & Testing**   | Vitest, ESLint, Prettier, TypeScript (`tsc --noEmit`)                          |
+| Layer | Technologies |
+| --- | --- |
+| **Framework & Routing** | TanStack Start, TanStack Router, TanStack Query, React 19, TypeScript 5.8 |
+| **Build & Runtime** | Vite 7, Nitro (`cloudflare-module`), Cloudflare Workers (`workerd`), Node.js |
+| **Styling & UI** | Tailwind CSS v4, Radix UI, Lucide icons, Sonner |
+| **Backend & Data** | Supabase (PostgreSQL, Auth, Storage, Realtime, RLS), Firebase Auth bridge |
+| **AI & Integrations** | `@lovable.dev/ai-gateway`, `@lovable.dev/mcp-js`, OpenAI/Gemini, ElevenLabs TTS, TinyFish API |
+| **Quality & Load Testing** | Vitest 5, Grafana k6 (`v2.4.0`), ESLint, Prettier, TypeScript (`tsc --noEmit`) |
 
 ---
 
@@ -64,197 +73,131 @@ An interactive fiction reading platform, multiverse sanctuary host, and AI-assis
 
 ```text
 truth-chronicles-reader-multiverse/
-├── public/                     # Static public assets
-├── scripts/                    # Rollback helper scripts (ps1 / bat)
+├── docs/                          # Verification & k6 load-test reports
+├── public/                        # Static assets & Cloudflare edge _headers
+├── scripts/                       # Helper scripts
 ├── src/
-│   ├── components/             # Shared UI and feature components (ui/, SiteHeader, SeekerAvatar, ScriptoriumWatcher)
-│   ├── hooks/                  # Custom React hooks
-│   ├── integrations/supabase/  # Supabase browser/server clients, auth middleware, generated DB types
-│   ├── lib/                    # Core domain logic, server functions, AI/RAG helpers, MCP tools
-│   └── routes/                 # File-based TanStack Router pages and API endpoints
+│   ├── components/                # Shared UI, SiteHeader, CharacterAvatar, SanctuaryAstralAtmosphere
+│   ├── hooks/                     # Custom React hooks
+│   ├── integrations/              # Supabase & Firebase browser/server clients and auth middleware
+│   ├── lib/                       # Domain logic, server functions, crypto vault, AI/swarms, MCP tools
+│   └── routes/                    # File-based TanStack Router pages & /api/* server endpoints
 ├── supabase/
-│   ├── config.toml             # Supabase CLI configuration
-│   ├── room-template.sql       # Minimum external schema for dedicated sanctuary projects
-│   └── migrations/             # SQL migrations & RLS policies
-├── tests/                      # Vitest test suites covering core features & security boundaries
-├── .env.example                # Environment variable template (safe to commit)
-├── .gitignore                  # Excludes .env, build artifacts, and dependencies
-├── package.json                # Dependencies and npm scripts
-├── vite.config.ts              # Vite + TanStack Start + MCP plugin configuration
-└── vitest.config.ts            # Vitest test runner configuration
+│   ├── config.toml                # Supabase CLI config
+│   ├── room-template.sql          # External Author DB schema (chapters + optional watcher_config)
+│   ├── upgrade-sanctuary-platform.sql  # Consolidated idempotent multi-sanctuary migration
+│   └── migrations/                # Sequential SQL migrations & RLS policies
+├── tests/
+│   ├── *.test.ts                  # 50 Vitest unit, security, boundary & benchmark suites
+│   └── load/                      # Grafana k6 scripts (crashtest.js, spiketest.js, soaktest.js)
+├── COMPREHENSIVE_TEST_GAP_AUDIT.md
+├── SANCTUARY-CREATION-AUDIT.md
+├── .env.example                   # Safe environment variable template
+├── .gitignore                     # Blocks .env*, *.pem, *.key, credentials, soak/log outputs
+├── package.json
+├── vite.config.ts
+└── vitest.config.ts
 ```
 
 ---
 
+## API Endpoints
 
+- `POST /api/auth/firebase-exchange` — Verifies Firebase ID token (`emailVerified === true`) and mints linked Supabase session.
+- `POST /api/keeper/chat` — Public spoiler-safe Keeper companion chat (rate-limited).
+- `GET / POST /api/keeper/progress` — Server-anchored reading progress checkpoints.
+- `POST /api/keeper/tts` — Keeper voice synthesis.
+- `POST /api/profile/avatar` — Authenticated seeker & character 2D portrait generation/upload.
+- `POST /api/public/translate` — On-demand 22-language chapter translation.
+- `POST /api/sanctuary/sync` — HMAC-SHA256 verified BYOK Author DB cache-invalidation webhook.
+- `POST /api/watcher/chat` — Author-only AI writing studio chat with hybrid RAG & Watcher swarm.
+- `POST /api/watcher/tts` — Author-only Watcher voice synthesis.
+
+---
 
 ## Environment Variables
 
-See [`.env.example`](./.env.example) for the full template. Never commit `.env` or expose server-only keys with a `VITE_` prefix.
+Copy [`.env.example`](./.env.example) to `.env`. Never commit `.env` or prefix server-only secrets with `VITE_`.
 
-| Variable                              | Scope       | Description                                                      |
-| ------------------------------------- | ----------- | ---------------------------------------------------------------- |
-| `SUPABASE_PROJECT_ID`                 | Server      | Supabase project reference ID                                    |
-| `SUPABASE_URL`                        | Server      | Supabase project URL                                             |
-| `SUPABASE_PUBLISHABLE_KEY`            | Server      | Supabase publishable/anon key                                    |
-| `VITE_SUPABASE_PROJECT_ID`            | Client      | Public Supabase project ID for browser client                    |
-| `VITE_SUPABASE_URL`                   | Client      | Public Supabase URL for browser client                           |
-| `VITE_SUPABASE_PUBLISHABLE_KEY`       | Client      | Public Supabase anon key for browser client                      |
-| `SUPABASE_SERVICE_ROLE_KEY`           | Server-only | Elevated Supabase service-role key                               |
-| `ROOM_CREDENTIALS_MASTER_KEY`         | Server-only | Base64-encoded 32-byte AES-GCM key for `room_integrations`       |
-| `ROOM_CREDENTIALS_ACTIVE_KEY_VERSION` | Server-only | Active key version integer (`1`, `2`, ...) for Vault rotation    |
-| `ROOM_CREDENTIALS_MASTER_KEY_V*`      | Server-only | Versioned AES-GCM keys (`_V2`, `_V3`, ...) for seamless rotation |
-| `LOVABLE_API_KEY`                     | Server-only | AI Gateway key for Watcher embeddings, chat, and translations    |
-| `GEMINI_API_KEY`                      | Server-only | Optional direct Gemini fallback for character personas and chat  |
-| `ELEVENLABS_API_KEY`                  | Server-only | Optional ElevenLabs key for Watcher voice synthesis (TTS)        |
-| `TINYFISH_API_KEY`                    | Server-only | Optional API key for TinyFish public-web research                |
-| `VITE_FIREBASE_API_KEY`               | Client      | Firebase Web API key for Firebase Authentication                 |
-| `VITE_FIREBASE_AUTH_DOMAIN`           | Client      | Firebase Auth domain for sign-in and password reset flows        |
-| `VITE_FIREBASE_PROJECT_ID`            | Client      | Firebase project ID                                              |
-| `VITE_FIREBASE_STORAGE_BUCKET`        | Client      | Firebase storage bucket                                          |
-| `VITE_FIREBASE_MESSAGING_SENDER_ID`   | Client      | Firebase messaging sender ID                                     |
-| `VITE_FIREBASE_APP_ID`                | Client      | Firebase web app ID                                              |
+| Variable | Scope | Description |
+| --- | --- | --- |
+| `SUPABASE_PROJECT_ID` | Server | Supabase project reference ID |
+| `SUPABASE_URL` | Server | Supabase project URL |
+| `SUPABASE_PUBLISHABLE_KEY` | Server | Supabase publishable/anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only | Elevated service-role key (never exposed to client) |
+| `ROOM_CREDENTIALS_MASTER_KEY` | Server-only | Base64 32-byte AES-256-GCM key for `room_integrations` & `sanctuary_owner_invites` |
+| `ROOM_CREDENTIALS_ACTIVE_KEY_VERSION` | Server-only | Active key version integer (`1`, `2`, ...) |
+| `ROOM_CREDENTIALS_MASTER_KEY_V*` | Server-only | Versioned rotation keys (`_V2`, `_V3`, ...) |
+| `LOVABLE_API_KEY` | Server-only | AI Gateway key |
+| `GEMINI_API_KEY` | Server-only | Optional direct Gemini fallback |
+| `ELEVENLABS_API_KEY` | Server-only | Optional ElevenLabs TTS key |
+| `TINYFISH_API_KEY` | Server-only | Optional TinyFish public-web research key |
+| `VITE_SUPABASE_PROJECT_ID` / `URL` / `PUBLISHABLE_KEY` | Client | Public Supabase browser client config |
+| `VITE_FIREBASE_*` | Client | Public Firebase Web SDK config |
 
 ---
 
 ## Available Scripts
 
-| Command              | Description                                          |
-| -------------------- | ---------------------------------------------------- |
-| `npm run dev`        | Start the Vite + TanStack Start development server   |
-| `npm run build`      | Build client and Nitro server bundles for production |
-| `npm run preview`    | Preview the production build locally                 |
-| `npm test`           | Run all Vitest unit and boundary test suites         |
-| `npm run test:watch` | Run Vitest in watch mode                             |
-| `npm run lint`       | Run ESLint across the repository                     |
-| `npm run format`     | Format all files with Prettier                       |
-| `npx tsc --noEmit`   | Run TypeScript type-checking                         |
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start Vite + TanStack Start dev server |
+| `npm run build` | Build client & Nitro `cloudflare-module` Worker bundles (`.output/`) |
+| `npm run preview` | Preview compiled Worker via Wrangler (`wrangler --cwd .output dev --port 3000`) |
+| `npm run preview:vite` | Legacy Vite preview script |
+| `npm test` | Run all Vitest suites (`vitest run`) |
+| `npm run test:watch` | Run Vitest in watch mode |
+| `npm run lint` | Run ESLint across the repository |
+| `npm run format` | Format files with Prettier |
+| `npx tsc --noEmit` | Run TypeScript type-checking |
 
 ---
 
-## Testing
+## Testing & Verification
 
-Feature and security-boundary tests live in `tests/`:
+> **Latest verified run (`2027-01-01`):**
+> - **Vitest:** **50/50 test files passed (250/250 tests)** in `3.02s`.
+> - **TypeScript:** `npx tsc --noEmit` passed (`0` errors).
+> - **Production Build:** `npm run build` succeeded (Nitro `cloudflare-module` output in `.output/`).
 
-- `tests/keeper.test.ts` — Keeper rate-limit constants, UUID visitor validation, and SHA-256 IP key hashing.
-- `tests/tinyfish.server.test.ts` — TinyFish public-web research isolation, credential/URL/control-char rejection, and error redaction.
-- `tests/room-integrations.server.test.ts` — AES-256-GCM encryption/decryption round-trips and `ROOM_CREDENTIALS_MASTER_KEY` validation.
-- `tests/translation-catalog.test.ts` — 22-language catalog integrity and RTL/LTR direction metadata.
-- `tests/watcher.test.ts` — Text chunking, HTML stripping, embedding key checks, craft knowledge, and voice catalog.
-- `tests/utils.test.ts` — Shared Tailwind class-merging utility (`cn`).
+Key test groups across `tests/*.test.ts`:
+- **Secret Hygiene & Boundary Security:** `secret-exposure-security.test.ts` (zero tracked `.env`/keys, zero hardcoded secrets, zero `VITE_` secret leaks, zero runtime `.server` imports in client files).
+- **Sanctuary Creation, Encrypted Invites & Audit Gaps:** `sanctuary-creation.test.ts`, `owner-invite-crypto.test.ts`, `audit-gap-behaviors.test.ts`, `ui-and-auth-regressions.test.ts`.
+- **Vault Crypto & Access Control:** `vault-crypto.test.ts`, `room-integrations.server.test.ts`, `room-access.test.ts`, `sanctuary-isolation.test.ts`, `selected-security-policies.test.ts`, `character-chat-security.test.ts`, `security-journeys.test.ts`.
+- **Rate Limiting, Caching & High-Scale Benchmarks:** `rate-limit.test.ts`, `rate-limit-load.test.ts`, `server-load-capacity.test.ts`, `high-scale-load.test.ts`, `room-memory-cache.test.ts`, `architecture-optimizations.test.ts`.
+- **API Endpoints, Auth & Translation:** `api-auth-constraints.test.ts`, `api-endpoints.test.ts`, `translate-api.test.ts`, `translation-catalog.test.ts`, `translation-security.test.ts`, `firebase-auth.test.ts`, `mcp-server.test.ts`.
+- **AI, Swarms, Keeper, Watcher & Personas:** `ai-evals.test.ts`, `keeper.test.ts`, `keeper-chat.test.ts`, `keeper-progress.test.ts`, `keeper-progress-auth.test.ts`, `keeper-adversarial-evals.test.ts`, `watcher.test.ts`, `watcher-lore.test.ts`, `watcher-url.test.ts`, `watcher-chat-security.test.ts`, `tinyfish.server.test.ts`, `room-ai.server.test.ts`, `character-personas.test.ts`, `swarm-agents.test.ts`, `ui-swarm.test.ts`.
+- **Reader UX, Themes, Lore Graph & Migration:** `reader-experience.test.ts`, `sanctuary-themes.test.ts`, `ui-mode.test.ts`, `lore-graph.test.ts`, `responsive-layout.test.ts`, `unicode-long-draft-edge-cases.test.ts`, `persona-theme-edge-cases.test.ts`, `room-migration.test.ts`, `room-sync.test.ts`, `utils.test.ts`.
 
-Run the full verification suite:
+---
 
-```bash
-npm test && npx tsc --noEmit && npm run lint && npm run build
-```
+## Performance & Load Reports
+
+- **Local Vite Dev SSR Benchmark ([`docs/K6-FOUR-TEST-REPORT.md`](./docs/K6-FOUR-TEST-REPORT.md)):** `31,340` requests across Capacity (`50` VUs), Stress (`300` VUs), Spike (`0→250` VUs), and Soak (`40` VUs, `65s`) — `100.00%` checks passed, `0` HTTP `5xx` errors (note: dev-server RAM grew `417.4 → 2,284.9 MB`; compiled Worker soak test is pending on Linux/Docker/staging because emulated `workerd.exe` hangs on Windows ARM64).
+- **Load Scripts (`tests/load/`):** `crashtest.js`, `spiketest.js`, `soaktest.js` (documented in [`tests/load/README.md`](./tests/load/README.md)).
+- **Hot-Path Micro-Benchmarks (`tests/high-scale-load.test.ts`):** `160,000` rate-limit checks (`~114–162ms`), `50,000` cached stream reads (`~19–28ms`), `50,000` heavy AI/lore tasks (`~374–435ms`).
 
 ---
 
 ## Architecture & Security Principles
 
-1. **Public vs. Author Isolation**: Public Watcher profile reads use an anonymous publishable-key client with safe column projections; training data and Watcher chat/voice remain author-only.
-2. **Keeper Safeguards**: The Keeper is accessible to anonymous readers using published chapter summaries only, enforced with per-visitor UUID checks and hashed IP rate limits.
-3. **Research Boundary**: TinyFish research only receives generic, abstracted public topics from the latest question—never drafts, lore, or chat history—and treats web results as untrusted non-canonical evidence.
-4. **Single `.env` + Encrypted Multi-Author Vault (`room_integrations`)**: Instead of maintaining separate `.env` files per author, all per-sanctuary keys (Author Supabase, OpenAI/Gemini, ElevenLabs, optional webhook secret) are encrypted server-side with AES-256-GCM (`ROOM_CREDENTIALS_MASTER_KEY`) in `room_integrations` keyed by `room_id`. Super Admins and authors inspect key status per sanctuary in `/admin/vault` without ever exposing plaintext secrets.
-5. **Firebase Auth + Platform Storage + Ephemeral BYOK Streaming**:
-   - **Firebase → Supabase Bridge (`/api/auth/firebase-exchange`)**: Users sign in with Firebase (Google or Email/Password) and automatically receive a linked Supabase session (`auth.uid()`).
-   - **Platform-Allocated Storage (Zero-Key Quick Start)**: New sanctuaries start immediately on platform storage (with a `200`-chunk Watcher lore quota to keep Main DB compact).
-   - **Seamless BYOK Migration (`migratePlatformDataToAuthorDb`)**: When an author connects their own Supabase in `/admin/vault`, existing chapters, Watcher data, and character personas are automatically migrated to their DB and cleaned from the Main DB.
-   - **Ephemeral In-Memory Reader Streaming (`room-memory-cache.server.ts`)**: BYOK chapters and personas are **never** permanently stored on the Main DB—they are streamed directly from the Author's Supabase through a bounded, TTL-cached temporary server memory layer (`invalidateRoomMemoryCache` via `/api/sanctuary/sync`).
-6. **Caching & Low-Latency Reader Path**:
-   - `QueryClient` ([src/router.tsx](./src/router.tsx)) uses a `60s` `staleTime`, `5m` `gcTime`, `refetchOnWindowFocus: false`, and `retry: 1` to eliminate redundant refetches and retry stalls.
-   - `room-integrations.server.ts` caches decrypted sanctuary Vault configs and Supabase clients for `60s` (invalidated immediately on key updates) and supports per-sanctuary Vault overrides (AI, ElevenLabs, TinyFish) on the primary sanctuary as well as custom sanctuaries.
-   - Reader chapter queries (`getRoomChapters`, `getRoomChapter`) read synced chapters from the Main DB first before falling back to external Author DB calls.
-7. **Watcher Lore Grounding & Speed**:
-   - `/api/watcher/chat` runs `watcher_config` lookup, draft-aware vector + keyword lore retrieval (`buildWatcherRetrievalQuery` + `searchWatcherLoreFallback`), chapter summary loading, and optional TinyFish web research in parallel.
-   - `consistency` and `polish` modes skip web research for faster author feedback and enforce structured continuity checks against canon lore.
-8. **Per-Reader Server-Anchored Keeper Memory**:
-   - `useReadingProgress` sends periodic checkpoints to `/api/keeper/progress`, persisted strictly in Supabase `keeper_reader_progress` (no module-level `Map` in production; tests inject an explicit adapter via `setKeeperProgressStoreForTests`).
-   - Elapsed duration is anchored strictly to server wall-clock timestamps (`MAX_HEARTBEAT_DELTA_SECONDS = 60s` per heartbeat, starting at `0s` on the first checkpoint); client-reported `elapsedDeltaSeconds`, `scrollIntervals`, and `scrollPercent` are advisory only.
-   - Requires `>= 30s` active reading duration, `>= 3` checkpoints spaced `>= 8s` apart, and `>= 85%` scroll depth before unlocking a chapter summary. Stale incomplete rows are purged via `public.cleanup_stale_keeper_reader_progress(90)` (service-role only).
-   - `/api/keeper/chat` filters published chapter summaries to only the chapters that specific reader (`user:<id>` or `visitor:<uuid>`) has completed, preventing spoilers and personalizing Keeper answers per reader.
-   - Client-side live tracking (`useReadingProgress`) records active reading time and scroll-interval checkpoints (`localStorage` snapshot + `pagehide` keepalive flush), reconciled with server-authoritative totals returned by `GET /api/keeper/progress` and displayed on chapter readers and The Keeper page.
-9. **MCP Server for External AI Clients (`/mcp`)**:
-   - Exposes `list_chapters`, `get_chapter`, `list_my_bookmarks`, `bookmark_chapter`, `post_comment`, and `whoami` over Streamable HTTP (`/mcp`), REST companion routes (`/.mcp/list-tools`, `/.mcp/invoke-tool/$tool`), and RFC 9728 OAuth metadata (`/.well-known/oauth-protected-resource`).
-   - Fails fast at startup if `SUPABASE_PROJECT_ID` is unset via consolidated env helpers (`getMcpProjectRef`, `getMcpSupabaseEnv`).
-10. **Character Persona Persistence & Server-Only AI Resolution**:
-    - `saveCompiledCharacterAsync` persists trained personas directly to `character_personas` in Main Supabase (and Author DBs when configured), merges by `updated_at`, and raises explicit errors if persistence fails.
-    - Public reads (`getAvailableCharacters` → `listPublicCharactersAsync`) return only `deployment_status === "deployed"` personas stripped of `raw_personality` and `compiled_system_prompt`; full records are restricted to authenticated admins/sanctuary owners via `getManageableCharacters`.
-    - Client-supplied `gemini_api_key` overrides have been removed. `generateCharacterAI` resolves credentials strictly server-side: per-sanctuary Vault AI key → `GEMINI_API_KEY` env fallback → `LOVABLE_API_KEY` AI Gateway.
-11. **Typed Server-Function UI Boundary & Isolated Halls**:
-    - `ChatRoomView.tsx` and `SiteHeader.tsx` route all data queries and mutations through typed server functions (`src/lib/chat.functions.ts`, `src/lib/profile.functions.ts`) with no direct Supabase client imports. Live chat Realtime updates remain active via `src/hooks/use-chat-realtime.ts`.
-    - `getChatMessages` and `getMessageLikes` enforce `requireSupabaseAuth` so chat reads execute under the caller's JWT and RLS policies.
-    - Global Halls (`kind = 'global'`, `sanctuary_id IS NULL`) and per-sanctuary Author Rooms (`kind = 'author'`, unique `sanctuary_id` per sanctuary) are strictly partitioned on the Super Admin Supabase connection (`20261220000000_isolate_global_and_author_halls.sql`), with race-safe room provisioning (`upsert`) and explicit loading/error states.
-12. **Public Profile Pictures & Header Sync**:
-    - The `avatars` storage bucket is configured as publicly readable by URL (`20261219180000_harden_avatar_and_rpc_security.sql`), `SeekerAvatar.tsx` falls back gracefully on image load errors, and uploading/generating a portrait immediately invalidates `["header-profile", user.id]` so the top-right header avatar updates right away.
-13. **Security Hardening & Provider-Agnostic AI Adapter**:
-    - `/api/auth/firebase-exchange` enforces `emailVerified === true` and `firebase_uid` matching before minting a Supabase session.
-    - `has_role` and `user_chapters_rated_count` RPCs are scoped so non-admins can only inspect their own user ID.
-    - `src/lib/ai-adapter.server.ts` provides a provider-agnostic `AiChatProviderAdapter` interface (`createOpenAiCompatibleAdapter`) to avoid single-vendor lock-in.
+1. **AES-256-GCM Encrypted Vault & Invites**: All per-sanctuary keys, Supabase URLs, and invited owner emails are encrypted server-side with random 12-byte nonces and `key_version` rotation. Both `room_integrations` and `sanctuary_owner_invites` are strictly `service_role` only.
+2. **RLS & Privilege-Escalation Guard**: `rooms_prevent_privilege_escalation` blocks non-admins from directly mutating `status`, `is_featured`, or `author_id` while permitting `session_user IN ('postgres', 'supabase_admin')`, `service_role`, and Super Admins.
+3. **Public vs. Author Isolation**: Reader-facing Keeper and persona endpoints return only published/deployed projections stripped of drafts, private personality notes, and compiled system prompts.
+4. **Edge Caching & Headers (`public/_headers`)**: Immutable caching on `/assets/*` plus `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `X-Frame-Options: SAMEORIGIN`.
+5. **Known Remaining Gaps**: Tracked transparently in [`COMPREHENSIVE_TEST_GAP_AUDIT.md`](./COMPREHENSIVE_TEST_GAP_AUDIT.md) (no GitHub Actions CI yet, no Playwright E2E suite yet, no live Postgres RLS harness yet, rate limiting/body cap pending on `/api/sanctuary/sync`, and Linux/staging production Worker soak test pending).
 
-14. **Sanctuary Reader Experience, Dual-Mode & 10 Themed Astral Auroras**:
-    - 10 uniform per-sanctuary Swift-mode themes (`src/lib/sanctuary-themes.ts`) backed by `rooms.theme_id` with automatic `watcher_sources` fallback when `public.rooms` is not yet created.
-    - Sanctuary-only Astral Mode (`src/components/SanctuaryAstralAtmosphere.tsx`, `src/lib/sanctuary-astral-palettes.ts`): bespoke WebGL FBM aurora & parallax starfield/light-mote shaders matching each of the 10 templates (with light-theme awareness, CSS fallback, live preview switching, ambient particles toggle, and battery-saver pause).
-    - Full Sanctuary chapter reader parity (`src/routes/sanctuary.$roomSlug.chapters.$chapterSlug.tsx`): 5-star chapter ratings, instant reaction pills with live counter badges, persisted chapter & hover paragraph bookmarks, copy-quote attribution, live Realtime Whispers/comments, 22-language translation picker, `Aa` reading preferences bar (font size/spacing/family), top scroll progress bar, estimated reading time & word count, keyboard chapter navigation (`←` / `→`), Continue Reading resume button, daily reading streak badge, and shareable sanctuary invite copy.
+---
 
-15. **AI Quality Layer (Watcher, Keeper & Personas)** (`src/lib/ai-quality.ts`):
-    - Hybrid lore retrieval combining token overlap, title boost, exact phrase match, and 30-day recency weighting so updated canon outranks stale drafts.
-    - Compact Story Bible entity filtering (`buildCompactStoryBibleContext`) and pre-LLM prose/pacing metrics (`extractDraftMetrics`: sentence variance, dialogue ratio, filler/filter words, repeated words) injected into `/api/watcher/chat`.
-    - Safe structured Watcher issue parsing (`parseStructuredWatcherIssues`), upgraded Keeper prompts (`buildKeeperCitationPrompt`) with inline `[Ch. X]` citations and strict in-world spoiler refusals, optional Character voice/mood/relationship/chapter-lock directives (`buildCharacterVoiceBlock`), and task-based model tiering (`selectModelTier`).
-16. **Interactive Lore Graph & Timeline Explorer** (`src/lib/lore-graph.ts`, `src/routes/sanctuary.$roomSlug.lore.tsx`):
-    - Deterministic SVG radial node graph & chronological timeline linking **Characters**, **Locations**, **Relics**, **Factions**, and **Events** built automatically from published chapters and deployed characters.
-    - Spoiler-safe chapter filtering (`filterLoreGraphForReader`) with dangling-edge removal and an author/admin **Full Canon / Reader View** toggle.
-17. **Lightweight Parallel Swarm Agents (Lore, Watcher & UI)**:
-    - **Lore Mapping Swarm** (`src/lib/lore-swarm.ts`): runs `EntityExtractorAgent`, `RelationLinkerAgent` (cross-chapter mention discovery), and `SpoilerGuardAgent` locally in milliseconds with zero LLM calls.
-    - **Watcher Pre-Analysis Swarm** (`src/lib/watcher-swarm.ts`): runs `ContinuityScoutAgent`, `ProsePacingAgent`, and `CharacterFocusAgent` concurrently via `Promise.all` before the single Watcher completion call.
-    - **UI Swarm** (`src/lib/ui-swarm.ts`): includes `PerformanceTunerAgent` (auto-pauses Astral motion on reduced motion, low unplugged battery, low FPS, or low memory), `PrefetchPlannerAgent` (idle-time next-chapter prefetch), and `ContrastGuardAgent` (WCAG AA `>= 4.5:1` verification across all 10 themes).
-18. **2D Character Avatars** (`src/components/CharacterAvatar.tsx`, `src/components/AdminPersonaDrawer.tsx`):
-    - Authors can attach a 2D portrait to any character persona by **uploading** (`PNG/JPG/WebP` up to `1.5 MB` to the `avatars` bucket with inline data-URL fallback), **generating with AI** right inside the Persona Drawer (`/api/profile/avatar`), or pasting an `https://` URL.
-    - Portraits are sanitized server-side (`sanitizeCharacterAvatarUrl`), preserved in public projections (`toPublicCharacter`) without leaking private notes/system prompts, and rendered beside character names on persona cards and chat replies.
-19. **Full Mobile, Tablet & Desktop Responsiveness**:
-    - Mobile hamburger menu in `SiteHeader.tsx` exposing all desktop links (`Sanctuaries`, `Halls`, `Bookmarks`, `Seekers`, `Super Admin`, `Scriptorium`, `Train Watcher`).
-    - Swipeable non-wrapping sanctuary navigation, touch-accessible chapter **Save** / **Quote** buttons, stacked mobile CTAs/pagination, and horizontally scrollable Lore Graph.
-20. **Hardened Sanctuary Creation & Encrypted Email Ownership Assignment**:
-    - Shared `src/lib/slug.ts` (`normalizeSanctuarySlug`, `SANCTUARY_SLUG_REGEX`) wired into `/create-sanctuary`, `/super-admin`, and all Zod schemas so uppercase/spaced manual slugs normalize cleanly before validation.
-    - Explicit Supabase error reporting (`23505` duplicate slug vs missing `public.rooms` vs raw error), draft-first Super Admin creation, compensating rollback in `provisionSanctuaryFromVault`, URL/key safety checks in `room-vault.functions.ts`, and `rooms_prevent_privilege_escalation` trigger (`20270101000000_harden_rooms_update_rls.sql`, allowing `session_user IN ('postgres', 'supabase_admin')`, `service_role`, and Super Admins).
-    - **AES-256-GCM Encrypted Email Ownership Invites** (`20270101120000_sanctuary_owner_invites.sql`, `inviteSanctuaryOwnerByEmail`, `claimSanctuaryOwnership`, `/claim-sanctuary`): assigns immediately if the verified Gmail already exists, or creates a 7-day one-time claim token (SHA-256 hashed in DB) bound to the AES-256-GCM encrypted email with constant-time verification (`timingSafeEqualString`) and atomic replay protection.
-21. **Sanctuary Card Artwork & Streamlined Navigation**:
-    - Sanctuary cards on `/` (`src/routes/index.tsx`) and `/explore` (`src/routes/explore.tsx`) render `cover_url` (2:3 book cover thumbnail) and `banner_url` (faded hero backdrop with scrim), safely validated to `http(s)://` URLs with proper `isolate`/`z-0`/`z-10` stacking context.
-    - Removed individual sanctuary shortcuts (`The Boy Who Saw The Truth`, `Astral Veil`) from the top header bar and fixed `/explore` **Enter Sanctuary** links to route directly to `/sanctuary/$roomSlug`.
-22. **Medium-Friendly Client Password Policy** (`src/lib/password-policy.ts`):
-    - Shared `validatePassword` helper allowing medium-strength passwords (`>= 6` characters, no forced symbols/uppercase) across `/auth` and `/profile`.
+## Audit Reports & Documentation
 
-## Test Suite & Security Coverage
+- [`COMPREHENSIVE_TEST_GAP_AUDIT.md`](./COMPREHENSIVE_TEST_GAP_AUDIT.md) — Full QA, test quality, security, DB, E2E & performance gap audit.
+- [`SANCTUARY-CREATION-AUDIT.md`](./SANCTUARY-CREATION-AUDIT.md) — End-to-end sanctuary creation, slug, RLS & provisioning audit.
+- [`docs/K6-FOUR-TEST-REPORT.md`](./docs/K6-FOUR-TEST-REPORT.md) — 4-test Grafana k6 baseline report.
+- [`docs/LOAD-TEST-EXPERIMENTS.md`](./docs/LOAD-TEST-EXPERIMENTS.md) — Load-test experiment plan.
+- [`docs/FEATURE-VERIFICATION-REPORT.md`](./docs/FEATURE-VERIFICATION-REPORT.md) — Feature verification summary.
 
-The project includes **49 Vitest test files (242 passing tests)** verifying core functionality, secret-leak & frontend boundary security, sanctuary creation/ownership crypto, AI evaluation benchmarks, parallel swarms, responsive UI, adversarial/edge-case resilience, API constraints, server load capacity, and security boundaries. See the full audits at [`SANCTUARY-CREATION-AUDIT.md`](./SANCTUARY-CREATION-AUDIT.md) and [`docs/FEATURE-VERIFICATION-REPORT.md`](./docs/FEATURE-VERIFICATION-REPORT.md).
-
-> **Latest verified run (`2027-01-01`):** `npm test` passed (**49/49 test files, 242/242 tests**, `3.38s`).
-
-- **Sanctuary Creation, Encrypted Invites & UI Regressions** (`tests/secret-exposure-security.test.ts`, `tests/sanctuary-creation.test.ts`, `tests/owner-invite-crypto.test.ts`, `tests/ui-and-auth-regressions.test.ts`, `tests/character-chat-security.test.ts`, `tests/selected-security-policies.test.ts`, `tests/high-scale-load.test.ts`, `tests/architecture-optimizations.test.ts`): Tests secret-leak prevention, `.gitignore` rules, zero runtime `.server` imports in client files, slug normalization/Zod validation, `23505` vs missing-table errors, AES-256-GCM invite encryption/tamper rejection, SHA-256 token hashing, constant-time email matching, medium-friendly password validation, streamlined `SiteHeader`, direct `/sanctuary/$roomSlug` Explore links, safe `cover_url`/`banner_url` rendering, and 160k+ request/50k heavy-task hot-path benchmarks.
-- **API Auth, Contracts & Validation** (`tests/api-auth-constraints.test.ts`, `tests/api-endpoints.test.ts`, `tests/translate-api.test.ts`): Enforces 401 on unauthenticated `/api/watcher/chat`, `/api/watcher/tts`, and `/api/profile/avatar` requests; validates 400 rejections on malformed `/api/keeper/chat`, `/api/keeper/progress`, `/api/sanctuary/sync`, `/api/auth/firebase-exchange`, and `/api/public/translate` payloads; validates UUID/IP-hashing, theme allowlist, and translation catalog contracts.
-- **Rate Limiting, Concurrency & Server Load Capacity** (`tests/rate-limit.test.ts`, `tests/rate-limit-load.test.ts`, `tests/server-load-capacity.test.ts`): Verifies atomic `increment_rate_limit` fail-closed behavior, `PGRST202` in-memory fallback enforcement, 100-request burst precision, 5,500+ rapid key checks within budget, 200 concurrent cache-read deduplication, bounded 100-entry eviction, and multi-sanctuary isolation under load.
-- **Vault Crypto & Master-Key Rotation** (`tests/vault-crypto.test.ts`, `tests/room-integrations.server.test.ts`): Verifies AES-256-GCM encryption/decryption, unique random nonces, multi-version key rotation (`V1` → `V2`), invalid/missing key rejection, and tampered-ciphertext rejection.
-- **Access Control, Isolation & Migration** (`tests/room-access.test.ts`, `tests/sanctuary-isolation.test.ts`, `tests/room-migration.test.ts`, `tests/room-memory-cache.test.ts`, `tests/watcher-chat-security.test.ts`): Verifies `admin`, `super_admin`, and sanctuary owner authorization, static RLS migration checks across sensitive tables, idempotent BYOK migration with cleanup-after-verify safety, ephemeral cache TTL/eviction/concurrency deduplication, admin-only global Watcher training/lore access, and sanctuary-scoped Watcher chapter retrieval.
-- **Multi-Provider AI & SSRF** (`tests/room-ai.server.test.ts`, `tests/tinyfish.server.test.ts`, `tests/watcher-url.test.ts`): Verifies Lovable/OpenAI/Gemini routing, TinyFish secret redaction, and SSRF/URL validation (including cloud metadata, IPv4-mapped IPv6, credentials, and redirects).
-- **AI Quality, Swarms, Lore Graph & Responsiveness** (`tests/ai-evals.test.ts`, `tests/swarm-agents.test.ts`, `tests/ui-swarm.test.ts`, `tests/lore-graph.test.ts`, `tests/responsive-layout.test.ts`, `tests/keeper-adversarial-evals.test.ts`, `tests/unicode-long-draft-edge-cases.test.ts`, `tests/persona-theme-edge-cases.test.ts`): Tests hybrid lore retrieval with recency bias, Story Bible entity filtering, local prose/pacing metrics, safe Watcher JSON parsing, Lore/Watcher/UI swarms, WCAG AA contrast across all 10 themes, spoiler-filtered Lore Graph layout, responsive/mobile header layouts, prompt-injection containment, Unicode/60k-char drafts, and 2D character avatar public projection safety.
-- **Reader Experience, Themes, Watcher, Keeper, Personas, MCP & Journeys** (`tests/reader-experience.test.ts`, `tests/sanctuary-themes.test.ts`, `tests/ui-mode.test.ts`, `tests/watcher-lore.test.ts`, `tests/watcher.test.ts`, `tests/keeper-progress.test.ts`, `tests/keeper-progress-auth.test.ts`, `tests/keeper.test.ts`, `tests/keeper-chat.test.ts`, `tests/character-personas.test.ts`, `tests/mcp-server.test.ts`, `tests/room-sync.test.ts`, `tests/firebase-auth.test.ts`, `tests/translation-catalog.test.ts`, `tests/translation-security.test.ts`, `tests/security-journeys.test.ts`, `tests/utils.test.ts`).
-
-## Architecture Diagram
-
-```mermaid
-flowchart LR
-  Reader["Reader / Author Browser"] -->|Firebase Auth & UI| App["TanStack Start App"]
-  App -->|Read Synced Chapters & Personas| MainDB["Main Supabase DB"]
-  App -->|Encrypted Keys AES-GCM| Vault["Sanctuary Vault (room_integrations)"]
-  App -->|Author Drafts & BYOK Sync| AuthorDB["External Author Supabase DB"]
-  App -->|Watcher / Keeper / TTS| AI["AI Gateway & ElevenLabs & TinyFish"]
-  MainDB -->|Audit & Health| Monitor["Provisioning & Sync Runs"]
-```
-
-## Screenshots
-
-UI screenshots and verification captures can be placed under `docs/screenshots/` (for example, `docs/screenshots/sanctuary-hall.png` and `docs/screenshots/admin-vault.png`) and linked here as they are added.
+---
 
 ## License & Rights
 
