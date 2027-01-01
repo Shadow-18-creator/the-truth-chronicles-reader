@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
+import { validatePassword } from "@/lib/password-policy";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { updateFirebasePassword } from "@/integrations/firebase/client";
@@ -120,8 +121,9 @@ function ProfilePage() {
 
   const changePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.length < 6) {
-      toast.error("Password must be at least 6 characters.");
+    const check = validatePassword(newPassword);
+    if (!check.valid) {
+      toast.error(check.message);
       return;
     }
     if (newPassword !== confirmPassword) {

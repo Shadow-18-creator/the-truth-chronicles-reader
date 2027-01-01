@@ -10,6 +10,7 @@ import {
 } from "@/integrations/firebase/client";
 import { getErrorMessage } from "@/lib/errors";
 import { Button } from "@/components/ui/button";
+import { validatePassword } from "@/lib/password-policy";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
@@ -86,8 +87,9 @@ function AuthPage() {
       }
 
       if (mode === "update-password") {
-        if (password.length < 6) {
-          toast.error("Password must be at least 6 characters.");
+        const check = validatePassword(password);
+        if (!check.valid) {
+          toast.error(check.message);
           return;
         }
         if (password !== confirmPassword) {
@@ -104,6 +106,11 @@ function AuthPage() {
       }
 
       if (mode === "signup") {
+        const check = validatePassword(password);
+        if (!check.valid) {
+          toast.error(check.message);
+          return;
+        }
         const emailRedirectTo = safeNext
           ? `${window.location.origin}${safeNext}`
           : window.location.origin;
