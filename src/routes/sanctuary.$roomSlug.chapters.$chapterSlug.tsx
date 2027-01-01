@@ -326,7 +326,6 @@ function SanctuaryChapterReader() {
   const translation = languageCode === "en" ? null : translationQuery.data?.translation;
   const selectedLanguage = languageCode === "en" ? null : getTranslationLanguage(languageCode);
   const displayTitle = translation?.translatedTitle ?? chapter.title;
-  const displaySummary = translation?.translatedSummary ?? chapter.summary;
   const paragraphs =
     translation?.translatedParagraphs ?? chapter.content.split(/\n\n+/).filter(Boolean);
   const stats = estimateReadingStats(chapter.content);
@@ -654,11 +653,6 @@ function SanctuaryChapterReader() {
               Scribed by <strong className="text-foreground">{room.author_name}</strong> &bull;
               Published {new Date(chapter.published_at).toLocaleDateString()} &bull; Use ← / → keys
             </p>
-            {displaySummary && (
-              <p className="font-body text-sm md:text-base italic text-muted-foreground max-w-xl mx-auto pt-2">
-                "{displaySummary}"
-              </p>
-            )}
 
             {/* 5-Star Chapter Rating */}
             <div className="pt-4">

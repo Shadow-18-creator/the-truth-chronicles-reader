@@ -281,7 +281,6 @@ function ChapterPage() {
       .map((p: string) => p.trim())
       .filter(Boolean);
   const displayTitle = translation?.translatedTitle ?? chapter.title;
-  const displaySummary = translation?.translatedSummary ?? chapter.summary;
   const bookmarkedSet = new Set((lineBookmarks ?? []).map((b) => b.paragraph_index));
 
   const toggleChapterBookmark = async () => {
@@ -376,11 +375,6 @@ function ChapterPage() {
           Chapter {chapter.number}
         </p>
         <h1 className="font-display text-4xl md:text-6xl text-glow mb-6">{displayTitle}</h1>
-        {displaySummary && (
-          <p className="font-body italic text-muted-foreground text-lg max-w-xl mx-auto">
-            {displaySummary}
-          </p>
-        )}
         <section
           className="mx-auto mt-8 max-w-xl border border-primary/30 bg-card/50 p-5 text-left shadow-arcane"
           aria-labelledby="chapter-translation-heading"
