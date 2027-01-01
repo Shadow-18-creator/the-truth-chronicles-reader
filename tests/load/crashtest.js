@@ -6,7 +6,7 @@ const http5xxErrors = new Counter("http_5xx_errors");
 const connectionErrors = new Counter("connection_errors");
 
 function recordErrors(res) {
-  if (res.status === 0 || res.error_code !== 0) {
+  if (res.status === 0 || (res.error_code >= 1000 && res.error_code < 1400)) {
     connectionErrors.add(1);
   } else if (res.status >= 500) {
     http5xxErrors.add(1);
