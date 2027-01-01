@@ -172,6 +172,220 @@ export const assignSanctuaryOwner = createServerFn({ method: "POST" })
     return updated;
   });
 
+const inviteOwnerByEmailSchema = z
+  .object({
+    roomId: z.string().uuid(),
+    email: z.string().trim().toLowerCase().email().max(254),
+    authorName: z.string().trim().min(2).max(80).optional(),
+  })
+  .strict();
+
+const claimOwnershipSchema = z
+  .object({
+    token: z.string().trim().min(32).max(128),
+  })
+  .strict();
+
+/**
+ * Super Admin assigns sanctuary ownership by Gmail / email address.
+ * - If an account with that verified email already exists, assigns immediately.
+ * - Otherwise stores an AES-256-GCM encrypted email + SHA-256 hashed one-time claim
+ *   token in `sanctuary_owner_invites` (service_role only, 7-day expiry).
+ */
+export const inviteSanctuaryOwnerByEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => inviteOwnerByEmailSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdminOrSuperAdmin(
+      context.supabase,
+      context.userId,
+      "Forbidden: Super Admin access required.",
+    );
+
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      throw new Error(
+        "Server service key is required for encrypted email ownership invites.",
+      );
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const adminDb = asRoomPlatformClient(supabaseAdmin);
+    const { encryptVaultPayload, generateClaimToken, hashClaimToken, maskEmail } = await import(
+      "@/lib/room-integrations.server"
+    );
+
+    const { data: room, error: roomErr } = await adminDb
+      .from("rooms")
+      .select("id, slug, title")
+      .eq("id", data.roomId)
+      .maybeSingle();
+    if (roomErr || !room) throw new Error("Sanctuary not found.");
+
+    // Check if a verified account with this email already exists.
+    let matchedUserId: string | null = null;
+    for (let page = 1; page <= 10; page++) {
+      const { data: userList, error: listErr } = await supabaseAdmin.auth.admin.listUsers({
+        page,
+        perPage: 200,
+      });
+      if (listErr) break;
+      const found = userList.users.find(
+        (u) => u.email?.toLowerCase() === data.email && Boolean(u.email_confirmed_at),
+      );
+      if (found) {
+        matchedUserId = found.id;
+        break;
+      }
+      if (userList.users.length < 200) break;
+    }
+
+    if (matchedUserId) {
+      const updates: { author_id: string; author_name?: string } = { author_id: matchedUserId };
+      if (data.authorName) updates.author_name = data.authorName;
+
+      const { error: updErr } = await adminDb.from("rooms").update(updates).eq("id", room.id);
+      if (updErr) throw new Error(`Could not assign sanctuary owner: ${updErr.message}`);
+
+      return {
+        mode: "assigned" as const,
+        roomSlug: room.slug,
+        emailMasked: maskEmail(data.email),
+      };
+    }
+
+    // Revoke any prior pending invites for this sanctuary so only the latest link works.
+    await adminDb
+      .from("sanctuary_owner_invites")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("room_id", room.id)
+      .is("claimed_at", null)
+      .is("revoked_at", null);
+
+    const encryptedEmail = await encryptVaultPayload(data.email);
+    const rawToken = generateClaimToken();
+    const tokenHash = await hashClaimToken(rawToken);
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+    const { error: insErr } = await adminDb.from("sanctuary_owner_invites").insert({
+      room_id: room.id,
+      email_ciphertext: encryptedEmail.ciphertext,
+      email_nonce: encryptedEmail.nonce,
+      key_version: encryptedEmail.keyVersion,
+      token_hash: tokenHash,
+      created_by: context.userId,
+      expires_at: expiresAt,
+    });
+
+    if (insErr) {
+      throw new Error(`Could not create encrypted ownership invite: ${insErr.message}`);
+    }
+
+    return {
+      mode: "invited" as const,
+      roomSlug: room.slug,
+      emailMasked: maskEmail(data.email),
+      claimPath: `/claim-sanctuary?token=${rawToken}`,
+      expiresAt,
+    };
+  });
+
+/**
+ * Claims ownership of a sanctuary using a one-time token.
+ * Requires the caller to be signed in with a VERIFIED email that matches the
+ * AES-256-GCM decrypted invited email (constant-time check).
+ */
+export const claimSanctuaryOwnership = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => claimOwnershipSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const callerEmail = context.user.email?.trim().toLowerCase();
+    if (!callerEmail || !context.user.email_confirmed_at) {
+      throw new Error(
+        "A verified email account is required to claim sanctuary ownership.",
+      );
+    }
+
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      throw new Error("Server service key is unavailable for claim verification.");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const adminDb = asRoomPlatformClient(supabaseAdmin);
+    const { decryptVaultPayload, hashClaimToken, timingSafeEqualString } = await import(
+      "@/lib/room-integrations.server"
+    );
+
+    const tokenHash = await hashClaimToken(data.token);
+    const { data: invite, error: findErr } = await adminDb
+      .from("sanctuary_owner_invites")
+      .select(
+        "id, room_id, email_ciphertext, email_nonce, key_version, expires_at, claimed_at, revoked_at",
+      )
+      .eq("token_hash", tokenHash)
+      .maybeSingle();
+
+    if (findErr || !invite) {
+      throw new Error("Invalid or expired ownership claim link.");
+    }
+    if (invite.claimed_at || invite.revoked_at) {
+      throw new Error("This ownership claim link has already been used or revoked.");
+    }
+    if (new Date(invite.expires_at).getTime() < Date.now()) {
+      throw new Error("This ownership claim link has expired.");
+    }
+
+    const invitedEmail = (
+      await decryptVaultPayload(
+        invite.email_ciphertext,
+        invite.email_nonce,
+        invite.key_version ?? 1,
+      )
+    )
+      .trim()
+      .toLowerCase();
+
+    if (!timingSafeEqualString(callerEmail, invitedEmail)) {
+      throw new Error(
+        "Forbidden: this invite was issued for a different verified email account.",
+      );
+    }
+
+    // Atomically mark claimed before assigning ownership so replays cannot succeed.
+    const { data: claimed, error: claimErr } = await adminDb
+      .from("sanctuary_owner_invites")
+      .update({
+        claimed_by: context.userId,
+        claimed_at: new Date().toISOString(),
+      })
+      .eq("id", invite.id)
+      .is("claimed_at", null)
+      .is("revoked_at", null)
+      .select("id")
+      .maybeSingle();
+
+    if (claimErr || !claimed) {
+      throw new Error("This ownership claim link has already been used.");
+    }
+
+    const { data: updatedRoom, error: roomErr } = await adminDb
+      .from("rooms")
+      .update({ author_id: context.userId })
+      .eq("id", invite.room_id)
+      .select("id, slug, title")
+      .single();
+
+    if (roomErr || !updatedRoom) {
+      throw new Error(
+        `Invite claimed, but sanctuary ownership could not be updated: ${roomErr?.message ?? "unknown error"}`,
+      );
+    }
+
+    return {
+      roomSlug: updatedRoom.slug,
+      roomTitle: updatedRoom.title,
+    };
+  });
+
 /** Registers "The Boy Who Saw The Truth" sanctuary under the current Super Admin's name and ID. */
 export const claimPrimarySanctuary = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

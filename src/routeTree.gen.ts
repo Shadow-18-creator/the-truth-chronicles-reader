@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BookmarksRouteImport } from './routes/bookmarks'
 import { Route as ChaptersRouteImport } from './routes/chapters'
 import { Route as ChatRouteImport } from './routes/chat'
+import { Route as ClaimSanctuaryRouteImport } from './routes/claim-sanctuary'
 import { Route as CreateSanctuaryRouteImport } from './routes/create-sanctuary'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as McpRouteImport } from './routes/mcp'
@@ -85,6 +86,11 @@ const ChaptersRoute = ChaptersRouteImport.update({
 const ChatRoute = ChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClaimSanctuaryRoute = ClaimSanctuaryRouteImport.update({
+  id: '/claim-sanctuary',
+  path: '/claim-sanctuary',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CreateSanctuaryRoute = CreateSanctuaryRouteImport.update({
@@ -307,6 +313,7 @@ export interface FileRoutesByFullPath {
   '/bookmarks': typeof BookmarksRoute
   '/chapters': typeof ChaptersRouteWithChildren
   '/chat': typeof ChatRouteWithChildren
+  '/claim-sanctuary': typeof ClaimSanctuaryRoute
   '/create-sanctuary': typeof CreateSanctuaryRoute
   '/explore': typeof ExploreRoute
   '/mcp': typeof McpRoute
@@ -354,6 +361,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/bookmarks': typeof BookmarksRoute
   '/chat': typeof ChatRouteWithChildren
+  '/claim-sanctuary': typeof ClaimSanctuaryRoute
   '/create-sanctuary': typeof CreateSanctuaryRoute
   '/explore': typeof ExploreRoute
   '/mcp': typeof McpRoute
@@ -403,6 +411,7 @@ export interface FileRoutesById {
   '/bookmarks': typeof BookmarksRoute
   '/chapters': typeof ChaptersRouteWithChildren
   '/chat': typeof ChatRouteWithChildren
+  '/claim-sanctuary': typeof ClaimSanctuaryRoute
   '/create-sanctuary': typeof CreateSanctuaryRoute
   '/explore': typeof ExploreRoute
   '/mcp': typeof McpRoute
@@ -454,6 +463,7 @@ export interface FileRouteTypes {
     | '/bookmarks'
     | '/chapters'
     | '/chat'
+    | '/claim-sanctuary'
     | '/create-sanctuary'
     | '/explore'
     | '/mcp'
@@ -501,6 +511,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/bookmarks'
     | '/chat'
+    | '/claim-sanctuary'
     | '/create-sanctuary'
     | '/explore'
     | '/mcp'
@@ -549,6 +560,7 @@ export interface FileRouteTypes {
     | '/bookmarks'
     | '/chapters'
     | '/chat'
+    | '/claim-sanctuary'
     | '/create-sanctuary'
     | '/explore'
     | '/mcp'
@@ -599,6 +611,7 @@ export interface RootRouteChildren {
   BookmarksRoute: typeof BookmarksRoute
   ChaptersRoute: typeof ChaptersRouteWithChildren
   ChatRoute: typeof ChatRouteWithChildren
+  ClaimSanctuaryRoute: typeof ClaimSanctuaryRoute
   CreateSanctuaryRoute: typeof CreateSanctuaryRoute
   ExploreRoute: typeof ExploreRoute
   McpRoute: typeof McpRoute
@@ -667,6 +680,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat'
       preLoaderRoute: typeof ChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/claim-sanctuary': {
+      id: '/claim-sanctuary'
+      path: '/claim-sanctuary'
+      fullPath: '/claim-sanctuary'
+      preLoaderRoute: typeof ClaimSanctuaryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/create-sanctuary': {
@@ -1036,6 +1056,7 @@ const rootRouteChildren: RootRouteChildren = {
   BookmarksRoute: BookmarksRoute,
   ChaptersRoute: ChaptersRouteWithChildren,
   ChatRoute: ChatRouteWithChildren,
+  ClaimSanctuaryRoute: ClaimSanctuaryRoute,
   CreateSanctuaryRoute: CreateSanctuaryRoute,
   ExploreRoute: ExploreRoute,
   McpRoute: McpRoute,

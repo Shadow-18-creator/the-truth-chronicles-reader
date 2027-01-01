@@ -31,6 +31,7 @@ import { normalizeSanctuarySlug } from "@/lib/slug";
 import {
   assignSanctuaryOwner,
   claimPrimarySanctuary,
+  inviteSanctuaryOwnerByEmail,
   listRegisteredUsers,
   superAdminCreateSanctuary,
 } from "@/lib/room-setup.functions";
@@ -58,6 +59,7 @@ function SuperAdminPage() {
   const listUsersFn = useServerFn(listRegisteredUsers);
   const createSanctuaryFn = useServerFn(superAdminCreateSanctuary);
   const assignOwnerFn = useServerFn(assignSanctuaryOwner);
+  const inviteOwnerEmailFn = useServerFn(inviteSanctuaryOwnerByEmail);
   const claimPrimaryFn = useServerFn(claimPrimarySanctuary);
 
   const { data: rooms = [], refetch } = useQuery({
@@ -83,6 +85,40 @@ function SuperAdminPage() {
 
   const [ownerDrafts, setOwnerDrafts] = useState<Record<string, string>>({});
   const [assigningRoomId, setAssigningRoomId] = useState<string | null>(null);
+  const [emailDrafts, setEmailDrafts] = useState<Record<string, string>>({});
+  const [invitingRoomId, setInvitingRoomId] = useState<string | null>(null);
+  const [inviteLinks, setInviteLinks] = useState<Record<string, string>>({});
+
+  const handleInviteByEmail = async (roomId: string, roomSlug: string) => {
+    const email = (emailDrafts[roomSlug] ?? "").trim();
+    if (!email) {
+      toast.error("Enter the author's Gmail or email address.");
+      return;
+    }
+    setInvitingRoomId(roomId);
+    try {
+      const result = await inviteOwnerEmailFn({ data: { roomId, email } });
+      if (result.mode === "assigned") {
+        toast.success(`Ownership assigned directly to ${result.emailMasked}!`);
+        setEmailDrafts((prev) => ({ ...prev, [roomSlug]: "" }));
+        await queryClient.invalidateQueries({ queryKey: ["super-admin-rooms"] });
+        await refetch();
+      } else {
+        const fullUrl =
+          typeof window !== "undefined"
+            ? `${window.location.origin}${result.claimPath}`
+            : result.claimPath;
+        setInviteLinks((prev) => ({ ...prev, [roomSlug]: fullUrl }));
+        toast.success(
+          `Encrypted one-time claim link created for ${result.emailMasked} (valid 7 days).`,
+        );
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not assign owner by email.");
+    } finally {
+      setInvitingRoomId(null);
+    }
+  };
 
   const handleCreateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -424,6 +460,45 @@ function SuperAdminPage() {
                         ? "Register Under My Name"
                         : "Save Owner"}
                   </Button>
+
+                  <div className="w-full pt-2 flex flex-wrap items-center gap-2">
+                    <Input
+                      type="email"
+                      value={emailDrafts[room.slug] ?? ""}
+                      onChange={(e) =>
+                        setEmailDrafts((prev) => ({ ...prev, [room.slug]: e.target.value }))
+                      }
+                      placeholder="author@gmail.com (AES-256-GCM encrypted invite)"
+                      className="w-full sm:w-[300px] h-8 text-xs"
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 text-xs border-primary/40 text-primary"
+                      disabled={invitingRoomId === room.id || room.id === "primary-room"}
+                      onClick={() => void handleInviteByEmail(room.id, room.slug)}
+                    >
+                      {invitingRoomId === room.id ? "Encrypting…" : "Assign / Invite by Email"}
+                    </Button>
+                  </div>
+                  {inviteLinks[room.slug] && (
+                    <div className="w-full mt-1 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+                      <span className="truncate font-mono text-[11px] text-foreground">
+                        {inviteLinks[room.slug]}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-[11px]"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(inviteLinks[room.slug]);
+                          toast.success("One-time encrypted claim link copied.");
+                        }}
+                      >
+                        Copy link
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </div>
             );

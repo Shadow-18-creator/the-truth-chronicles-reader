@@ -87,15 +87,16 @@ async function getEncryptionKey(keyVersion = 1): Promise<CryptoKey> {
   ]);
 }
 
-export async function encryptRoomIntegration(
-  config: RoomIntegrationConfig,
+/** Encrypts any UTF-8 secret string with AES-256-GCM using the server master key. */
+export async function encryptVaultPayload(
+  plaintext: string,
   keyVersion = getActiveMasterKeyVersion(),
 ): Promise<EncryptedConfig> {
   const nonce = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv: toArrayBuffer(nonce) },
     await getEncryptionKey(keyVersion),
-    toArrayBuffer(encoder.encode(JSON.stringify(config))),
+    toArrayBuffer(encoder.encode(plaintext)),
   );
 
   return {
@@ -105,18 +106,67 @@ export async function encryptRoomIntegration(
   };
 }
 
-export async function decryptRoomIntegration(
+/** Decrypts an AES-256-GCM ciphertext produced by `encryptVaultPayload`. */
+export async function decryptVaultPayload(
   ciphertext: string,
   nonce: string,
   keyVersion = 1,
-): Promise<RoomIntegrationConfig> {
+): Promise<string> {
   const plaintext = await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: toArrayBuffer(decodeBase64(nonce)) },
     await getEncryptionKey(keyVersion),
     toArrayBuffer(decodeBase64(ciphertext)),
   );
 
-  return JSON.parse(decoder.decode(plaintext)) as RoomIntegrationConfig;
+  return decoder.decode(plaintext);
+}
+
+/** Generates a 32-byte cryptographically random base64url one-time claim token. */
+export function generateClaimToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return encodeBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+/** Computes the SHA-256 hex digest of a claim token (only the hash is persisted in DB). */
+export async function hashClaimToken(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", toArrayBuffer(encoder.encode(token)));
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/** Constant-time string comparison to avoid timing side-channels on email/token checks. */
+export function timingSafeEqualString(a: string, b: string): boolean {
+  const ab = encoder.encode(a);
+  const bb = encoder.encode(b);
+  if (ab.byteLength !== bb.byteLength) return false;
+  let diff = 0;
+  for (let i = 0; i < ab.byteLength; i++) diff |= ab[i] ^ bb[i];
+  return diff === 0;
+}
+
+/** Masks an email address for UI confirmation without leaking full PII. */
+export function maskEmail(email: string): string {
+  const [local, domain] = email.split("@");
+  if (!local || !domain) return "***";
+  const prefix = local.slice(0, Math.min(2, local.length));
+  return `${prefix}***@${domain}`;
+}
+
+export async function encryptRoomIntegration(
+  config: RoomIntegrationConfig,
+  keyVersion = getActiveMasterKeyVersion(),
+): Promise<EncryptedConfig> {
+  return encryptVaultPayload(JSON.stringify(config), keyVersion);
+}
+
+export async function decryptRoomIntegration(
+  ciphertext: string,
+  nonce: string,
+  keyVersion = 1,
+): Promise<RoomIntegrationConfig> {
+  const plaintext = await decryptVaultPayload(ciphertext, nonce, keyVersion);
+  return JSON.parse(plaintext) as RoomIntegrationConfig;
 }
 
 const CACHE_TTL_MS = 60_000;

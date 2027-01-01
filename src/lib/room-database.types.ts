@@ -121,6 +121,43 @@ type ProvisioningRunTable = {
   Relationships: [];
 };
 
+type SanctuaryOwnerInviteTable = {
+  Row: {
+    id: string;
+    room_id: string;
+    email_ciphertext: string;
+    email_nonce: string;
+    key_version: number;
+    token_hash: string;
+    created_by: string | null;
+    expires_at: string;
+    claimed_by: string | null;
+    claimed_at: string | null;
+    revoked_at: string | null;
+    created_at: string;
+  };
+  Insert: {
+    id?: string;
+    room_id: string;
+    email_ciphertext: string;
+    email_nonce: string;
+    key_version?: number;
+    token_hash: string;
+    created_by?: string | null;
+    expires_at: string;
+    claimed_by?: string | null;
+    claimed_at?: string | null;
+    revoked_at?: string | null;
+    created_at?: string;
+  };
+  Update: {
+    claimed_by?: string | null;
+    claimed_at?: string | null;
+    revoked_at?: string | null;
+  };
+  Relationships: [];
+};
+
 type PublicSchema = Database["public"];
 type RoomPlatformSchema = Omit<PublicSchema, "Tables"> & {
   Tables: Omit<PublicSchema["Tables"], "chapters"> & {
@@ -128,6 +165,7 @@ type RoomPlatformSchema = Omit<PublicSchema, "Tables"> & {
     rooms: RoomTable;
     room_integrations: RoomIntegrationTable;
     sanctuary_provisioning_runs: ProvisioningRunTable;
+    sanctuary_owner_invites: SanctuaryOwnerInviteTable;
   };
 };
 
