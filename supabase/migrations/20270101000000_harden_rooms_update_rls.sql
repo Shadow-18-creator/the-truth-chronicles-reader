@@ -11,8 +11,10 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
-  -- Allow service_role (server functions / provisioning agent) and super admins.
-  IF current_setting('request.jwt.claim.role', true) = 'service_role'
+  -- Allow direct DB admin sessions (SQL Editor / Table Editor), service_role, and super admins.
+  -- Use session_user (not current_user) because this function is SECURITY DEFINER.
+  IF session_user IN ('postgres', 'supabase_admin')
+     OR current_setting('request.jwt.claim.role', true) = 'service_role'
      OR public.is_super_admin((select auth.uid())) THEN
     RETURN NEW;
   END IF;
