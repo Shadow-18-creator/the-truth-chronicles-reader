@@ -1,5 +1,17 @@
 import http from "k6/http";
 import { check, group, sleep } from "k6";
+import { Counter } from "k6/metrics";
+
+const http5xxErrors = new Counter("http_5xx_errors");
+const connectionErrors = new Counter("connection_errors");
+
+function recordErrors(res) {
+  if (res.status === 0 || res.error_code !== 0) {
+    connectionErrors.add(1);
+  } else if (res.status >= 500) {
+    http5xxErrors.add(1);
+  }
+}
 
 /**
  * Grafana k6 Breakpoint / Crash Test for The Truth Chronicles Reader.
@@ -54,15 +66,19 @@ export default function () {
 
   group("Public pages", () => {
     const home = http.get(`${BASE_URL}/`, { headers });
+    recordErrors(home);
     check(home, { "home status 200": (r) => r.status === 200 });
 
     const explore = http.get(`${BASE_URL}/explore`, { headers });
+    recordErrors(explore);
     check(explore, { "explore status 200": (r) => r.status === 200 });
 
     const sanctuary = http.get(`${BASE_URL}/sanctuary/${ROOM_SLUG}`, { headers });
+    recordErrors(sanctuary);
     check(sanctuary, { "sanctuary status 200": (r) => r.status === 200 });
 
     const lore = http.get(`${BASE_URL}/sanctuary/${ROOM_SLUG}/lore`, { headers });
+    recordErrors(lore);
     check(lore, { "lore graph status 200": (r) => r.status === 200 });
   });
 
@@ -72,6 +88,7 @@ export default function () {
       headers: { ...headers, "Content-Type": "application/json" },
       responseCallback: http.expectedStatuses(400, 429),
     });
+    recordErrors(translateBad);
     check(translateBad, {
       "translate rejects bad payload cleanly (400/429)": (r) =>
         r.status === 400 || r.status === 429,
