@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { isSanctuaryPublished } from "./character-chat-security";
 
 export interface CompiledCharacter {
   character_id: string;
@@ -292,7 +293,15 @@ export async function listCompiledCharactersAsync(roomSlug?: string): Promise<Co
  * `raw_personality` notes and `compiled_system_prompt` instructions are never exposed.
  */
 export async function listPublicCharactersAsync(roomSlug?: string): Promise<PublicCharacter[]> {
-  const all = await listCompiledCharactersAsync(roomSlug);
+  const { fetchRoomBySlug, PRIMARY_ROOM_SLUG } = await import("@/lib/rooms");
+  const publicRoomSlug = roomSlug ?? PRIMARY_ROOM_SLUG;
+  try {
+    if (!isSanctuaryPublished(await fetchRoomBySlug(publicRoomSlug))) return [];
+  } catch {
+    return [];
+  }
+
+  const all = await listCompiledCharactersAsync(publicRoomSlug);
   return all
     .filter((c) => (c.deployment_status ?? "").toLowerCase() === "deployed")
     .map(toPublicCharacter);

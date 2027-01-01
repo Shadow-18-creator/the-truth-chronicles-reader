@@ -1,6 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { buildCharacterVoiceBlock } from "@/lib/ai-quality";
+import {
+  buildCharacterChatSystemPrompt,
+  characterChatInputSchema,
+  isSanctuaryPublished,
+} from "@/lib/character-chat-security";
 import { requireCharacterAdministrator } from "@/lib/character-authorization";
 import type { CompiledCharacter } from "@/lib/character-store.server";
 import { asRoomPlatformClient } from "@/lib/room-database.types";
@@ -20,10 +24,6 @@ export interface ChatCharacterInput {
   character_id: string;
   user_query: string;
   roomSlug?: string;
-  sample_lines?: string[];
-  mood?: string;
-  relationship?: string;
-  max_chapter?: number;
 }
 
 export interface SavePersonaResult {
@@ -384,12 +384,25 @@ export const getManageableCharacters = createServerFn({ method: "GET" })
   });
 
 export const chatWithCharacter = createServerFn({ method: "POST" })
-  .inputValidator((input: ChatCharacterInput) => {
-    if (!input?.character_id?.trim()) throw new Error("Character ID is required");
-    if (!input?.user_query?.trim()) throw new Error("Message is required");
-    return input;
-  })
+  .inputValidator((input: ChatCharacterInput) => characterChatInputSchema.parse(input))
   .handler(async ({ data }) => {
+    const { fetchRoomBySlug, PRIMARY_ROOM_SLUG } = await import("@/lib/rooms");
+    const roomSlug = data.roomSlug ?? PRIMARY_ROOM_SLUG;
+    let publishedRoom = false;
+    try {
+      publishedRoom = isSanctuaryPublished(await fetchRoomBySlug(roomSlug));
+    } catch {
+      publishedRoom = false;
+    }
+    if (!publishedRoom) {
+      return {
+        success: false,
+        reply: "This sanctuary is not available.",
+        character_id: data.character_id,
+        notFound: true,
+      } satisfies ChatCharacterResult;
+    }
+
     let request: Request | undefined;
     try {
       const serverMod = (await import("@tanstack/react-start/server")) as unknown as {
@@ -412,7 +425,7 @@ export const chatWithCharacter = createServerFn({ method: "POST" })
     }
 
     const { getCompiledCharacterAsync } = await import("@/lib/character-store.server");
-    const character = await getCompiledCharacterAsync(data.character_id, data.roomSlug);
+    const character = await getCompiledCharacterAsync(data.character_id, roomSlug);
     if (!character || (character.deployment_status ?? "").toLowerCase() !== "deployed") {
       return {
         success: false,
@@ -422,20 +435,10 @@ export const chatWithCharacter = createServerFn({ method: "POST" })
       } satisfies ChatCharacterResult;
     }
 
-    const voiceBlock = buildCharacterVoiceBlock({
-      sampleLines: data.sample_lines,
-      mood: data.mood,
-      relationship: data.relationship,
-      maxChapter: data.max_chapter,
-    });
-    const fullSystemPrompt = voiceBlock
-      ? `${character.compiled_system_prompt}\n\n${voiceBlock}`
-      : character.compiled_system_prompt;
-
     const reply = await generateCharacterAI(
-      fullSystemPrompt,
+      buildCharacterChatSystemPrompt(character.compiled_system_prompt),
       data.user_query.trim(),
-      data.roomSlug ?? character.room_slug,
+      roomSlug,
     );
 
     return {

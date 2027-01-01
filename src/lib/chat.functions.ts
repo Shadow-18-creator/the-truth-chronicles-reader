@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { checkRateLimit } from "@/lib/rate-limit.server";
+import { z } from "zod";
 
 const CHAT_RATE = { limit: 20, windowMinutes: 1 };
 
@@ -193,38 +194,54 @@ export const toggleUserBlock = createServerFn({ method: "POST" })
 
 export const ensureSanctuaryAuthorHall = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { roomSlug: string; roomTitle?: string }) => {
-    if (!input?.roomSlug?.trim()) throw new Error("Sanctuary slug required");
-    return input;
-  })
+  .inputValidator((input: { roomSlug: string; roomTitle?: string }) =>
+    z
+      .object({
+        roomSlug: z.string().trim().min(1).max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+        roomTitle: z.string().trim().max(120).optional(),
+      })
+      .strict()
+      .parse(input),
+  )
   .handler(async ({ data, context }) => {
-    const { getAdminOrUserClient } = await import("@/lib/room-access.server");
-    const db = await getAdminOrUserClient(context.supabase);
-    const slug = `author-${data.roomSlug.trim()}`;
-    const { data: existing } = await db
+    const roomSlug = data.roomSlug.trim();
+    const slug = `author-${roomSlug}`;
+    const { data: existing, error: existingError } = await context.supabase
       .from("chat_rooms")
       .select("id, slug, name, description, kind")
       .eq("slug", slug)
       .maybeSingle();
+    if (existingError) throw new Error("Could not check this sanctuary's Author Room.");
 
     if (existing) return existing;
 
-    if (data.roomSlug.trim() === "the-boy-who-saw-the-truth") {
-      const { data: legacy } = await db
+    if (roomSlug === "the-boy-who-saw-the-truth") {
+      const { data: legacy, error: legacyError } = await context.supabase
         .from("chat_rooms")
         .select("id, slug, name, description, kind")
         .eq("slug", "author-room")
         .maybeSingle();
+      if (legacyError) throw new Error("Could not check this sanctuary's Author Room.");
       if (legacy) return legacy;
     }
+
+    const { fetchRoomBySlug } = await import("@/lib/rooms");
+    const { canManageSanctuary, getAdminOrUserClient } = await import("@/lib/room-access.server");
+    const room = await fetchRoomBySlug(roomSlug);
+    if (!room || !(await canManageSanctuary(context.supabase, room, context.userId))) {
+      throw new Error("Only this sanctuary's author or an administrator can create its Author Room.");
+    }
+
+    // Only create an elevated client after verifying the caller owns this room or is an admin.
+    const db = await getAdminOrUserClient(context.supabase);
 
     const { data: created, error } = await db
       .from("chat_rooms")
       .upsert(
         {
           slug,
-          name: `${data.roomTitle || data.roomSlug} — Author Room`,
-          description: `Sanctuary Author Chat Room for ${data.roomTitle || data.roomSlug}.`,
+          name: `${room.title} — Author Room`,
+          description: `Sanctuary Author Chat Room for ${room.title}.`,
           kind: "author",
         },
         { onConflict: "slug" },
@@ -233,7 +250,7 @@ export const ensureSanctuaryAuthorHall = createServerFn({ method: "POST" })
       .single();
 
     if (error) {
-      // Handle race condition if another visitor created the room concurrently
+      // Handle a concurrent authorized creation.
       const { data: retryRoom } = await db
         .from("chat_rooms")
         .select("id, slug, name, description, kind")
