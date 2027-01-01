@@ -17,15 +17,14 @@ import {
 } from "@/lib/room-integrations.server";
 import { provisionSanctuaryFromVault } from "@/lib/room-provisioning.server";
 import { invalidateRoomMemoryCache } from "@/lib/room-memory-cache.server";
+import { normalizeSanctuarySlug, SANCTUARY_SLUG_REGEX } from "@/lib/slug";
 
 const provisionSchema = z
   .object({
     roomSlug: z
       .string()
-      .trim()
-      .min(1)
-      .max(100)
-      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+      .transform(normalizeSanctuarySlug)
+      .pipe(z.string().min(1).max(100).regex(SANCTUARY_SLUG_REGEX)),
     supabaseUrl: z.string().trim().max(300).optional(),
     supabasePublishableKey: z.string().trim().max(4096).optional(),
     supabaseServiceRoleKey: z.string().trim().max(4096).optional(),
@@ -187,12 +186,26 @@ export const provisionSanctuaryVault = createServerFn({ method: "POST" })
       throw new Error("Provide Supabase URL, publishable key, and service role key.");
     }
 
+    const parsedSupabaseUrl = new URL(url);
+    if (
+      parsedSupabaseUrl.protocol !== "https:" ||
+      !parsedSupabaseUrl.hostname.endsWith(".supabase.co")
+    ) {
+      throw new Error("Use an HTTPS Supabase project URL ending in .supabase.co.");
+    }
+    if (pubKey.startsWith("sb_secret_") || pubKey === srvKey) {
+      throw new Error("Use the project's publishable/anon key in the publishable key field.");
+    }
+    if (srvKey.startsWith("sb_publishable_")) {
+      throw new Error("The room database service key is not a publishable key.");
+    }
+
     const voiceKey = data.elevenLabsApiKey || previous?.voice?.apiKey;
     const voiceId = data.elevenLabsVoiceId || previous?.voice?.voiceId;
     const aiKey = data.aiApiKey || previous?.ai?.apiKey;
 
     const config: RoomIntegrationConfig = {
-      supabase: { url: new URL(url).origin, publishableKey: pubKey, serviceRoleKey: srvKey },
+      supabase: { url: parsedSupabaseUrl.origin, publishableKey: pubKey, serviceRoleKey: srvKey },
       ai: aiKey ? { provider: data.aiProvider, apiKey: aiKey } : { provider: data.aiProvider },
       ...(voiceKey && voiceId
         ? { voice: { provider: "elevenlabs" as const, apiKey: voiceKey, voiceId } }

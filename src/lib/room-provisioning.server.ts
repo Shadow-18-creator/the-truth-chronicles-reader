@@ -46,6 +46,8 @@ export async function provisionSanctuaryFromVault(params: {
   const mainDb = asRoomPlatformClient(params.mainClient);
   let syncedChapters = 0;
   let syncedPersonas = 0;
+  let wroteNewIntegration = false;
+  let hadExistingIntegration = false;
 
   try {
     // Stage 1: Validate & probe Author Supabase + AI key
@@ -65,6 +67,13 @@ export async function provisionSanctuaryFromVault(params: {
     });
 
     // Stage 2: Encrypt & store in Vault
+    const { data: priorIntegration } = await mainDb
+      .from("room_integrations")
+      .select("room_id")
+      .eq("room_id", params.roomId)
+      .maybeSingle();
+    hadExistingIntegration = Boolean(priorIntegration);
+
     const webhookSecretGenerated = !params.config.syncWebhookSecret;
     const finalConfig: RoomIntegrationConfig = {
       ...params.config,
@@ -78,6 +87,7 @@ export async function provisionSanctuaryFromVault(params: {
       key_version: encrypted.keyVersion,
     });
     if (vaultErr) throw new Error(`Vault write failed: ${vaultErr.message}`);
+    wroteNewIntegration = !hadExistingIntegration;
     invalidateRoomIntegrationCache(params.roomId);
     steps.push({
       key: "vault",
@@ -176,6 +186,16 @@ export async function provisionSanctuaryFromVault(params: {
       webhookSecretGenerated,
     };
   } catch (err) {
+    // Best-effort rollback: if this run inserted a brand-new integration row and a
+    // later stage failed, remove it so the sanctuary does not remain half-provisioned.
+    if (wroteNewIntegration) {
+      try {
+        await mainDb.from("room_integrations").delete().eq("room_id", params.roomId);
+        invalidateRoomIntegrationCache(params.roomId);
+      } catch {
+        // leave error reporting intact
+      }
+    }
     const message = err instanceof Error ? err.message : "Provisioning failed.";
     steps.push({
       key: "sync_activate",

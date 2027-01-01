@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/lib/auth-context";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { createRoomForAuthor } from "@/lib/room-setup.functions";
+import { normalizeSanctuarySlug } from "@/lib/slug";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,20 +30,19 @@ function CreateSanctuaryPage() {
   const [genre, setGenre] = useState("Fantasy");
   const [saving, setSaving] = useState(false);
 
+  const normalizedSlug = normalizeSanctuarySlug(slug || title);
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!user || saving) return;
-    const roomSlug =
-      slug.trim() ||
-      title
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "");
+    if (normalizedSlug.length < 2) {
+      toast.error("Please enter a valid title or URL slug (at least 2 letters or numbers).");
+      return;
+    }
     setSaving(true);
     try {
       const room = await createRoom({
-        data: { title, authorName, slug: roomSlug, description, genre },
+        data: { title, authorName, slug: normalizedSlug, description, genre },
       });
       toast.success("Your draft sanctuary is ready. Connect its services to publish it.");
       await navigate({ to: "/sanctuary/$roomSlug/settings", params: { roomSlug: room.slug } });
@@ -95,6 +95,11 @@ function CreateSanctuaryPage() {
               placeholder="generated-from-title"
               maxLength={80}
             />
+            {normalizedSlug ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Sanctuary URL: <span className="font-mono">/sanctuary/{normalizedSlug}</span>
+              </p>
+            ) : null}
           </div>
           <div>
             <Label htmlFor="room-genre">Genre</Label>

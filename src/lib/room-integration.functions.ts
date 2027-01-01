@@ -4,13 +4,12 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { RoomIntegrationConfig } from "@/lib/room-integrations.server";
 import { canManageSanctuary } from "@/lib/room-access.server";
 import { asRoomPlatformClient } from "@/lib/room-database.types";
+import { normalizeSanctuarySlug, SANCTUARY_SLUG_REGEX } from "@/lib/slug";
 
 const roomSlugSchema = z
   .string()
-  .trim()
-  .min(1)
-  .max(100)
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  .transform(normalizeSanctuarySlug)
+  .pipe(z.string().min(1).max(100).regex(SANCTUARY_SLUG_REGEX));
 
 const saveIntegrationSchema = z
   .object({
@@ -191,14 +190,15 @@ export const saveRoomIntegration = createServerFn({ method: "POST" })
     if (error) throw new Error(`Could not save room integrations: ${error.message}`);
     invalidateRoomIntegrationCache(room.id);
 
-    const { error: publishError } = await roomAdmin
+    const { data: publishedRoom, error: publishError } = await roomAdmin
       .from("rooms")
       .update({ status: "published" })
       .eq("id", room.id)
-      .eq("author_id", context.userId);
-    if (publishError)
+      .select("id")
+      .maybeSingle();
+    if (publishError || !publishedRoom)
       throw new Error(
-        `Integrations saved, but the room could not be published: ${publishError.message}`,
+        `Integrations saved, but the room could not be published: ${publishError?.message ?? "room row not updated"}`,
       );
 
     return { connected: true };
@@ -221,13 +221,16 @@ export const clearRoomIntegration = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const roomAdmin = asRoomPlatformClient(supabaseAdmin);
-    const { error: unpublishError } = await roomAdmin
+    const { data: unpublishedRoom, error: unpublishError } = await roomAdmin
       .from("rooms")
       .update({ status: "draft" })
       .eq("id", room.id)
-      .eq("author_id", context.userId);
-    if (unpublishError)
-      throw new Error(`The room could not be unpublished: ${unpublishError.message}`);
+      .select("id")
+      .maybeSingle();
+    if (unpublishError || !unpublishedRoom)
+      throw new Error(
+        `The room could not be unpublished: ${unpublishError?.message ?? "room row not updated"}`,
+      );
     const { error } = await roomAdmin.from("room_integrations").delete().eq("room_id", room.id);
     if (error)
       throw new Error(`Room unpublished, but integrations could not be cleared: ${error.message}`);

@@ -8,6 +8,7 @@ import {
   hasAdminRole,
 } from "@/lib/room-access.server";
 import { asRoomPlatformClient } from "@/lib/room-database.types";
+import { normalizeSanctuarySlug, SANCTUARY_SLUG_REGEX } from "@/lib/slug";
 import {
   DEFAULT_SANCTUARY_THEME_ID,
   normalizeSanctuaryThemeId,
@@ -21,10 +22,8 @@ const createRoomSchema = z
     authorName: z.string().trim().min(2).max(80),
     slug: z
       .string()
-      .trim()
-      .min(2)
-      .max(80)
-      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+      .transform(normalizeSanctuarySlug)
+      .pipe(z.string().min(2).max(80).regex(SANCTUARY_SLUG_REGEX)),
     description: z.string().trim().max(600).optional(),
     genre: z.string().trim().max(80).optional(),
   })
@@ -64,8 +63,18 @@ export const createRoomForAuthor = createServerFn({ method: "POST" })
       .single();
 
     if (error) {
-      console.error("Could not create sanctuary:", error.message);
-      throw new Error("Could not create sanctuary. That slug may already be in use.");
+      console.error("Could not create sanctuary:", error.code, error.message);
+      if (error.code === "23505") {
+        throw new Error(
+          `The slug "${data.slug}" is already in use. Please enter a different URL slug.`,
+        );
+      }
+      if (isMissingRoomsOrThemeError(error.message)) {
+        throw new Error(
+          "The rooms table is missing in Supabase. Run supabase/upgrade-sanctuary-platform.sql in your SQL Editor first.",
+        );
+      }
+      throw new Error(`Could not create sanctuary: ${error.message}`);
     }
     return room;
   });
@@ -112,7 +121,7 @@ export const superAdminCreateSanctuary = createServerFn({ method: "POST" })
         description: data.description || null,
         genre: data.genre || "Mystic Fantasy",
         author_id: ownerId,
-        status: data.status ?? "published",
+        status: data.status ?? "draft",
         is_featured: false,
       })
       .select("id, slug, title, author_id")
@@ -211,10 +220,8 @@ const roomSlugSchema = z
   .object({
     roomSlug: z
       .string()
-      .trim()
-      .min(1)
-      .max(100)
-      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+      .transform(normalizeSanctuarySlug)
+      .pipe(z.string().min(1).max(100).regex(SANCTUARY_SLUG_REGEX)),
   })
   .strict();
 
@@ -389,10 +396,8 @@ const updateThemeSchema = z
   .object({
     roomSlug: z
       .string()
-      .trim()
-      .min(1)
-      .max(100)
-      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+      .transform(normalizeSanctuarySlug)
+      .pipe(z.string().min(1).max(100).regex(SANCTUARY_SLUG_REGEX)),
     themeId: z.enum(SANCTUARY_THEME_IDS),
   })
   .strict();

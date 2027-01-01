@@ -15,6 +15,7 @@ type RoomTable = {
     banner_url: string | null;
     is_featured: boolean | null;
     status: string | null;
+    theme_id: string | null;
     created_at: string | null;
     updated_at: string | null;
   };
@@ -31,6 +32,7 @@ type RoomTable = {
     banner_url?: string | null;
     is_featured?: boolean | null;
     status?: string | null;
+    theme_id?: string | null;
     created_at?: string | null;
     updated_at?: string | null;
   };
@@ -47,6 +49,7 @@ type RoomTable = {
     banner_url?: string | null;
     is_featured?: boolean | null;
     status?: string | null;
+    theme_id?: string | null;
     created_at?: string | null;
     updated_at?: string | null;
   };

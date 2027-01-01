@@ -27,6 +27,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { fetchRooms } from "@/lib/rooms";
+import { normalizeSanctuarySlug } from "@/lib/slug";
 import {
   assignSanctuaryOwner,
   claimPrimarySanctuary,
@@ -89,12 +90,11 @@ function SuperAdminPage() {
       toast.error("Please provide both a room title and author name.");
       return;
     }
-    const finalSlug =
-      slug.trim() ||
-      title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "");
+    const finalSlug = normalizeSanctuarySlug(slug || title);
+    if (finalSlug.length < 2) {
+      toast.error("Please provide a valid room title or URL slug (at least 2 letters or numbers).");
+      return;
+    }
     setSubmitting(true);
 
     try {
@@ -107,11 +107,11 @@ function SuperAdminPage() {
           genre: genre.trim() || "Mystic Fantasy",
           description: description.trim() || undefined,
           ownerUserId: targetOwnerId,
-          status: "published",
+          status: "draft",
         },
       });
 
-      toast.success(`Sanctuary "${title}" created and owner assigned!`);
+      toast.success(`Draft sanctuary "${title}" created! Connect its Vault to publish it.`);
       setTitle("");
       setSlug("");
       setAuthorName("");
