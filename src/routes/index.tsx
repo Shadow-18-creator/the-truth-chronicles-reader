@@ -56,21 +56,21 @@ function TruthChroniclesAppHome() {
   });
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-transparent">
       {/* Grand Gateway Hero */}
-      <section className="relative overflow-hidden border-b border-border/40">
-        <div className="absolute inset-0 -z-10">
+      <section className="relative isolate overflow-hidden border-b border-border/40">
+        <div className="pointer-events-none absolute inset-0 z-0">
           <img
             src={heroImg}
             alt="Mystic Gateway"
             width={1920}
             height={1080}
-            className="h-full w-full object-cover opacity-50"
+            className="h-full w-full object-cover opacity-45"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-background/50 via-background/80 to-background" />
+          <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/70 to-background/90" />
         </div>
 
-        <div className="container mx-auto px-4 py-28 md:py-40 text-center max-w-4xl space-y-6">
+        <div className="relative z-10 container mx-auto px-4 py-28 md:py-40 text-center max-w-4xl space-y-6">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-primary/40 bg-primary/10 text-primary text-xs uppercase tracking-[0.25em] font-sans">
             <Sparkles className="h-3.5 w-3.5" />
             <span>The Author Multiverse Gateway</span>
@@ -175,16 +175,16 @@ function TruthChroniclesAppHome() {
                 className="group relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-b from-card/90 to-card/50 backdrop-blur-md p-8 hover:border-primary/60 transition-all hover:shadow-2xl hover:shadow-primary/5 flex flex-col justify-between"
               >
                 {room.banner_url && /^https?:\/\//i.test(room.banner_url) && (
-                  <div className="pointer-events-none absolute inset-0 -z-10">
+                  <div className="pointer-events-none absolute inset-0 z-0">
                     <img
                       src={room.banner_url}
                       alt=""
-                      className="h-full w-full object-cover opacity-20"
+                      className="h-full w-full object-cover opacity-25"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-b from-card/60 via-card/85 to-card" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-card/55 via-card/85 to-card" />
                   </div>
                 )}
-                <div>
+                <div className="relative z-10">
                   <div className="flex items-start justify-between gap-4">
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2">
@@ -245,7 +245,7 @@ function TruthChroniclesAppHome() {
                 </div>
 
                 {/* Room Action Grid */}
-                <div className="mt-8 pt-6 border-t border-border/40 space-y-3">
+                <div className="relative z-10 mt-8 pt-6 border-t border-border/40 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <Eye className="h-4 w-4 text-primary" />

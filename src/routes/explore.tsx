@@ -105,16 +105,16 @@ function ExplorePage() {
                 className="group relative overflow-hidden p-6 rounded-2xl border border-border/60 bg-gradient-to-b from-card/80 to-card/40 backdrop-blur-md hover:border-primary/60 transition-all duration-300 shadow-sm hover:shadow-xl hover:shadow-primary/5 flex flex-col justify-between"
               >
                 {room.banner_url && /^https?:\/\//i.test(room.banner_url) && (
-                  <div className="pointer-events-none absolute inset-0 -z-10">
+                  <div className="pointer-events-none absolute inset-0 z-0">
                     <img
                       src={room.banner_url}
                       alt=""
-                      className="h-full w-full object-cover opacity-20"
+                      className="h-full w-full object-cover opacity-25"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-b from-card/60 via-card/85 to-card" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-card/55 via-card/85 to-card" />
                   </div>
                 )}
-                <div>
+                <div className="relative z-10">
                   <div className="flex items-start justify-between gap-4">
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2">
@@ -169,7 +169,7 @@ function ExplorePage() {
                   )}
                 </div>
 
-                <div className="mt-8 pt-4 border-t border-border/40 flex items-center justify-between">
+                <div className="relative z-10 mt-8 pt-4 border-t border-border/40 flex items-center justify-between">
                   <div className="text-xs text-muted-foreground">
                     Keeper AI Companion:{" "}
                     <span className="text-emerald-400 font-medium">Active</span>
@@ -178,7 +178,11 @@ function ExplorePage() {
                     asChild
                     className="bg-gold-gradient text-gold-foreground group-hover:shadow-md"
                   >
-                    <Link to="/" search={{ room: room.slug }} className="flex items-center gap-1.5">
+                    <Link
+                      to="/sanctuary/$roomSlug"
+                      params={{ roomSlug: room.slug }}
+                      className="flex items-center gap-1.5"
+                    >
                       Enter Sanctuary <ArrowRight className="h-4 w-4" />
                     </Link>
                   </Button>
