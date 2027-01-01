@@ -3,6 +3,19 @@
 .env.*
 !.env.example
 .lovable/character-personas.json
+*.pem
+*.key
+*.p12
+*.pfx
+service-account*.json
+*credentials*.json
+secrets.json
+secrets.local.*
+
+# Temporary load/test reports
+soak-*.json
+soak-*.csv
+vitest-*.log
 
 # Logs
 logs
