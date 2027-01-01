@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Moon,
-  BookOpen,
   MessagesSquare,
   Bookmark,
   ShieldCheck,
@@ -31,12 +30,6 @@ import { useUiMode } from "@/lib/ui-mode";
 
 const navItems = [
   { to: "/explore", label: "Sanctuaries", icon: Sparkles },
-  {
-    to: "/sanctuary/the-boy-who-saw-the-truth",
-    label: "The Boy Who Saw The Truth",
-    icon: BookOpen,
-  },
-  { to: "/sanctuary/chronicles-of-the-astral-veil", label: "Astral Veil", icon: Moon },
   { to: "/chat", label: "Halls", icon: MessagesSquare },
   { to: "/bookmarks", label: "Bookmarks", icon: Bookmark },
   { to: "/users", label: "Seekers", icon: Search },
