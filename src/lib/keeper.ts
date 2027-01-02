@@ -1,5 +1,5 @@
 // Shared settings for The Keeper, the public reader companion.
-export const KEEPER_DAILY_LIMIT = 50;
+export const KEEPER_DAILY_LIMIT = 20;
 export const KEEPER_NAME = "The Keeper";
 export const KEEPER_ANONYMOUS_BURST_LIMIT = 8;
 export const KEEPER_IP_BURST_LIMIT = 40;

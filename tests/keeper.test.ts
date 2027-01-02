@@ -14,7 +14,7 @@ import {
 describe("The Keeper public companion safeguards", () => {
   it("exposes expected identity and rate-limit constants", () => {
     expect(KEEPER_NAME).toBe("The Keeper");
-    expect(KEEPER_DAILY_LIMIT).toBe(50);
+    expect(KEEPER_DAILY_LIMIT).toBe(20);
     expect(KEEPER_ANONYMOUS_BURST_LIMIT).toBe(8);
     expect(KEEPER_IP_BURST_LIMIT).toBe(40);
     expect(KEEPER_IP_DAILY_LIMIT).toBe(300);

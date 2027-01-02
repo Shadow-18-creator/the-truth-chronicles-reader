@@ -5,7 +5,7 @@ import { checkRateLimit } from "@/lib/rate-limit.server";
 import { generateImage, profileAvatarImageSettings } from "@/lib/image-gateway.server";
 
 const BURST_RATE_LIMIT = { limit: 3, windowMinutes: 10 };
-const DAILY_RATE_LIMIT = { limit: 12, windowMinutes: 24 * 60 };
+const DAILY_RATE_LIMIT = { limit: 5, windowMinutes: 24 * 60 };
 
 export const Route = createFileRoute("/api/profile/avatar")({
   server: {
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/api/profile/avatar")({
           );
           if (!dailyRate.allowed)
             return new Response(
-              "You have reached today’s portrait limit of 12. Try again tomorrow.",
+              `You have reached today’s portrait limit of ${DAILY_RATE_LIMIT.limit}. Try again tomorrow.`,
               { status: 429 },
             );
 

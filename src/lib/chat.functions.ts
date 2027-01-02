@@ -4,6 +4,31 @@ import { checkRateLimit } from "@/lib/rate-limit.server";
 import { z } from "zod";
 
 const CHAT_RATE = { limit: 20, windowMinutes: 1 };
+export const CHAT_COOLDOWN_MS = 3_000;
+
+const lastChatSentAt = new Map<string, number>();
+
+/** Checks whether a user must wait before sending another chat message (3s cooldown). */
+export function getChatCooldownRemainingMs(
+  userId: string,
+  lastTimestampMs: number | null,
+  nowMs = Date.now(),
+): number {
+  const memLast = lastChatSentAt.get(userId) ?? 0;
+  const mostRecent = Math.max(memLast, lastTimestampMs ?? 0);
+  if (!mostRecent) return 0;
+  return Math.max(0, CHAT_COOLDOWN_MS - (nowMs - mostRecent));
+}
+
+function recordChatSent(userId: string, nowMs = Date.now()): void {
+  if (lastChatSentAt.size > 5_000) {
+    const cutoff = nowMs - CHAT_COOLDOWN_MS * 2;
+    for (const [key, ts] of lastChatSentAt) {
+      if (ts < cutoff) lastChatSentAt.delete(key);
+    }
+  }
+  lastChatSentAt.set(userId, nowMs);
+}
 
 export const getChatMessages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -91,6 +116,32 @@ export const sendChatMessage = createServerFn({ method: "POST" })
     return input;
   })
   .handler(async ({ data, context }) => {
+    const nowMs = Date.now();
+    const memRemaining = getChatCooldownRemainingMs(context.userId, null, nowMs);
+    if (memRemaining > 0) {
+      const secs = Math.ceil(memRemaining / 1000);
+      throw new Error(`Please wait ${secs}s before sending another message.`);
+    }
+
+    const { data: latest } = await context.supabase
+      .from("chat_messages")
+      .select("created_at")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const dbLastMs = latest?.created_at ? Date.parse(latest.created_at) : null;
+    const dbRemaining = getChatCooldownRemainingMs(
+      context.userId,
+      Number.isFinite(dbLastMs) ? dbLastMs : null,
+      nowMs,
+    );
+    if (dbRemaining > 0) {
+      const secs = Math.ceil(dbRemaining / 1000);
+      throw new Error(`Please wait ${secs}s before sending another message.`);
+    }
+
     const rate = await checkRateLimit(
       context.userId,
       "chat_send",
@@ -108,6 +159,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       console.error("Chat message insert failed:", error.message);
       throw new Error("Could not send your message. Please try again.");
     }
+    recordChatSent(context.userId, nowMs);
     return { ok: true };
   });
 
